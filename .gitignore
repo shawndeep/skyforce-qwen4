@@ -1,0 +1,12 @@
+# Betriebssystem
+Thumbs.db
+ehthumbs.db
+.DS_Store
+
+# Logs
+*.log
+
+# Editoren / Umgebungen
+.vscode/
+.idea/
+*.swp

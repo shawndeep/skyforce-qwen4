@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070f" />
+  <title>Sky Force — Q4 edition</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="stage">
+      <canvas id="game" width="480" height="800" aria-label="Sky Force Spiel"></canvas>
+
+      <!-- Overlay-Layer f&uuml;r Men&uuml;s / HUD-Screens -->
+      <div id="ui">
+
+        <!-- ===== MAIN MENU ===== -->
+        <div class="screen" id="screen-menu">
+          <div class="panel">
+            <h1 class="title">SKY<span>FORCE</span></h1>
+            <p class="tagline">Qwen4-Remake &middot; Vanilla&nbsp;JS&nbsp;&middot;&nbsp;Canvas</p>
+
+            <button class="btn primary" id="btn-start">&#9654;&nbsp; START</button>
+            <button class="btn" id="btn-shop-menu">&#11014;&#65038; UPGRADES</button>
+
+            <div class="controls">
+              <div class="ctrl"><b>Bewegen</b><span>&larr;&rarr;&uarr;&darr; / WASD oder ziehen</span></div>
+              <div class="ctrl"><b>Feuern</b><span>automatisch</span></div>
+              <div class="ctrl"><b>Smart-Bombe</b><span>Leertaste</span></div>
+              <div class="ctrl"><b>Fokus (langsam)</b><span>Shift</span></div>
+              <div class="ctrl"><b>Pause</b><span>P / Esc</span></div>
+              <div class="ctrl"><b>Ton an/aus</b><span>M</span></div>
+            </div>
+
+            <div class="menu-stats">
+              <span>Highscore: <b id="menu-hiscore">0</b></span>
+              <span>Coins: <b id="menu-coins">0</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== PAUSE ===== -->
+        <div class="screen hidden" id="screen-pause">
+          <div class="panel">
+            <h2 class="title small">PAUSE</h2>
+            <button class="btn primary" id="btn-resume">&#9654;&nbsp; WEITER</button>
+            <button class="btn" id="btn-shop-pause">&#11014;&#65038; UPGRADES</button>
+            <button class="btn" id="btn-mute">Ton: an</button>
+            <button class="btn danger" id="btn-quit">Zum Menu</button>
+          </div>
+        </div>
+
+        <!-- ===== GAME OVER ===== -->
+        <div class="screen hidden" id="screen-gameover">
+          <div class="panel">
+            <h2 class="title small danger-text">GAME OVER</h2>
+            <div class="score-final">
+              <div class="score-row"><span>Score</span><b id="go-score">0</b></div>
+              <div class="score-row"><span>Highscore</span><b id="go-hiscore">0</b></div>
+              <div class="score-row" id="go-newrecord-row" style="display:none"><span class="record">&#9733; Neuer Rekord!</span></div>
+              <div class="score-row"><span>Erreichte Welle</span><b id="go-wave">1</b></div>
+              <div class="score-row"><span>Coins</span><b id="go-coins">0</b></div>
+            </div>
+            <button class="btn primary" id="btn-retry">&#8635;&nbsp; NOCHMAL</button>
+            <button class="btn" id="btn-shop-go">&#11014;&#65038; UPGRADES</button>
+            <button class="btn" id="btn-menu-go">Zum Menu</button>
+          </div>
+        </div>
+
+        <!-- ===== UPGRADE SHOP ===== -->
+        <div class="screen hidden" id="screen-shop">
+          <div class="panel shop">
+            <h2 class="title small">UPGRADES</h2>
+            <div class="shop-coins">Verf&uuml;gbar: <b id="shop-coins">0</b> <span class="coin-ico">&#9673;</span></div>
+            <div id="shop-list" class="shop-list"><!-- wird per JS gef&uuml;llt --></div>
+            <button class="btn primary" id="btn-shop-close">ZUR&Uuml;CK</button>
+            <p class="shop-hint">Upgrades &amp; Coins werden lokal gespeichert.</p>
+          </div>
+        </div>
+
+        <!-- transient banners (Welle / Boss) werden auf dem Canvas gezeichnet -->
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <p style="color:#fff;text-align:center;padding:2rem">Bitte aktiviere JavaScript, um das Spiel zu starten.</p>
+  </noscript>
+
+  <!-- Klassische Skripte (keine ES-Module) -> l&auml;uft per Doppelklick via file:// -->
+  <!-- Reihenfolge beachten: Abh&auml;ngigkeiten zuerst -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/background.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/waves.js"></script>
+  <script src="js/upgrades.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

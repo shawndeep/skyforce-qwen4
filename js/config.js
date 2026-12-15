@@ -1,0 +1,91 @@
+'use strict';
+/* ============================================================
+   config.js — zentrale Konstanten + mathematische Utils
+   Wird als erstes geladen. Alle folgenden Skripte dürfen auf
+   CONFIG und die Helper-Funktionen zugreifen.
+   ============================================================ */
+
+const CONFIG = {
+  // Logische Render-Auflösung (Hochformat, wie ein mobiler Shmup)
+  W: 480,
+  H: 800,
+  MAX_DPR: 2,
+
+  // Speicher-Schlüssel (localStorage)
+  SAVE_KEY: 'skyfo…e-v1',
+
+  // Spiel
+  START_LIVES: 3,
+  START_BOMBS: 2,
+  MAX_BOMBS_CAP: 9,
+  PLAYER_BASE_HP: 10,
+  PLAYER_RADIUS: 13,
+  PLAYER_SPEED: 340,        // px/s
+  PLAYER_FOCUS_SPEED: 170,  // langsamer bei Shift
+  PLAYER_FIRE_INTERVAL: 0.16,
+  PLAYER_BULLET_SPEED: 620,
+  PLAYER_BULLET_DMG: 1,
+  RESPAWN_INVULN: 2.2,      // s Unverwundbarkeit nach Respawn
+  CONTACT_DAMAGE: 2,        // Schaden bei Kollision mit Gegner
+
+  // Boss
+  BOSS_EVERY: 5,            // alle X Wellen ein Boss
+  BOSS_BASE_HP: 220,
+
+  // Power-Up / Drop-Chancen (pro getötetem Gegner)
+  DROP_CHANCE: 0.16,
+  COIN_CHANCE: 0.55,
+  MAGNET_BASE: 46,
+
+  // Punkte
+  SCORE_COIN: 10,
+  SCORE_BOSS_BONUS: 5000,
+
+  // Wellen
+  WAVE_BREAK: 2.2,          // Pause zwischen Wellen (s)
+};
+
+/* ---------- Mathe / Utils ---------- */
+
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function rand(a, b) {
+  if (b === undefined) { b = a; a = 0; }
+  return a + Math.random() * (b - a);
+}
+function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+function chance(p) { return Math.random() < p; }
+
+function dist2(ax, ay, bx, by) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+function circleHit(ax, ay, ar, bx, by, br) {
+  const r = ar + br;
+  return dist2(ax, ay, bx, by) <= r * r;
+}
+function angleTo(ax, ay, bx, by) { return Math.atan2(by - ay, bx - ax); }
+
+// Kürzester Weg zwischen Winkeln (für Homing)
+function angleLerp(a, b, t) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+function formatScore(n) {
+  return String(Math.max(0, Math.floor(n))).padStart(6, '0');
+}
+
+// localStorage sicher nutzen (kann in manchen Kontexten werfen)
+const Storage = {
+  get(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw == null ? fallback : JSON.parse(raw);
+    } catch (e) { return fallback; }
+  },
+  set(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignorieren */ }
+  },
+};
