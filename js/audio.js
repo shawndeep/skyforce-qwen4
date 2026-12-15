@@ -144,6 +144,15 @@ class Sound {
       this.musicGain.connect(this.master);
 
       this._noiseBuf = this._makeNoise();
+
+      // Sobald der Kontext den Zustand "running" erreicht (Laderversuch,
+      // erste Geste oder Policy-Wechsel), automatisch die Musik starten
+      const self = this;
+      try {
+        this.ctx.onstatechange = function () {
+          if (self.ctx.state === 'running' && !self._musicRunning) self.startMusic();
+        };
+      } catch (e) {}
       return true;
     } catch (e) {
       this.ctx = null;
@@ -151,11 +160,30 @@ class Sound {
     }
   }
 
-  // Bei erster Geste: Kontext anlegen/freeesen + Musik starten
+  // Bei erster Geste: Kontext anlegen/freischalten + Musik starten
   unlock() {
     if (!this.ensure()) return;
     try { if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) {}
     if (!this._musicRunning) this.startMusic();
+  }
+
+  // Sofort-Versuch ohne Geste (beim Seitenaufruf): Erlaubt der Browser
+  // Autoplay, läuft der Kontext sofort und die Musik startet direkt.
+  // Sonst bleibt er 'suspended' und der erste Geste-Listener
+  // (main.js) bzw. unlock() übernimmt.
+  autostart() {
+    if (!this.ensure()) return;
+    try {
+      if (this.ctx.state === 'running') {
+        if (!this._musicRunning) this.startMusic();
+      } else if (this.ctx.state === 'suspended') {
+        // Erlaubt der Browser resume() ohne Geste, setzt onstatechange
+        // (siehe ensure()) die Musik fort; sonst wartet unlock() auf die
+        // erste Nutzer-Geste.
+        const p = this.ctx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
   }
 
   _makeNoise() {

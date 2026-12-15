@@ -72,6 +72,25 @@
   // --- Kontextmenü auf langer Berührung unterbinden ---
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // --- Audio so früh wie möglich aktivieren ---
+  // 1) Sofort-Versuch beim Laden: startet die Musik direkt, wenn der
+  //    Browser Autoplay erlaubt (onstatechange in audio.js übernimmt
+  //    den Start, sobald der Kontext 'running' ist).
+  SoundFX.autostart();
+  // 2) Fallback: die ERSTE Geste IRGENDWO (Capture-Phase — auch Klicks
+  //    auf HTML-Buttons, nicht nur auf den Canvas) schaltet Audio frei.
+  function unlockOnFirstGesture() {
+    SoundFX.unlock();
+    window.removeEventListener('pointerdown', unlockOnFirstGesture, true);
+    window.removeEventListener('mousedown', unlockOnFirstGesture, true);
+    window.removeEventListener('touchstart', unlockOnFirstGesture, true);
+    window.removeEventListener('keydown', unlockOnFirstGesture, true);
+  }
+  window.addEventListener('pointerdown', unlockOnFirstGesture, true);
+  window.addEventListener('mousedown', unlockOnFirstGesture, true);
+  window.addEventListener('touchstart', unlockOnFirstGesture, true);
+  window.addEventListener('keydown', unlockOnFirstGesture, true);
+
   // --- Spiel starten ---
   try {
     window.game = new Game(canvas);

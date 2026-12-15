@@ -40,7 +40,7 @@ config → audio → input → particles → background → entities → waves �
 - `js/entities.js` — Bullet, Player, Enemy, Boss, Pickup
 - `js/waves.js` — Wellen-Direktor (Scheduling, Schwierigkeitskurve)
 - `js/upgrades.js` — persistente Meta-Upgrades
-- `js/audio.js` — Web-Audio-Synth (SFX + Musik), erst bei erster Nutzer-Geste aktiv (Autoplay-Policy)
+- `js/audio.js` — Web-Audio-Synth (SFX + Musik); startet direkt beim Laden, sofern der Browser Autoplay erlaubt — sonst bei der ersten Geste (auch HTML-Buttons)
 
 ## Entwicklung
 
