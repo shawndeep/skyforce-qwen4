@@ -24,8 +24,8 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Kadenz, Spread, Panzerung, Magnet, Bomben)
-- **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit vier stimmungsbasierten Musik-Tracks (Menü, Gameplay, Boss, Game Over — im Pause-Menü läuft der ruhige Menü-Track weiter)
-- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen und Toneinstellung überleben Sitzungen (`localStorage`)
+- **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: ruhiges Menü, **3 wählbare Gameplay-Tracks** (Button „♫ Musik" im Hauptmenü: *Warm Flow*, *Höhenflug*, *Cinematic Pulse* — mit kurzen Hörproben beim Wechsel), Boss- und Game-Over-Tracks
+- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung und gewählte Musik überleben Sitzungen (`localStorage`)
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
 ## Technik

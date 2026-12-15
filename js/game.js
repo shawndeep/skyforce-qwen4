@@ -41,9 +41,14 @@ class Game {
     this.bannerDur = 1;
     this.shopFrom = 'menu';
 
+    // Musik-Vorschau nach einem Wechsel im Menü (Sekunden Restlaufzeit)
+    this._musicPreview = null;
+    this._musicPreviewT = 0;
+
     this._bindInput();
     this.ui.refreshMenu();
     this.ui.setMuteLabel();
+    this.ui.setMusicLabel();
 
     // Auto-Pause wenn Tab/App im Hintergrund
     document.addEventListener('visibilitychange', () => {
@@ -68,6 +73,9 @@ class Game {
       hiscore: typeof s.hiscore === 'number' && s.hiscore >= 0 ? Math.floor(s.hiscore) : 0,
       levels: (s.levels && typeof s.levels === 'object') ? s.levels : {},
       muted: !!s.muted,
+      // Gameplay-Musik: 'actionA' (Standard) | 'actionB' | 'actionC'
+      musicTrack: (typeof s.musicTrack === 'string' && MUSIC_VARIANTS.indexOf(s.musicTrack) >= 0)
+        ? s.musicTrack : 'actionA',
     };
   }
 
@@ -161,13 +169,27 @@ class Game {
     SoundFX.setMusicDuck(document.hidden ? 0.35 : 1);
     let track;
     if (this.state === 'playing') {
-      track = (this.boss && !this.boss.dead) ? 'boss' : 'action';
+      track = (this.boss && !this.boss.dead) ? 'boss' : this.save.musicTrack;
     } else if (this.state === 'gameover') {
       track = 'gameover';
+    } else if (this.state === 'menu' && this._musicPreviewT > 0 && this._musicPreview) {
+      track = this._musicPreview; // kurze Vorschau direkt nach dem Wechsel im Hauptmenü
     } else {
-      track = 'menu'; // Menü, Shop und Pause: ruhig & schwebend
+      track = 'menu'; // Shop, Pause: ruhig & schwebend
     }
     SoundFX.setTrack(track);
+  }
+
+  // Gameplay-Musik wechseln (A -> B -> C -> A) + gewählten Track kurz vorhören
+  cycleMusicTrack() {
+    const i = MUSIC_VARIANTS.indexOf(this.save.musicTrack);
+    const next = MUSIC_VARIANTS[(i + 1) % MUSIC_VARIANTS.length];
+    this.save.musicTrack = next;
+    Storage.set(CONFIG.SAVE_KEY, this.save);
+    SoundFX.unlock();
+    this._musicPreview = next;
+    this._musicPreviewT = 10;       // ~10 s Vorschau, dann zurück zum Menü-Track
+    this.ui.setMusicLabel();
   }
 
   toggleMute() {
@@ -357,6 +379,7 @@ class Game {
 
     this.input.update();
     this._syncMusic();   // Musik-Track + Ducking an den State koppeln
+    if (this._musicPreviewT > 0) this._musicPreviewT -= dt;
 
     // Hintergrund + Partikel laufen in allen States (Ambiente)
     const bgSpeed = this.state === 'playing' ? 1 : 0.45;

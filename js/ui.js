@@ -29,6 +29,7 @@ class UI {
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       btnMute: document.getElementById('btn-mute'),
+      btnMusic: document.getElementById('btn-music'),
     };
 
     this._bindButtons();
@@ -50,6 +51,7 @@ class UI {
     on('btn-quit', () => g.quitToMenu());
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
+    on('btn-music', () => g.cycleMusicTrack());
   }
 
   /* ---------- Screens ---------- */
@@ -81,6 +83,15 @@ class UI {
 
   setMuteLabel() {
     if (this.el.btnMute) this.el.btnMute.textContent = SoundFX.muted ? 'Ton: aus' : 'Ton: an';
+  }
+
+  // Label des Musik-Wechsel-Buttons (Name des gewählten Gameplay-Tracks)
+  setMusicLabel() {
+    if (!this.el.btnMusic) return;
+    const key = this.game.save.musicTrack;
+    const def = MUSIC_TRACKS[key];
+    const name = (def && def.name) ? def.name : key;
+    this.el.btnMusic.textContent = '\u266B Musik: ' + name;
   }
 
   /* ---------- Shop ---------- */

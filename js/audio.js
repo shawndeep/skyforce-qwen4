@@ -36,32 +36,14 @@ const MUSIC_TRACKS = {
     },
   },
 
-  /* Gameplay: clearer Action-Loop (128 BPM, Am F C G) */
-  action: {
-    bpm: 128, div: 4, len: 32,
-    play(self, step, t, spb) {
-      const bass = [45, 45, 48, 48, 41, 41, 43, 43]; // A2 A2 C3 C3 F2 F2 G2 G2
-      const arp = [69, 72, 76, 79, 76, 72, 81, 76];
-      if (step % 2 === 0) { // Bass auf Achteln
-        const note = bass[((step / 2) | 0) % bass.length];
-        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(note), dur: spb * 1.8, gain: 0.5, attack: 0.01, dest: self.musicGain, time: t });
-      }
-      const anote = arp[step % arp.length]; // Lead-Arpeggio auf jedem 16tel
-      self._tone({ type: 'square', freq: self._freqFromMidi(anote), dur: spb * 0.9, gain: 0.16, dest: self.musicGain, time: t });
-      if (step % 2 === 1) { // Hat auf den Off-Beats
-        self._noise({ filterType: 'highpass', filterFreq: 6000, dur: 0.03, gain: 0.10, dest: self.musicGain, time: t });
-      }
-    },
-  },
+  /* ---------- Gameplay-Tracks (wählbar im Hauptmenü) ----------
+     Wechsel per "♫ Musik"-Button; Auswahl liegt im Save
+     (save.musicTrack), Standard: actionA. Namen siehe name-Feld. */
 
-  /* ---------- KANDIDATEN (Demo) ----------
-     actionA/B/C sind Alternativ-Varianten des Action-Tracks.
-     Nach der Auswahl wird die gewählte Version zu 'action',
-     der Rest + musik-demo.html werden entfernt. */
-
-  /* KANDIDAT A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
+  /* A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
      Weicher Triangle-Bass, lange Pads, sparsame Melodie statt Dauer-Arpeggio. */
   actionA: {
+    name: 'Warm Flow',
     bpm: 104, div: 4, len: 64,
     play(self, step, t, spb) {
       const ci = (step / 8) | 0;
@@ -94,9 +76,10 @@ const MUSIC_TRACKS = {
     },
   },
 
-  /* KANDIDAT B — "Höhenflug": helles, luftiges Chiptune (118 BPM, C G Am F).
+  /* B — "Höhenflug": helles, luftiges Chiptune (118 BPM, C G Am F).
      Pluck-Arpeggio nur auf Achteln + Echo, weicher Sinus-Bass, Hochglitzer. */
   actionB: {
+    name: 'Höhenflug',
     bpm: 118, div: 4, len: 64,
     play(self, step, t, spb) {
       const ci = (step / 8) | 0;
@@ -123,9 +106,10 @@ const MUSIC_TRACKS = {
     },
   },
 
-  /* KANDIDAT C — "Cinematic Pulse": weicher, treibender Puls (120 BPM, Dm Bb F C).
+  /* C — "Cinematic Pulse": weicher, treibender Puls (120 BPM, Dm Bb F C).
      Gedämpfter Achtel-Bass, cineastische Pads, melodischer Hook mit Echo. */
   actionC: {
+    name: 'Cinematic Pulse',
     bpm: 120, div: 4, len: 64,
     play(self, step, t, spb) {
       const ci = (step / 8) | 0;
@@ -208,6 +192,9 @@ const MUSIC_TRACKS = {
     },
   },
 };
+
+// Reihenfolge = Wechsel-Reihenfolge im Menü (A -> B -> C -> A)
+const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
 
 class Sound {
   constructor() {
@@ -426,7 +413,7 @@ class Sound {
     if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
   }
 
-  // Track wechseln ('menu' | 'action' | 'boss' | 'gameover') — mit weichem Gain-Dip
+  // Track wechseln ('menu' | 'actionA/B/C' | 'boss' | 'gameover') — mit weichem Gain-Dip
   setTrack(name) {
     if (!MUSIC_TRACKS[name] || name === this._track) return;
     this._track = name;
