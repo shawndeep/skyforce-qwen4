@@ -40,7 +40,6 @@ class Game {
     this.bannerT = 0;
     this.bannerDur = 1;
     this.shopFrom = 'menu';
-    this._pausedTrack = null;   // Musik-Track, der in der Pause leiser weiterläuft
 
     this._bindInput();
     this.ui.refreshMenu();
@@ -114,7 +113,6 @@ class Game {
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
-    this._pausedTrack = (this.boss && !this.boss.dead) ? 'boss' : 'action';
     this.ui.showScreen('pause');
   }
 
@@ -158,17 +156,16 @@ class Game {
 
   /* ---------- Musik-Steuerung ---------- */
   _syncMusic() {
-    // Ducking: in der Pause leiser weiter, sonst normal
-    SoundFX.setMusicDuck(this.state === 'paused' ? 0.35 : 1);
+    // Ducking nur im Hintergrund-Tab; im Pause-Menü läuft der ruhige
+    // Menü-Track in normaler Lautstärke weiter
+    SoundFX.setMusicDuck(document.hidden ? 0.35 : 1);
     let track;
     if (this.state === 'playing') {
       track = (this.boss && !this.boss.dead) ? 'boss' : 'action';
-    } else if (this.state === 'paused') {
-      track = this._pausedTrack || 'action'; // Track der Pause bleibt erhalten
     } else if (this.state === 'gameover') {
       track = 'gameover';
     } else {
-      track = 'menu'; // Menü + Shop
+      track = 'menu'; // Menü, Shop und Pause: ruhig & schwebend
     }
     SoundFX.setTrack(track);
   }
