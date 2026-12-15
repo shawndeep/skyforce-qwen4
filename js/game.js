@@ -40,6 +40,7 @@ class Game {
     this.bannerT = 0;
     this.bannerDur = 1;
     this.shopFrom = 'menu';
+    this._pausedTrack = null;   // Musik-Track, der in der Pause leiser weiterläuft
 
     this._bindInput();
     this.ui.refreshMenu();
@@ -47,7 +48,10 @@ class Game {
 
     // Auto-Pause wenn Tab/App im Hintergrund
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state === 'playing') this.pause();
+      if (document.hidden) {
+        if (this.state === 'playing') this.pause();
+        SoundFX.setMusicDuck(0.35); // im Hintergrundtab leiser (Sync korrigiert beim Zurückkehren)
+      }
     });
 
     // Loop starten
@@ -110,6 +114,7 @@ class Game {
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this._pausedTrack = (this.boss && !this.boss.dead) ? 'boss' : 'action';
     this.ui.showScreen('pause');
   }
 
@@ -149,6 +154,23 @@ class Game {
       this.ui.refreshMenu();
       this.ui.showScreen('menu');
     }
+  }
+
+  /* ---------- Musik-Steuerung ---------- */
+  _syncMusic() {
+    // Ducking: in der Pause leiser weiter, sonst normal
+    SoundFX.setMusicDuck(this.state === 'paused' ? 0.35 : 1);
+    let track;
+    if (this.state === 'playing') {
+      track = (this.boss && !this.boss.dead) ? 'boss' : 'action';
+    } else if (this.state === 'paused') {
+      track = this._pausedTrack || 'action'; // Track der Pause bleibt erhalten
+    } else if (this.state === 'gameover') {
+      track = 'gameover';
+    } else {
+      track = 'menu'; // Menü + Shop
+    }
+    SoundFX.setTrack(track);
   }
 
   toggleMute() {
@@ -337,6 +359,7 @@ class Game {
     if (dt < 0) dt = 0;
 
     this.input.update();
+    this._syncMusic();   // Musik-Track + Ducking an den State koppeln
 
     // Hintergrund + Partikel laufen in allen States (Ambiente)
     const bgSpeed = this.state === 'playing' ? 1 : 0.45;

@@ -1,10 +1,111 @@
 'use strict';
 /* ============================================================
-   audio.js — Web-Audio-Synth (SFX + simpler Musik-Loop)
+   audio.js — Web-Audio-Synth (SFX + stimmungsbasierte Musik-Tracks)
    Alles wird zur Laufzeit generiert, keine Assets.
    Der AudioContext wird erst bei der ersten Nutzer-Geste
    erzeugt/freigeschaltet (Autoplay-Policy).
    ============================================================ */
+
+/* ---------- Musik-Tracks ----------
+   Jeder Track: bpm, div (Steps pro Schlag: 2=Achtel, 4=16tel),
+   len (Musterlänge in Steps) und play(self, step, t, spb). */
+const MUSIC_BASE_GAIN = 0.16;
+
+const MUSIC_TRACKS = {
+  /* Menü & Shop: ruhig, schwebend (84 BPM, C-Dur: Cmaj7 Am7 Fmaj7 G) */
+  menu: {
+    bpm: 84, div: 2, len: 32,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const chords = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]];
+      const roots = [48, 45, 41, 43];
+      if (step % 8 === 0) { // weicher Pad + Sub pro Takt
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 2.9, gain: 0.05, attack: 0.5, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: 2.6, gain: 0.11, attack: 0.3, dest: self.musicGain, time: t });
+      }
+      // Glocken-Melodie mit Echo
+      const bells = { 3: 72, 10: 76, 19: 79, 26: 74 };
+      if (bells[step] != null) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(bells[step]), dur: 0.9, gain: 0.085, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'sine', freq: self._freqFromMidi(bells[step]), dur: 0.7, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t + spb * 2 });
+      }
+    },
+  },
+
+  /* Gameplay: clearer Action-Loop (128 BPM, Am F C G) */
+  action: {
+    bpm: 128, div: 4, len: 32,
+    play(self, step, t, spb) {
+      const bass = [45, 45, 48, 48, 41, 41, 43, 43]; // A2 A2 C3 C3 F2 F2 G2 G2
+      const arp = [69, 72, 76, 79, 76, 72, 81, 76];
+      if (step % 2 === 0) { // Bass auf Achteln
+        const note = bass[((step / 2) | 0) % bass.length];
+        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(note), dur: spb * 1.8, gain: 0.5, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      const anote = arp[step % arp.length]; // Lead-Arpeggio auf jedem 16tel
+      self._tone({ type: 'square', freq: self._freqFromMidi(anote), dur: spb * 0.9, gain: 0.16, dest: self.musicGain, time: t });
+      if (step % 2 === 1) { // Hat auf den Off-Beats
+        self._noise({ filterType: 'highpass', filterFreq: 6000, dur: 0.03, gain: 0.10, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
+  /* Boss: dunkel & treibend (152 BPM, D-Moll: Dm Bb Gm A) */
+  boss: {
+    bpm: 152, div: 4, len: 32,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const roots = [38, 34, 43, 45]; // D2 Bb1 G2 A2
+      const tones = [
+        [62, 65, 69, 74], // Dm
+        [58, 62, 65, 70], // Bb
+        [55, 58, 62, 67], // Gm
+        [57, 61, 64, 69], // A (C# = Leading-Ton)
+      ];
+      if (step % 4 === 0) { // Kick (Four-on-the-floor)
+        self._tone({ type: 'sine', freq: 150, slideTo: 42, dur: 0.10, gain: 0.5, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (step % 16 === 4 || step % 16 === 12) { // Snare auf Schlag 2 & 4
+        self._noise({ filterType: 'highpass', filterFreq: 1800, dur: 0.09, gain: 0.15, dest: self.musicGain, time: t });
+      }
+      if (step % 2 === 1) { // Hats auf den Off-Beats
+        self._noise({ filterType: 'highpass', filterFreq: 7000, dur: 0.025, gain: 0.055, dest: self.musicGain, time: t });
+      }
+      if (step % 2 === 0) { // treibender Achtel-Bass
+        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(roots[ci]), dur: spb * 1.6, gain: 0.38, attack: 0.005, dest: self.musicGain, time: t });
+      }
+      const seq = [0, 2, 1, 3, 0, 2, 3, 1]; // schnelles Arpeggio
+      const note = tones[ci][seq[step % 8]];
+      self._tone({ type: 'sawtooth', freq: self._freqFromMidi(note), dur: spb * 0.85, gain: 0.10, attack: 0.004, dest: self.musicGain, time: t });
+    },
+  },
+
+  /* Game Over: langsam & melancholisch (60 BPM, Am F C E) */
+  gameover: {
+    bpm: 60, div: 2, len: 32,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const chords = [[57, 60, 64], [53, 57, 60], [52, 55, 60], [52, 56, 59]];
+      const roots = [45, 41, 36, 40]; // tiefer Drone: A2 F2 C2 E2
+      if (step % 8 === 0) {
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 3.6, gain: 0.055, attack: 0.6, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: 3.4, gain: 0.12, attack: 0.4, dest: self.musicGain, time: t });
+      }
+      // traurige Melodie-Züge mit Echo
+      const melody = { 4: 76, 12: 72, 20: 74, 26: 71 };
+      if (melody[step] != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(melody[step]), dur: 1.3, gain: 0.10, attack: 0.02, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(melody[step]), dur: 1.0, gain: 0.035, attack: 0.02, dest: self.musicGain, time: t + spb * 4 });
+      }
+    },
+  },
+};
 
 class Sound {
   constructor() {
@@ -19,6 +120,8 @@ class Sound {
     this._nextNoteTime = 0;
     this._musicStep = 0;
     this._musicRunning = false;
+    this._track = 'menu';   // aktueller Musik-Track (MUSIC_TRACKS)
+    this._duck = 1;         // Ducking-Faktor 0..1 (Pause = leiser)
   }
 
   /* ---------- Setup ---------- */
@@ -37,7 +140,7 @@ class Sound {
       this.sfxGain.connect(this.master);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.16;
+      this.musicGain.gain.value = MUSIC_BASE_GAIN;
       this.musicGain.connect(this.master);
 
       this._noiseBuf = this._makeNoise();
@@ -52,7 +155,7 @@ class Sound {
   unlock() {
     if (!this.ensure()) return;
     try { if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) {}
-    this.startMusic();
+    if (!this._musicRunning) this.startMusic();
   }
 
   _makeNoise() {
@@ -176,14 +279,11 @@ class Sound {
     this._tone({ type: 'square', freq: 500, slideTo: 700, dur: 0.05, gain: 0.08 });
   }
 
-  /* ---------- Musik (einfacher Loop) ---------- */
-  // Bass (A-Moll-feel): Am F C G — als Achtel
-  _bassSeq() { return [45, 45, 48, 48, 41, 41, 43, 43]; } // A2 A2 C3 C3 F2 F2 G2 G2
-  // Lead: A-Moll-Pentatonik-Arpeggio (16tel)
-  _arpSeq() { return [69, 72, 76, 79, 76, 72, 81, 76]; }
-
-  startMusic() {
+  /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
+  startMusic(name) {
     if (!this.ctx || this._musicRunning) return;
+    if (name && MUSIC_TRACKS[name]) this._track = name;
+    if (!MUSIC_TRACKS[this._track]) this._track = 'menu';
     this._musicRunning = true;
     this._musicStep = 0;
     this._nextNoteTime = this.ctx.currentTime + 0.1;
@@ -196,28 +296,47 @@ class Sound {
     if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
   }
 
+  // Track wechseln ('menu' | 'action' | 'boss' | 'gameover') — mit weichem Gain-Dip
+  setTrack(name) {
+    if (!MUSIC_TRACKS[name] || name === this._track) return;
+    this._track = name;
+    if (!this.ctx || !this._musicRunning) return; // noch nicht entsperrt: startet bei unlock()
+    this._musicStep = 0;
+    this._nextNoteTime = this.ctx.currentTime + 0.08;
+    try {
+      const g = this.musicGain.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(0.0001, now + 0.06);
+      g.linearRampToValueAtTime(MUSIC_BASE_GAIN * this._duck, now + 0.5);
+    } catch (e) {}
+  }
+
+  // Ducking-Faktor 0..1 (z. B. 0.35 in der Pause) — wirkt nur auf die Musik
+  setMusicDuck(duck) {
+    const d = clamp(duck == null ? 1 : duck, 0, 1);
+    if (d === this._duck) return;
+    this._duck = d;
+    if (!this.ctx || !this.musicGain) return;
+    try {
+      const g = this.musicGain.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(MUSIC_BASE_GAIN * d, now + 0.25);
+    } catch (e) {}
+  }
+
   _scheduleMusic() {
     if (!this.ctx || !this._musicRunning) return;
-    const spb = 60 / 128 / 4; // 128 BPM, 16tel-Noten
-    const bass = this._bassSeq();
-    const arp = this._arpSeq();
+    const def = MUSIC_TRACKS[this._track] || MUSIC_TRACKS.menu;
+    const spb = 60 / def.bpm / def.div; // Länge eines Steps in Sekunden
     while (this._nextNoteTime < this.ctx.currentTime + 0.15) {
       const step = this._musicStep;
-      const t = this._nextNoteTime;
-      // Bass auf Achteln
-      if (step % 2 === 0) {
-        const note = bass[((step / 2) | 0) % bass.length];
-        this._tone({ type: 'sawtooth', freq: this._freqFromMidi(note), dur: spb * 1.8, gain: 0.5, attack: 0.01, dest: this.musicGain, time: t });
-      }
-      // Lead-Arpeggio auf jedem 16tel
-      const anote = arp[step % arp.length];
-      this._tone({ type: 'square', freq: this._freqFromMidi(anote), dur: spb * 0.9, gain: 0.16, dest: this.musicGain, time: t });
-      // Hat auf den off-beats
-      if (step % 2 === 1) {
-        this._noise({ filterType: 'highpass', filterFreq: 6000, dur: 0.03, gain: 0.10, dest: this.musicGain, time: t });
-      }
+      def.play(this, step, this._nextNoteTime, spb);
       this._nextNoteTime += spb;
-      this._musicStep = (step + 1) % 32;
+      this._musicStep = (step + 1) % def.len;
     }
   }
 }
