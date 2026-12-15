@@ -2,8 +2,9 @@
 /* ============================================================
    audio.js — Web-Audio-Synth (SFX + stimmungsbasierte Musik-Tracks)
    Alles wird zur Laufzeit generiert, keine Assets.
-   Der AudioContext wird erst bei der ersten Nutzer-Geste
-   erzeugt/freigeschaltet (Autoplay-Policy).
+   Der AudioContext startet direkt beim Laden, sofern der Browser
+   Autoplay erlaubt — sonst bei der ersten Nutzer-Geste (siehe
+   autostart()/unlock() und main.js).
    ============================================================ */
 
 /* ---------- Musik-Tracks ----------
@@ -49,6 +50,107 @@ const MUSIC_TRACKS = {
       self._tone({ type: 'square', freq: self._freqFromMidi(anote), dur: spb * 0.9, gain: 0.16, dest: self.musicGain, time: t });
       if (step % 2 === 1) { // Hat auf den Off-Beats
         self._noise({ filterType: 'highpass', filterFreq: 6000, dur: 0.03, gain: 0.10, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
+  /* ---------- KANDIDATEN (Demo) ----------
+     actionA/B/C sind Alternativ-Varianten des Action-Tracks.
+     Nach der Auswahl wird die gewählte Version zu 'action',
+     der Rest + musik-demo.html werden entfernt. */
+
+  /* KANDIDAT A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
+     Weicher Triangle-Bass, lange Pads, sparsame Melodie statt Dauer-Arpeggio. */
+  actionA: {
+    bpm: 104, div: 4, len: 64,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const chords = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 64, 67], [55, 59, 62, 67]];
+      const roots = [45, 41, 48, 43]; // A2 F2 C3 G2
+      if (step % 8 === 0) { // warmer Pad-Umschlag pro Akkord
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 3.2, gain: 0.04, attack: 0.6, dest: self.musicGain, time: t });
+        }
+      }
+      const inBar = step % 8;
+      if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) { // syncopierter Weich-Bass
+        const n = roots[ci] + (inBar === 6 ? 7 : 0); // quint auf dem letzten Stoß
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(n), dur: spb * 1.7, gain: 0.28, attack: 0.012, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 0) { // sanfter Kick auf jeder Note
+        self._tone({ type: 'sine', freq: 130, slideTo: 40, dur: 0.09, gain: 0.24, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 2) { // zartes Hat
+        self._noise({ filterType: 'highpass', filterFreq: 7000, dur: 0.025, gain: 0.045, dest: self.musicGain, time: t });
+      }
+      // sparsame Triangel-Melodie mit Echo
+      const mel = { 2: 76, 6: 79, 10: 76, 14: 72, 18: 79, 22: 76, 26: 74, 30: 71,
+                    34: 76, 38: 81, 42: 79, 46: 76, 50: 74, 54: 72, 58: 71, 62: 69 };
+      if (mel[step] != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: 0.55, gain: 0.085, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: 0.4, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      }
+    },
+  },
+
+  /* KANDIDAT B — "Höhenflug": helles, luftiges Chiptune (118 BPM, C G Am F).
+     Pluck-Arpeggio nur auf Achteln + Echo, weicher Sinus-Bass, Hochglitzer. */
+  actionB: {
+    bpm: 118, div: 4, len: 64,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const chords = [[60, 64, 67, 72], [59, 62, 67, 74], [57, 60, 64, 69], [53, 57, 60, 65]];
+      const roots = [48, 43, 45, 41]; // C3 G2 A2 F2
+      if (step % 2 === 0) { // weicher Bass auf Achteln
+        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: spb * 1.2, gain: 0.20, attack: 0.008, dest: self.musicGain, time: t });
+        // luftiges Pluck-Arpeggio (Achtel, Akkordtöne) + Echo
+        const ch = chords[ci];
+        const note = ch[((step / 2) | 0) % ch.length];
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.5, gain: 0.09, attack: 0.005, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.2, gain: 0.03, attack: 0.005, dest: self.musicGain, time: t + spb * 3 });
+      }
+      if (step % 8 === 0 || step % 8 === 4) { // ganz sanfter Kick
+        self._tone({ type: 'sine', freq: 120, slideTo: 40, dur: 0.08, gain: 0.18, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 2) { // "Shhh"-Hat, sehr leise
+        self._noise({ filterType: 'highpass', filterFreq: 8000, dur: 0.02, gain: 0.04, dest: self.musicGain, time: t });
+      }
+      const spark = { 14: 84, 30: 88, 46: 84, 62: 91 }; // Hochglitzer
+      if (spark[step] != null) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(spark[step]), dur: 0.5, gain: 0.04, attack: 0.01, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
+  /* KANDIDAT C — "Cinematic Pulse": weicher, treibender Puls (120 BPM, Dm Bb F C).
+     Gedämpfter Achtel-Bass, cineastische Pads, melodischer Hook mit Echo. */
+  actionC: {
+    bpm: 120, div: 4, len: 64,
+    play(self, step, t, spb) {
+      const ci = (step / 8) | 0;
+      const chords = [[62, 65, 69, 74], [58, 62, 65, 70], [57, 60, 65, 69], [55, 59, 62, 67]];
+      const roots = [38, 34, 41, 36]; // D2 Bb1 F2 C2
+      if (step % 8 === 0) { // warmer Pad-Schleier
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 3.0, gain: 0.042, attack: 0.5, dest: self.musicGain, time: t });
+        }
+      }
+      if (step % 2 === 0) { // gedämpfter Puls-Bass auf Achteln
+        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(roots[ci]), dur: spb * 1.3, gain: 0.22, attack: 0.008, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 0) { // runder Kick
+        self._tone({ type: 'sine', freq: 125, slideTo: 42, dur: 0.09, gain: 0.28, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 2) { // dezentes Hat
+        self._noise({ filterType: 'highpass', filterFreq: 6500, dur: 0.022, gain: 0.05, dest: self.musicGain, time: t });
+      }
+      const hook = { 2: 69, 6: 74, 12: 70, 14: 77, 18: 72, 22: 76, 26: 74, 30: 71,
+                     34: 69, 38: 77, 44: 74, 46: 72, 50: 76, 54: 70, 58: 74, 62: 69 };
+      if (hook[step] != null) { // melodischer Hook mit Echo
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(hook[step]), dur: 0.6, gain: 0.09, attack: 0.012, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(hook[step]), dur: 0.45, gain: 0.032, attack: 0.012, dest: self.musicGain, time: t + spb * 4 });
       }
     },
   },
