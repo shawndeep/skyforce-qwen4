@@ -32,6 +32,19 @@ function glowCircle(ctx, x, y, r, color, alpha) {
   ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   ctx.restore();
 }
+// Flackernde Ionen-Flamme (additiv) an einer Düse — lokales Koordinatensystem
+function ionFlame(ctx, x, y, len, w, core, outer) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  glowCircle(ctx, x, y - len * 0.35, w * 1.9, outer, 0.55);
+  ctx.fillStyle = outer;
+  poly(ctx, [[x - w / 2, y], [x + w / 2, y], [x + rand(-1.5, 1.5), y - len * rand(0.8, 1.15)]]);
+  ctx.fill();
+  ctx.fillStyle = core;
+  poly(ctx, [[x - w / 4, y], [x + w / 4, y], [x, y - len * rand(0.5, 0.8)]]);
+  ctx.fill();
+  ctx.restore();
+}
 function nearestTarget(game, x, y) {
   let best = null, bd = Infinity;
   const list = game.enemies;
@@ -1312,6 +1325,64 @@ class Boss {
     this.flash = 0;
     this.dead = false;
     this.spiralAng = 0;
+    this.smoke = [];      // Rauch-Partikel der 4 Düsen (Weltkoordinaten)
+    this.smokeAcc = 0;    // Spawn-Timer für Rauch
+  }
+
+  // Lokale Positionen der 4 geschwenkten Düsen (Winkel a = Neigung)
+  _nozzles() {
+    const r = this.r;
+    return [
+      { x: -r * 0.95, y: -r * 0.55, a: -0.35 },
+      { x: -r * 0.55, y: -r * 0.78, a: -0.18 },
+      { x: r * 0.55, y: -r * 0.78, a: 0.18 },
+      { x: r * 0.95, y: -r * 0.55, a: 0.35 },
+    ];
+  }
+
+  // Rauch spawning + Integration (Weltkoordinaten => Schweif zieht hinterher)
+  _smokeStep(dt) {
+    this.smokeAcc += dt;
+    while (this.smokeAcc >= 0.045) {
+      this.smokeAcc -= 0.045;
+      for (const nz of this._nozzles()) {
+        const wx = this.x + nz.x + Math.sin(nz.a) * 12;
+        const wy = this.y + nz.y - Math.cos(nz.a) * 12;
+        const big = Math.random() < 0.15;
+        this.smoke.push({
+          x: wx + rand(-3, 3), y: wy + rand(-2, 2),
+          vx: rand(-13, 13), vy: rand(-95, -55),
+          r: big ? rand(8, 13) : rand(3, 7),
+          gr: big ? rand(16, 28) : rand(10, 22),
+          life: 1, decay: big ? rand(0.5, 0.8) : rand(0.55, 0.95),
+          sway: rand(0, TAU),
+        });
+      }
+    }
+    if (this.smoke.length > 240) this.smoke.splice(0, this.smoke.length - 240);
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const s = this.smoke[i];
+      s.x += (s.vx + Math.sin(s.sway + s.life * 7) * 11) * dt;
+      s.y += s.vy * dt;
+      s.vy *= (1 - dt * 0.55);
+      s.r += s.gr * dt;
+      s.life -= s.decay * dt;
+      if (s.life <= 0) {
+        const last = this.smoke.pop();
+        if (i < this.smoke.length) this.smoke[i] = last;   // swap-remove
+      }
+    }
+  }
+
+  _drawSmoke(ctx) {
+    const p = this.smoke;
+    if (!p.length) return;
+    for (let i = 0; i < p.length; i++) {
+      const s = p[i];
+      const a = clamp(s.life, 0, 1) * 0.42;
+      ctx.fillStyle = 'rgba(96,100,112,' + a.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+    }
   }
 
   _b(x, y, ang, speed, opts) {
@@ -1366,6 +1437,7 @@ class Boss {
   update(dt, game) {
     this.t += dt;
     if (this.flash > 0) this.flash -= dt * 5;
+    this._smokeStep(dt);
     const f = this.hp / this.maxHp;
     this.phase = f > 0.66 ? 0 : (f > 0.33 ? 1 : 2);
 
@@ -1387,51 +1459,63 @@ class Boss {
   }
 
   draw(ctx) {
+    // Rauchsäulen der 4 Düsen (Weltkoordinaten, hinter dem Rumpf)
+    this._drawSmoke(ctx);
+
     const col = this.flash > 0 ? '#ffffff' : null;
     ctx.save();
     ctx.translate(this.x, this.y);
     const r = this.r;
+    const pulse = 0.6 + 0.4 * Math.sin(this.t * 6);
 
-    // Antriebs-Glühen oben
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    glowCircle(ctx, 0, -r * 0.6, r * 0.7, 'rgba(255,120,60,0.5)', 0.5);
-    ctx.restore();
-
-    // Flügel
-    ctx.fillStyle = col || '#5a1f3d';
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3;
+    // Stealth-Flügel (eckig, fast schwarz, Cyan-Kantenlicht)
+    const wg = ctx.createLinearGradient(0, -r, 0, r);
+    wg.addColorStop(0, '#232b38');
+    wg.addColorStop(1, '#101319');
+    ctx.fillStyle = col || wg;
+    ctx.strokeStyle = 'rgba(53,224,255,0.4)'; ctx.lineWidth = 1.5;
     poly(ctx, [
-      [-r * 1.5, -r * 0.2], [-r * 0.6, -r * 0.5], [r * 0.6, -r * 0.5], [r * 1.5, -r * 0.2],
-      [r * 1.1, r * 0.5], [r * 0.4, r * 0.3], [-r * 0.4, r * 0.3], [-r * 1.1, r * 0.5],
+      [0, -r * 0.95], [r * 1.5, r * 0.15], [r * 0.55, r * 0.35], [r * 0.3, r * 0.9],
+      [0, r * 0.6], [-r * 0.3, r * 0.9], [-r * 0.55, r * 0.35], [-r * 1.5, r * 0.15],
     ]);
     ctx.fill(); ctx.stroke();
 
-    // Rumpf
-    const hull = ctx.createLinearGradient(0, -r, 0, r);
-    hull.addColorStop(0, col || '#8a2b4e');
-    hull.addColorStop(1, col || '#3a1020');
-    ctx.fillStyle = hull;
-    poly(ctx, [
-      [0, r], [r * 0.7, r * 0.2], [r * 0.5, -r * 0.7], [0, -r * 0.9],
-      [-r * 0.5, -r * 0.7], [-r * 0.7, r * 0.2],
-    ]);
-    ctx.fill(); ctx.stroke();
+    // Facetten-Linien
+    ctx.strokeStyle = 'rgba(53,224,255,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.lineTo(0, r * 0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-r * 1.35, r * 0.12); ctx.lineTo(0, -r * 0.35); ctx.lineTo(r * 1.35, r * 0.12); ctx.stroke();
 
-    // Turretten
-    ctx.fillStyle = col || '#2a0c18';
-    for (const side of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(side * r * 0.9, 0, r * 0.22, 0, TAU); ctx.fill();
+    // Rücken-Wirbelfaden (Cyan-Glühen, pulsierend)
+    glowCircle(ctx, 0, -r * 0.1, r * 0.28 * (0.8 + pulse * 0.4), 'rgba(53,224,255,0.8)', 0.7);
+    ctx.strokeStyle = 'rgba(160,240,255,' + (0.5 + pulse * 0.4).toFixed(2) + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.3); ctx.stroke();
+
+    // Sensor-Schlitz (rot, dezent)
+    ctx.fillStyle = 'rgba(255,80,80,' + (0.5 + pulse * 0.5).toFixed(2) + ')';
+    ctx.fillRect(-r * 0.16, r * 0.42, r * 0.32, 4);
+
+    // 4 geschwenkte Düsen + Ionen-Flammen
+    for (const nz of this._nozzles()) {
+      ctx.save();
+      ctx.translate(nz.x, nz.y);
+      ctx.rotate(nz.a);
+      ctx.fillStyle = col || '#2c3442';
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+      poly(ctx, [[-9, 8], [9, 8], [12, -10], [-12, -10]]);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0d1015';
+      ctx.beginPath(); ctx.ellipse(0, -10, 10, 4.5, 0, 0, TAU); ctx.fill();
+      ionFlame(ctx, 0, -11, r * 0.3, r * 0.16, '#eaffff', 'rgba(120,210,255,0.8)');
+      ctx.restore();
     }
 
-    // Kern (pulsiend)
-    const pulse = 0.6 + 0.4 * Math.sin(this.t * 6);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    glowCircle(ctx, 0, 0, r * 0.5 * (0.8 + pulse * 0.4), 'rgba(255,180,80,0.9)', 0.8);
-    ctx.restore();
-    ctx.fillStyle = '#ffd9a0';
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.22 * (0.85 + pulse * 0.3), 0, TAU); ctx.fill();
+    // Cyan-Navi-Lichter an den Flügelspitzen (blinkend)
+    if (Math.sin(this.t * 4) > 0) {
+      ctx.fillStyle = '#35e0ff';
+      ctx.beginPath(); ctx.arc(-r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
+    }
 
     ctx.restore();
   }
