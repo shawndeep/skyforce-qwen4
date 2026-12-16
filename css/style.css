@@ -153,16 +153,18 @@ html, body {
 .btn.danger { border-color: rgba(255, 84, 112, 0.5); color: #ff9fb0; }
 .btn.danger:hover { background: rgba(255, 84, 112, 0.15); box-shadow: 0 0 18px rgba(255, 84, 112, 0.3); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
-/* Markierte Auswahl (↑/↓ oder Mausklick): der EINZIGE helle Button am Screen.
-   Bewusst nach den .primary-Regeln platziert (bei gleicher Specificität
-   gewinnt die später stehende Regel — überschreibt also auch .primary). */
+/* Markierte Auswahl (↑/↓ oder Mausklick): Glow-Ring + deutlich aufgehellter
+   Fuell. Text bleibt HELL wie bei allen anderen Buttons (keine Farbinversion
+   mehr — dunkle Schrift auf Hellblau war schlecht lesbar). Bei gleicher
+   Specificitaet gewinnt die spaeter stehende Regel — überschreibt also auch
+   .primary/.danger. */
 .btn.kb-focus,
 .btn.kb-focus:hover {
-  background: linear-gradient(180deg, #35e0ff, #1490c9);
+  background: linear-gradient(180deg, rgba(53, 224, 255, 0.32), rgba(53, 224, 255, 0.14));
   border-color: #7deeff;
-  color: #04121c;
-  text-shadow: none;
-  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.35), 0 0 22px rgba(53, 224, 255, 0.55);
+  color: #eafcff;
+  text-shadow: 0 0 8px rgba(53, 224, 255, 0.40);
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.50), 0 0 22px rgba(53, 224, 255, 0.55);
 }
 
 /* ---------- Jet-Wahl (Hauptmenü) ---------- */
@@ -214,13 +216,14 @@ html, body {
 }
 .jet-arrow:hover { background: rgba(53, 224, 255, 0.2); box-shadow: 0 0 14px rgba(53, 224, 255, 0.3); }
 .jet-arrow:active { transform: scale(0.93); }
-/* Markierter Jet-Bereich (↑/↓ im Hauptmenü): Pfeile werden hell wie die
-   markierten Buttons, die Vorschau bekommt den Auswahl-Glow-Ring */
+/* Markierter Jet-Bereich (↑/↓ im Hauptmenü): Pfeile bekommen denselben
+   Auswahl-Stil wie die Buttons (Ring + Aufhellung, keine Farbinversion),
+   die Vorschau den Auswahl-Glow-Ring */
 .jet-select.kb-focus .jet-arrow {
-  background: linear-gradient(180deg, #35e0ff, #1490c9);
+  background: linear-gradient(180deg, rgba(53, 224, 255, 0.32), rgba(53, 224, 255, 0.14));
   border-color: #7deeff;
-  color: #04121c;
-  box-shadow: 0 0 14px rgba(53, 224, 255, 0.45);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.50), 0 0 14px rgba(53, 224, 255, 0.45);
 }
 .jet-select.kb-focus #jet-preview {
   border-color: #7deeff;
