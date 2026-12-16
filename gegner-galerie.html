@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gegner &amp; Boss</title>
+<style>
+  body { background: #0a0e1a; color: #dfe8f5; font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 26px 16px 40px; }
+  h1 { text-align: center; font-weight: 600; margin: 0 0 6px; }
+  h1 .sub { color: #7df9ff; font-weight: 400; font-size: 0.6em; }
+  .hint { text-align: center; color: #8fa2bf; font-size: 13.5px; max-width: 720px; margin: 0 auto 22px; line-height: 1.5; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+  .card { background: #111827; border: 1px solid #223048; border-radius: 14px; padding: 14px 14px 16px; width: 238px; text-align: center; }
+  .card canvas { border-radius: 9px; display: block; }
+  .card h2 { font-size: 17px; margin: 10px 0 4px; font-weight: 600; }
+  .card p { font-size: 12.5px; color: #9fb0c8; margin: 0; line-height: 1.5; min-height: 76px; }
+  .badge { display: inline-block; background: #1f2b40; color: #7df9ff; border-radius: 6px; padding: 1px 9px; font-weight: 700; margin-right: 4px; }
+  .footer { text-align: center; color: #5d7089; font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<h1><span class="sub">Gegner &amp; Boss</span></h1>
+<p class="hint"></p>
+<div class="grid" id="grid"></div>
+<p class="footer"></p>
+<script>
+'use strict';
+
+/* ---------- Helpers (wie in entities.js) ---------- */
+const TAU = Math.PI * 2;
+function poly(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+}
+function glowCircle(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha != null ? alpha : 0.6;
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+// Flackernde Ionen-Flamme (additiv) an einer Düse — wie im Spiel,
+// aber statt rand() deterministisch über sin(t) flackernd
+function ionFlame(ctx, x, y, len, w, core, outer, t, seed) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  glowCircle(ctx, x, y - len * 0.35, w * 1.9, outer, 0.55);
+  const l1 = len * (0.85 + 0.25 * Math.sin(t * 37 + seed * 2.4));
+  const l2 = len * (0.55 + 0.2 * Math.sin(t * 29 + seed * 1.7 + 1));
+  ctx.fillStyle = outer;
+  poly(ctx, [[x - w / 2, y], [x + w / 2, y], [x + Math.sin(t * 43 + seed) * 1.5, y - l1]]);
+  ctx.fill();
+  ctx.fillStyle = core;
+  poly(ctx, [[x - w / 4, y], [x + w / 4, y], [x, y - l2]]);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* ============================================================
+   A — „Drohne“ (drone)
+   Smaragdgrüner Kleinjäger in Rautenform, fällt ohne Waffe
+   in Schlangenlinien herab
+   ============================================================ */
+function drawDrohne(ctx, r, t) {
+  ctx.fillStyle = '#8affc1';
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  poly(ctx, [[0, r], [r * 0.85, 0], [0, -r], [-r * 0.85, 0]]);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill();
+}
+
+/* ============================================================
+   B — „Schütze“ (shooter)
+   Goldgelber Hexagon-Jäger mit Unterlaufrohr: pendelt in
+   zufälliger Höhe und feuert gezielte Energie-Kugeln
+   ============================================================ */
+function drawSchuetze(ctx, r, t) {
+  ctx.fillStyle = '#ffd166';
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  poly(ctx, [[r, 0], [r * 0.5, r * 0.85], [-r * 0.5, r * 0.85], [-r, 0], [-r * 0.5, -r * 0.85], [r * 0.5, -r * 0.85]]);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(20,20,30,0.9)';
+  ctx.fillRect(-r * 0.075, r * 0.4, r * 0.15, r * 0.7);   // Rohr
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, TAU); ctx.fill();
+}
+
+/* ============================================================
+   C — „Kamikaze“
+   Blutroter Sturmvogel: verfolgt den Spieler mit zunehmender
+   Beschleunigung, Nase zeigt in die Flugrichtung
+   ============================================================ */
+function drawKamikaze(ctx, r, t) {
+  ctx.rotate(Math.sin(t * 1.7) * 0.1);   // leichtes Steuern
+  ctx.fillStyle = '#ff6b6b';
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  poly(ctx, [[0, r * 1.3], [r * 0.9, -r * 0.6], [0, -r * 0.2], [-r * 0.9, -r * 0.6]]);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,240,200,0.9)';
+  ctx.beginPath(); ctx.arc(0, r * 0.3, r * 0.3, 0, TAU); ctx.fill();
+}
+
+/* ============================================================
+   D — „Schwerer Jäger“ (heavy)
+   Violetter Brocken mit zwei Bordkanonen: fährt langsam
+   geradeaus herab und fegt in 5er-Salven
+   ============================================================ */
+function drawSchwerer(ctx, r, t) {
+  ctx.fillStyle = '#c77dff';
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2.5;
+  poly(ctx, [[r, -r * 0.3], [r * 0.6, r * 0.8], [-r * 0.6, r * 0.8], [-r, -r * 0.3], [-r * 0.5, -r * 0.9], [r * 0.5, -r * 0.9]]);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(-r * 0.6, -r * 0.2, r * 1.2, r * 0.35);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.22, 0, TAU); ctx.fill();
+  // Kanonen
+  ctx.fillStyle = 'rgba(20,20,30,0.9)';
+  ctx.fillRect(-r * 0.7, r * 0.5, r * 0.12, r * 0.5);
+  ctx.fillRect(r * 0.7 - r * 0.12, r * 0.5, r * 0.12, r * 0.5);
+}
+
+/* ============================================================
+   E — Boss „Schattensplitter“
+   Fast schwarze Stealth-Delta mit cyanem Kantenlicht,
+   pulsierendem Wirbelfaden, rotem Sensor-Schlitz und vier
+   geschwenkten Düsen mit weiß-blauen Ionen-Flammen + Rauch
+   ============================================================ */
+const BOSS_NOZZLES = [
+  { x: -0.95, y: -0.55, a: -0.35 },
+  { x: -0.55, y: -0.78, a: -0.18 },
+  { x: 0.55, y: -0.78, a: 0.18 },
+  { x: 0.95, y: -0.55, a: 0.35 },
+];
+
+function drawBossSchattensplitter(ctx, r, t) {
+  const pulse = 0.6 + 0.4 * Math.sin(t * 6);
+
+  /* --- Rauch: steigt von den 4 Düsen auf, schweift und zerfällt --- */
+  for (let n = 0; n < BOSS_NOZZLES.length; n++) {
+    const nz = BOSS_NOZZLES[n];
+    const nx = nz.x * r, ny = nz.y * r;
+    for (let k = 0; k < 6; k++) {
+      const life = (t * 0.45 + k / 6 + n * 0.173) % 1;
+      const px = nx + Math.sin(nz.a) * 12 + Math.sin(life * 7 + n * 2.1 + k) * 5 * life;
+      const py = ny - Math.cos(nz.a) * 12 - life * 46;
+      ctx.fillStyle = 'rgba(96,100,112,' + ((1 - life) * 0.3).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(px, py, 3 + life * 8, 0, TAU); ctx.fill();
+    }
+  }
+
+  /* --- Stealth-Flügel (eckig, fast schwarz, Cyan-Kantenlicht) --- */
+  const wg = ctx.createLinearGradient(0, -r, 0, r);
+  wg.addColorStop(0, '#232b38');
+  wg.addColorStop(1, '#101319');
+  ctx.fillStyle = wg;
+  ctx.strokeStyle = 'rgba(53,224,255,0.4)'; ctx.lineWidth = 1.5;
+  poly(ctx, [
+    [0, -r * 0.95], [r * 1.5, r * 0.15], [r * 0.55, r * 0.35], [r * 0.3, r * 0.9],
+    [0, r * 0.6], [-r * 0.3, r * 0.9], [-r * 0.55, r * 0.35], [-r * 1.5, r * 0.15],
+  ]);
+  ctx.fill(); ctx.stroke();
+
+  /* --- Facetten-Linien --- */
+  ctx.strokeStyle = 'rgba(53,224,255,0.18)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.lineTo(0, r * 0.55); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-r * 1.35, r * 0.12); ctx.lineTo(0, -r * 0.35); ctx.lineTo(r * 1.35, r * 0.12); ctx.stroke();
+
+  /* --- Rücken-Wirbelfaden (Cyan-Glühen, pulsierend) --- */
+  glowCircle(ctx, 0, -r * 0.1, r * 0.28 * (0.8 + pulse * 0.4), 'rgba(53,224,255,0.8)', 0.7);
+  ctx.strokeStyle = 'rgba(160,240,255,' + (0.5 + pulse * 0.4).toFixed(2) + ')';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.3); ctx.stroke();
+
+  /* --- Sensor-Schlitz (rot, dezent) --- */
+  ctx.fillStyle = 'rgba(255,80,80,' + (0.5 + pulse * 0.5).toFixed(2) + ')';
+  ctx.fillRect(-r * 0.16, r * 0.42, r * 0.32, 4);
+
+  /* --- 4 geschwenkte Düsen + Ionen-Flammen --- */
+  for (let n = 0; n < BOSS_NOZZLES.length; n++) {
+    const nz = BOSS_NOZZLES[n];
+    ctx.save();
+    ctx.translate(nz.x * r, nz.y * r);
+    ctx.rotate(nz.a);
+    ctx.fillStyle = '#2c3442';
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+    poly(ctx, [[-9, 8], [9, 8], [12, -10], [-12, -10]]);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0d1015';
+    ctx.beginPath(); ctx.ellipse(0, -10, 10, 4.5, 0, 0, TAU); ctx.fill();
+    ionFlame(ctx, 0, -11, r * 0.3, r * 0.16, '#eaffff', 'rgba(120,210,255,0.8)', t, n);
+    ctx.restore();
+  }
+
+  /* --- Cyan-Navi-Lichter an den Flügelspitzen (blinkend) --- */
+  if (Math.sin(t * 4) > 0) {
+    ctx.fillStyle = '#35e0ff';
+    ctx.beginPath(); ctx.arc(-r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
+  }
+}
+
+/* ============================================================
+   Galerie + Animation
+   ============================================================ */
+const GEGNER = [
+  { id: 'A', name: 'Drohne', fn: drawDrohne, r: 38,
+    desc: 'Smaragdgrüner Kleinjäger in Rautenform: fällt ohne Waffe in Schlangenlinien herab. Schnell und zahlreich — mit nur 2 HP schnell erledigt.' },
+  { id: 'B', name: 'Schütze', fn: drawSchuetze, r: 40,
+    desc: 'Goldgelber Hexagon-Jäger mit Unterlaufrohr: pendelt in zufälliger Höhe seitlich und feuert in regelmäßigen Abständen gezielte Energie-Kugeln auf den Spieler.' },
+  { id: 'C', name: 'Kamikaze', fn: drawKamikaze, r: 36,
+    desc: 'Blutroter Kamikaze-Jäger: verfolgt den Spieler mit zunehmender Beschleunigung und dreht die Nase in die Flugrichtung. Ohne Waffe — gefährlich allein durch den Aufprall.' },
+  { id: 'D', name: 'Schwerer Jäger', fn: drawSchwerer, r: 50,
+    desc: 'Violetter Brocken mit zwei Bordkanonen: fährt langsam geradeaus herab und feuert alle zwei Sekunden eine 5er-Salve auf den Spieler. Massig, zäh — und 300 Punkte wert.' },
+  { id: 'E', name: 'Schattensplitter', fn: drawBossSchattensplitter, r: 56,
+    desc: 'Boss: fast schwarze Stealth-Delta mit cyanem Kantenlicht, pulsierendem Wirbelfaden und rotem Sensor-Schlitz. Vier geschwenkte Düsen speien weiß-blaue Ionen-Flammen, dazu steigt dunkler Rauch auf. Erscheint alle 5 Wellen; mit sinkender Hülle werden Fächer-, Ziel- und Ringfeuer, Spiralen und Drohnen-Beschwörung immer brutaler.' },
+];
+
+const grid = document.getElementById('grid');
+const cards = [];
+for (let i = 0; i < GEGNER.length; i++) {
+  const v = GEGNER[i];
+  const card = document.createElement('div');
+  card.className = 'card';
+  const cv = document.createElement('canvas');
+  cv.width = 210;
+  cv.height = 240;
+  const h2 = document.createElement('h2');
+  h2.innerHTML = '<span class="badge">' + v.id + '</span> ' + v.name;
+  const p = document.createElement('p');
+  p.textContent = v.desc;
+  card.appendChild(cv);
+  card.appendChild(h2);
+ card.appendChild(p);
+  grid.appendChild(card);
+
+  /* deterministic stars */
+  let seed = v.id.charCodeAt(0) * 7919 + 13;
+  const rnd = function () {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const stars = [];
+  for (let s = 0; s < 16; s++) {
+    stars.push([rnd() * 210, rnd() * 240, rnd() * 1.4 + 0.4, rnd() * 0.45 + 0.25]);
+  }
+  cards.push({ ctx: cv.getContext('2d'), fn: v.fn, r: v.r, stars: stars, phase: i * 1.7 });
+}
+
+function frame(now) {
+  const t = now / 1000;
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const ctx = c.ctx;
+    const g = ctx.createLinearGradient(0, 0, 0, 240);
+    g.addColorStop(0, '#0e1730');
+    g.addColorStop(1, '#080b14');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 210, 240);
+    ctx.fillStyle = '#cfe3ff';
+    for (let s = 0; s < c.stars.length; s++) {
+      const st = c.stars[s];
+      ctx.globalAlpha = st[3] * (0.6 + 0.4 * Math.sin(t * 2 + st[0]));
+      ctx.fillRect(st[0], st[1], st[2], st[2]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(105, 116 + Math.sin(t * 2 + c.phase) * 3);
+    ctx.rotate(Math.sin(t * 1.3 + c.phase) * 0.05);
+    c.fn(ctx, c.r, t);
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
