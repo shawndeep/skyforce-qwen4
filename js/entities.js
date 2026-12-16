@@ -1327,7 +1327,7 @@ class Boss {
     this.spiralAng = 0;
     this.smoke = [];      // Rauch-Partikel der 4 Düsen (Weltkoordinaten)
     this.smokeAcc = 0;    // Spawn-Timer für Rauch
-    this.shield = 0;      // >0: aktiver Energieschild (Sekunden Restlaufzeit)
+    this.shield = 10;     // erste 10s hat der Boss immer seinen Schild aktiv
     this.shieldAge = 0;   // Sekunden seit Aktivierung (für Einblendung)
     this.shieldCd = rand(1.5, 2.5);  // Countdown bis zur nächsten zufälligen Aktivierung
     this.shieldHitT = 0;  // Aufblitz-Zeit wenn der Schild beschossen wird
@@ -1458,6 +1458,8 @@ class Boss {
 
     if (this.entering) {
       this.y += 130 * dt;
+      // Das Initialschild zählt schon während des Anflug-Flugs mit
+      if (this.shield > 0) { this.shield -= dt; this.shieldAge += dt; }
       if (this.y >= 140) { this.y = 140; this.entering = false; }
       return;
     }
