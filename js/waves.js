@@ -85,11 +85,13 @@ class WaveDirector {
       this.warnT = 2.0;
       g.banner('⚠ WARNUNG ⚠', 'BOSS IM ANFLUG', 2.0);
       SoundFX.warning();
+      SoundFX.radioBoss();   // Funk-Meldung der Kommando-Zentrale (Retro-Comms)
       return;
     }
     this.bossWave = false;
     this.phase = 'active';
     g.banner('WELLE ' + this.wave, '', 1.4);
+    SoundFX.radioWave();   // Wellen-Start per Funk
     this._buildWave();
   }
 

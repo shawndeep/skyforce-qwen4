@@ -371,6 +371,7 @@ class Game {
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
     this.banner('LOS GEHT WEITER', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' übrig', 1.2);
+    SoundFX.radioHit();   // Funk-Meldung: Zelle beschaedigt, Respawn laeuft
   }
 
   gameOver() {
@@ -378,6 +379,9 @@ class Game {
     const newRecord = this.score > (this.save.hiscore || 0);
     if (newRecord) this.save.hiscore = this.score;
     Storage.set(CONFIG.SAVE_KEY, this.save);
+    // Funk: "Mission gescheitert" — bei neuem Rekord danach die Fanfare
+    SoundFX.radioOver();
+    if (newRecord) SoundFX.radioRecord(1.35);
     this.ui.showGameOver({
       score: this.score,
       wave: this.director.wave,
@@ -410,6 +414,7 @@ class Game {
       if (p.weaponLevel < 6) {
         p.weaponLevel++;
         this.banner('WAFFE LEVEL ' + p.weaponLevel, '', 0.9);
+        if (p.weaponLevel === 5) SoundFX.radioWeapon();   // Raketen-System freigeschaltet
       } else {
         this.score += 250;
       }

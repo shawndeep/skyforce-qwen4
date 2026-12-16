@@ -345,7 +345,17 @@ class Sound {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(peak, t + atk);
       g.gain.exponentialRampToValueAtTime(0.0001, t + (opts.dur || 0.1));
-      o.connect(g);
+      // optionaler Bandpass (z. B. Handfunk-Timbre fuer die Funk-Ansagen)
+      if (opts.filter) {
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = opts.filter;
+        f.Q.value = opts.filterQ || 1;
+        o.connect(f);
+        f.connect(g);
+      } else {
+        o.connect(g);
+      }
       g.connect(opts.dest || this.sfxGain);
       o.start(t);
       o.stop(t + (opts.dur || 0.1) + 0.05);
@@ -441,6 +451,56 @@ class Sound {
     this._noise({ dur: 0.22, gain: 0.11, filterType: 'bandpass', filterFreq: 800, filterTo: 2600 });
     this._tone({ type: 'sawtooth', freq: 170, slideTo: 540, dur: 0.18, gain: 0.055, time: t0 });
     this._tone({ type: 'triangle', freq: 660, slideTo: 990, dur: 0.10, gain: 0.05, time: t0 + 0.06 });
+  }
+
+  /* ---------- Funk-Ansagen (Retro-Comms) ----------
+     Jede Ansage: Funk-Oeffnen (Squelch) -> gepresste Blipp-Sequenz
+     (Bandpass = Handfunk-Timbre) -> Funk-Schiessen. Keine Words —
+     die Information zeigt zusaetzlich das Banner. Jedes Ereignis
+     hat ein eigenes rhythmisches Motiv und ist so hoerscheidbar. */
+
+  // Generische Uebertragung: t0 = Startzeit, seq = Blipp-Frequenzen (Hz),
+  // gap = Abstand der Blitze, gain = Blipp-Lautstaerke
+  _radio(t0, seq, gap, gain) {
+    const g = gain == null ? 0.1 : gain;
+    // Funk-Oeffnen: Rausch-Peep + Klick
+    this._noise({ filterType: 'bandpass', filterFreq: 2100, dur: 0.06, gain: 0.09, time: t0 });
+    this._tone({ type: 'square', freq: 1500, dur: 0.025, gain: 0.04, time: t0 + 0.015 });
+    const t1 = t0 + 0.13;
+    const tEnd = t1 + seq.length * gap;
+    // Kanalrauschen waehrend der Uebertragung (sehr zurueckgenommen)
+    this._noise({ filterType: 'bandpass', filterFreq: 2400, dur: tEnd - t0 + 0.05, gain: 0.015, time: t0 });
+    // Blipp-Sequenz (Bandpass = Handfunk-Timbre)
+    for (let i = 0; i < seq.length; i++) {
+      this._tone({ type: 'square', freq: seq[i], dur: 0.07, gain: g, filter: 1150, filterQ: 2.2, time: t1 + i * gap });
+    }
+    // Funk-Schiessen
+    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.05, gain: 0.07, time: tEnd });
+  }
+
+  radioBoss(delay) {    // dringend: harte Alarm-Blitze, absteigend
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0) + 0.05, [988, 988, 740, 988, 740, 740], 0.11, 0.11);
+  }
+  radioWave(delay) {    // neutral: zwei aufsteigende Aufmerksamkeits-Toene
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [660, 880], 0.13, 0.09);
+  }
+  radioHit(delay) {     // Beschaedigung: kurz, absteigend
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [523, 392], 0.12, 0.09);
+  }
+  radioOver(delay) {    // langsam: absteigend, "Mission gescheitert"
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [440, 349, 262], 0.22, 0.09);
+  }
+  radioRecord(delay) {  // hell: aufsteigende Fanfare — z. B. als Nachrigung
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [659, 784, 988, 1319], 0.09, 0.1);
+  }
+  radioWeapon(delay) {  // mechanisch: Doppel-Klick + aufsteigender Ton
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [1245, 1245, 880], 0.1, 0.08);
   }
 
   /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
