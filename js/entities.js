@@ -129,6 +129,7 @@ class Player {
     this.tilt = 0;
     this.dead = false;
     this.t = 0;
+    this.wing = 0;       // geglättete Steigrate (-1..1; negativ = steigt) — reine Optik (Wildkatzen-Flügel)
     this.hp = CONFIG.PLAYER_BASE_HP;
     this.maxHp = CONFIG.PLAYER_BASE_HP;
     this.applyUpgrades(true);
@@ -165,6 +166,7 @@ class Player {
     if (this.invuln > 0) this.invuln -= dt;
     const input = game.input;
     const speed = input.focus ? CONFIG.PLAYER_FOCUS_SPEED : CONFIG.PLAYER_SPEED;
+    const prevY = this.y;   // für die Skin-Optik: reale Vertikalbewegung messen
 
     if (input.axisX || input.axisY) {
       this.x += input.axisX * speed * dt;
@@ -188,6 +190,11 @@ class Player {
 
     this.x = clamp(this.x, this.r + 2, CONFIG.W - this.r - 2);
     this.y = clamp(this.y, 50, CONFIG.H - this.r - 6);
+
+    // Skin-Optik (Wildkatze): reale Steigrate glätten — steigt → Flügel hoch,
+    // sinkt oder steht → Flügel raus. Deckt Tastatur und Pointer gleichzeitig ab.
+    const rawVy = dt > 0 ? (this.y - prevY) / dt : 0;
+    this.wing = lerp(this.wing, clamp(rawVy / CONFIG.PLAYER_SPEED, -1, 1), Math.min(1, dt * 8));
 
     // Triebwerks-Trail in der Farbe des gewählten Jets (Position pro Skin)
     const sk = this.skin;
@@ -258,8 +265,9 @@ class Player {
     ctx.rotate(this.tilt);
     ctx.globalAlpha = blink ? 0.35 : 1;
 
-    // Zelle kommt vom gewählten Jet-Skin (reine Optik — Mechanik bleibt)
-    this.skin.draw(ctx, this.r, this.t);
+    // Zelle kommt vom gewählten Jet-Skin (reine Optik — Mechanik bleibt;
+    // 4. Argument = Skin-Hilfswert, z. B. die Steigrate für die Wildkatze)
+    this.skin.draw(ctx, this.r, this.t, this.wing);
     ctx.restore();
 
     // Schutzschild
@@ -873,10 +881,10 @@ function drawJetDonnerschlag(ctx, r, t) {
 }
 
 // Skin „Wildkatze": Nachbau des F-14 Tomcat — marinebasierter Interceptor
-// mit schwenkbaren Doppelflügeln (Stellung pendelt langsam wie beim Original),
+// mit schwenkbaren Doppelflügeln (im Spiel folgt die Stellung der Steigrate),
 // gebürstete Aluminium-Zelle, gekappte Twin-Tails, warme Afterburner,
 // Positionslichter rot links / grün rechts
-function drawJetWildkatze(ctx, r, t) {
+function drawJetWildkatze(ctx, r, t, wing) {
   // SVG-Vorlage (128×150, Ursprung = Rumpfmitte auf Höhe der Flügel-Dreh-
   // punkte): alle Werte unten sind SVG-Einheiten, u() rechnet sie auf r um.
   const u = (v) => v * r / 37;
@@ -902,8 +910,17 @@ function drawJetWildkatze(ctx, r, t) {
   }
   ctx.restore();
 
-  /* --- Schwenkbare Hauptflügel: Stellung pendelt zwischen 22° und 58° --- */
-  const sweep = (40 + 18 * Math.sin(t * 0.9)) * Math.PI / 180;
+  /* --- Schwenkbare Hauptflügel ---
+     Im Spiel (wing geliefert): Steigen klappt die Flügel hoch (58°),
+     Sinken und Stillstand fahren sie aus (22°). wing kommt vom Player
+     bereits geglättet. In der Menü-Vorschau (kein wing) pendeln sie ruhig. */
+  let sweepDeg;
+  if (wing == null) {
+    sweepDeg = 40 + 18 * Math.sin(t * 0.9);        // Vorschau: ruhiges Pendeln 22°↔58°
+  } else {
+    sweepDeg = 22 + 36 * clamp(-wing, 0, 1);       // 0 = ausgefahren … 1 = hochgeklappt
+  }
+  const sweep = sweepDeg * Math.PI / 180;
   const cosS = Math.cos(sweep), sinS = Math.sin(sweep);
   const wingGrad = ctx.createLinearGradient(0, u(-20), 0, u(52));
   wingGrad.addColorStop(0, '#9aa7b0');
