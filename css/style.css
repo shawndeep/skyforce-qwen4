@@ -237,6 +237,7 @@ html, body {
 .ctrl {
   display: flex;
   justify-content: space-between;
+  align-items: center;   /* Label bleibt zentriert, wenn der Text zweizeilig umbricht */
   gap: 12px;
   padding: 5px 2px;
   font-size: 13px;
