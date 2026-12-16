@@ -252,8 +252,8 @@ class Game {
     SoundFX.clearSpeech();
     SoundFX.unlock();
     if (this.save.commsOn) {
-      SoundFX.radioWave(0);          // kurzer Funk-Hörtest
-      SoundFX.speak('Ansagen an.');  // kurzer Stimm-Hörtest
+      // kurzer Stimm-Hoertest — bewusst leiser als die regulären Ansagen
+      SoundFX.speak('Ansagen an.', { vol: 0.6 });
     }
     this.ui.setCommsLabel();
   }

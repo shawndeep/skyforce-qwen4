@@ -597,7 +597,8 @@ class Sound {
     return (window.performance && window.performance.now) ? window.performance.now() / 1000 : Date.now() / 1000;
   }
 
-  // Text in die Sprech-Queue (opts.at = Startzeit in s, 0 = sofort)
+  // Text in die Sprech-Queue (opts.at = Startzeit in s, 0 = sofort;
+  // opts.vol = Lautstaerke-Faktor, 1 = normal, z. B. 0.6 fuer Hoerteste)
   speak(text, opts) {
     if (this.muted) return;
     try {
@@ -614,7 +615,7 @@ class Sound {
         return;
       }
       opts = opts || {};
-      this._speechQueue.push({ text: text, rate: opts.rate || 1, pitch: opts.pitch || 1, at: opts.at || 0 });
+      this._speechQueue.push({ text: text, rate: opts.rate || 1, pitch: opts.pitch || 1, at: opts.at || 0, vol: (typeof opts.vol === 'number') ? opts.vol : 1 });
       if (this._speechQueue.length > 4) this._speechQueue.shift(); // alte faellig
       this._pumpSpeech();
     } catch (e) {}
@@ -644,7 +645,7 @@ class Sound {
     u.lang = 'de-DE';
     const v = this._pickVoice();
     if (v) u.voice = v;
-    u.volume = VOICE_VOLUME;   // bewusst leiser als die SFX-Musik
+    u.volume = VOICE_VOLUME * (item.vol == null ? 1 : item.vol);   // bewusst leiser als die SFX-Musik
     u.rate = item.rate;
     u.pitch = item.pitch;
     const done = function () {
