@@ -238,14 +238,14 @@ class UI {
     const key = this.game.save.musicTrack;
     const def = MUSIC_TRACKS[key];
     const name = (def && def.name) ? def.name : key;
-    const text = '\u266B Musik: ' + name;
+    const text = 'Musik: ' + name;
     if (this.el.btnMusic) this.el.btnMusic.textContent = text;
     if (this.el.btnMusicPause) this.el.btnMusicPause.textContent = text;
   }
 
   // Label der Ansagen-Buttons (AN / AUS), Menü + Pause
   setCommsLabel() {
-    const text = '\uD83D\uDCE2 Ansage: ' + (SoundFX.commsOn ? 'An' : 'Aus');   // 📢
+    const text = 'Ansage: ' + (SoundFX.commsOn ? 'An' : 'Aus');
     if (this.el.btnComms) this.el.btnComms.textContent = text;
     if (this.el.btnCommsPause) this.el.btnCommsPause.textContent = text;
   }
@@ -354,10 +354,6 @@ class UI {
       const row = document.createElement('div');
       row.className = 'upg';
 
-      const icon = document.createElement('div');
-      icon.className = 'upg-icon';
-      icon.textContent = d.icon;
-
       const info = document.createElement('div');
       info.className = 'upg-info';
       const name = document.createElement('div');
@@ -384,7 +380,7 @@ class UI {
         buy.classList.add('maxed');
         buy.disabled = true;
       } else {
-        buy.textContent = cost + ' ◉';
+        buy.textContent = String(cost);
         buy.disabled = !affordable;
         buy.addEventListener('click', (e) => {
           e.preventDefault();
@@ -394,7 +390,6 @@ class UI {
         });
       }
 
-      row.appendChild(icon);
       row.appendChild(info);
       row.appendChild(buy);
       list.appendChild(row);

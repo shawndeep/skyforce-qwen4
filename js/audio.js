@@ -37,7 +37,7 @@ const MUSIC_TRACKS = {
   },
 
   /* ---------- Gameplay-Tracks (wählbar im Hauptmenü) ----------
-     Wechsel per "♫ Musik"-Button; Auswahl liegt im Save
+     Wechsel per "Musik"-Button; Auswahl liegt im Save
      (save.musicTrack), Standard: actionA. Namen siehe name-Feld. */
 
   /* A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
