@@ -434,6 +434,15 @@ class Sound {
     this._tone({ type: 'square', freq: 500, slideTo: 700, dur: 0.05, gain: 0.08 });
   }
 
+  // Jet wechseln (Hauptmenü): kurzer Engine-Schub mit Whoosh
+  jetSwap() {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._noise({ dur: 0.22, gain: 0.11, filterType: 'bandpass', filterFreq: 800, filterTo: 2600 });
+    this._tone({ type: 'sawtooth', freq: 170, slideTo: 540, dur: 0.18, gain: 0.055, time: t0 });
+    this._tone({ type: 'triangle', freq: 660, slideTo: 990, dur: 0.10, gain: 0.05, time: t0 + 0.06 });
+  }
+
   /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
   startMusic(name) {
     if (!this.ctx || this._musicRunning) return;

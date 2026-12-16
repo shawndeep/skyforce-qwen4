@@ -138,23 +138,30 @@ html, body {
   cursor: pointer;
   transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
-.btn:hover { background: rgba(53, 224, 255, 0.18); box-shadow: 0 0 18px rgba(53, 224, 255, 0.25); }
+.btn:hover { background: rgba(53, 224, 255, 0.14); box-shadow: 0 0 14px rgba(53, 224, 255, 0.20); }
 .btn:active { transform: scale(0.97); }
+/* Primary-Buttons sind hervorgehoben (heller Rahmen + Text), bleiben aber
+   dunkel gefüllt — die einzige helle Fläche ist die markierte Auswahl (unten) */
 .btn.primary {
+  background: linear-gradient(180deg, rgba(53, 224, 255, 0.16), rgba(53, 224, 255, 0.04));
+  border-color: rgba(125, 238, 255, 0.65);
+  color: #d9f6ff;
+  text-shadow: 0 0 10px rgba(53, 224, 255, 0.35);
+}
+.btn.primary:hover { background: rgba(53, 224, 255, 0.24); box-shadow: 0 0 16px rgba(53, 224, 255, 0.30); }
+.btn.danger { border-color: rgba(255, 84, 112, 0.5); color: #ff9fb0; }
+.btn.danger:hover { background: rgba(255, 84, 112, 0.15); box-shadow: 0 0 18px rgba(255, 84, 112, 0.3); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+/* Markierte Auswahl (↑/↓ oder Mausklick): der EINZIGE helle Button am Screen.
+   Bewusst nach den .primary-Regeln platziert (bei gleicher Specificität
+   gewinnt die später stehende Regel — überschreibt also auch .primary). */
+.btn.kb-focus,
+.btn.kb-focus:hover {
   background: linear-gradient(180deg, #35e0ff, #1490c9);
   border-color: #7deeff;
   color: #04121c;
   text-shadow: none;
-}
-.btn.primary:hover { box-shadow: 0 0 26px rgba(53, 224, 255, 0.6); }
-.btn.danger { border-color: rgba(255, 84, 112, 0.5); color: #ff9fb0; }
-.btn.danger:hover { background: rgba(255, 84, 112, 0.15); box-shadow: 0 0 18px rgba(255, 84, 112, 0.3); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
-/* Tastatur-Auswahl im Hauptmenü (↑/↓): Glow-Ring, Hintergrund bleibt erhalten
-   (funktioniert auch auf .btn.primary, da diese Regel später steht) */
-.btn.kb-focus {
-  border-color: #9beeff;
-  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.35), 0 0 20px rgba(53, 224, 255, 0.45);
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.35), 0 0 22px rgba(53, 224, 255, 0.55);
 }
 
 /* ---------- Jet-Wahl (Hauptmenü) ---------- */
@@ -304,10 +311,11 @@ html, body {
 .upg-buy:active:not(:disabled) { transform: scale(0.95); }
 .upg-buy:disabled { opacity: 0.4; cursor: not-allowed; }
 .upg-buy.maxed { border-color: rgba(73, 247, 161, 0.5); color: var(--good); background: rgba(73, 247, 161, 0.10); }
-/* Tastatur-Auswahl im Upgrade-Shop (↑/↓): Glow-Ring um die ganze Zeile */
+/* Markierte Auswahl im Upgrade-Shop (↑/↓): Glow-Ring um die ganze Zeile —
+   nur die gewählte Zeile wird aufgehellt */
 .upg.kb-row-focus {
   border-color: rgba(53, 224, 255, 0.65);
-  background: rgba(53, 224, 255, 0.07);
+  background: rgba(53, 224, 255, 0.10);
   box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.30), 0 0 18px rgba(53, 224, 255, 0.35);
 }
 

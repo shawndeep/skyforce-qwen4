@@ -139,16 +139,24 @@ class UI {
     this._navFocus = -1;
 
     this._bindButtons();
+
+    // Hauptmenü ist beim Laden schon sichtbar (index.html): Nav-Zustand
+    // initialisieren und die erste Position markieren, damit sofort ein
+    // heller Button zu sehen ist (start() der Vorschau ist idempotent).
+    if (this.screens.menu && !this.screens.menu.classList.contains('hidden')) {
+      this.showScreen('menu');
+    }
   }
 
   _bindButtons() {
     const g = this.game;
-    const on = (id, fn) => {
+    // silent = kein Klick-Sound (der Jet-Wechsel bringt seinen eigenen Sound mit)
+    const on = (id, fn, silent) => {
       const b = document.getElementById(id);
       if (!b) return;
       b.addEventListener('click', (e) => {
         e.preventDefault();
-        SoundFX.click();
+        if (!silent) SoundFX.click();
         // Mausklick setzt auch die Tastatur-Auswahl (↑/↓ setzt dort fort)
         this._syncNavTo(b);
         fn();
@@ -165,8 +173,8 @@ class UI {
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
-    on('jet-prev', () => g.cycleJet(-1));
-    on('jet-next', () => g.cycleJet(1));
+    on('jet-prev', () => g.cycleJet(-1), true);
+    on('jet-next', () => g.cycleJet(1), true);
   }
 
   /* ---------- Screens ---------- */
@@ -178,9 +186,16 @@ class UI {
       if (key === name) el.classList.remove('hidden');
       else el.classList.add('hidden');
     }
-    // Bei jedem Screen-Wechsel die Tastatur-Auswahl zurücksetzen
-    this._navScreen = name;
+    // Auswahl des vorherigen Screens zurücksetzen (dessen Markierung löschen)
     this._navFocus = -1;
+    this._paintNavFocus();
+    // Neues Screen ermitteln und die erste Position direkt markieren,
+    // damit sofort ein heller Button sichtbar ist. Ausnahme Shop: dort
+    // bleibt nichts markiert, damit Enter/Leertaste nichts kauft.
+    this._navScreen = name;
+    this._refreshNavItems();
+    const autoFocus = (name === 'menu' || name === 'pause' || name === 'gameover');
+    this._navFocus = autoFocus ? 0 : -1;
     this._paintNavFocus();
     // Die Jet-Vorschau animiert nur, solange das Hauptmenü sichtbar ist
     if (this.jetPreview) {
@@ -228,11 +243,12 @@ class UI {
 
   /* ---------- Tastaturnavigation (↑/↓) in den Overlay-Menüs ---------- */
   // Navigierbare Elemente des aktiven Screens ermitteln:
-  // Hauptmenü/Pause = Buttons in Panel-Reihenfolge, Shop = Upgrade-Zeilen.
+  // Menü/Pause/Game-Over = Buttons in Panel-Reihenfolge, Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
     if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-mute', 'btn-quit'];
+    else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
     let items;
     if (ids.length) {
       items = ids.map((id) => document.getElementById(id)).filter(Boolean);
@@ -283,6 +299,11 @@ class UI {
       // Buttons: Glow-Ring; Shop-Zeilen: Ring um die ganze Zeile
       if (el.classList.contains('upg')) el.classList.toggle('kb-row-focus', on);
       else el.classList.toggle('kb-focus', on);
+      // Bei scrollbaren Panels (kleine Fensterhöhen) die markierte
+      // Position sichtbar halten — 'nearest' sprangt nie unnötig
+      if (on && el.scrollIntoView) {
+        try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+      }
     }
   }
 

@@ -92,6 +92,7 @@ class Game {
       else if (this.state === 'menu') this._menuConfirm();
       else if (this.state === 'paused') this._pauseConfirm();
       else if (this.state === 'shop') this._shopConfirm();
+      else if (this.state === 'gameover') this._gameOverConfirm();
     };
     inp.onPause = () => {
       if (this.state === 'playing') this.pause();
@@ -103,7 +104,7 @@ class Game {
       if (this.state === 'menu') this._menuConfirm();
       else if (this.state === 'paused') this._pauseConfirm();
       else if (this.state === 'shop') this._shopConfirm();
-      else if (this.state === 'gameover') this.startRun();
+      else if (this.state === 'gameover') this._gameOverConfirm();
     };
     // ←/→ wechseln den Jet nur im Hauptmenü (animierte Vorschau aktualisieren sich automatisch)
     inp.onMenuSide = (dir) => {
@@ -111,7 +112,7 @@ class Game {
     };
     // ↑/↓ verschieben die Auswahl in allen Overlay-Menüs
     inp.onMenuNav = (dir) => {
-      if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop') {
+      if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop' || this.state === 'gameover') {
         this.ui.navMove(dir);
       }
     };
@@ -129,6 +130,10 @@ class Game {
 
   _shopConfirm() {
     if (!this.ui.navActivate()) this.closeShop();
+  }
+
+  _gameOverConfirm() {
+    if (!this.ui.navActivate()) this.startRun();
   }
 
   /* ---------- Zustandswechsel ---------- */
@@ -233,6 +238,7 @@ class Game {
     const i = JET_ORDER.indexOf(this.save.jet);
     this.save.jet = JET_ORDER[(i + d + JET_ORDER.length) % JET_ORDER.length];
     Storage.set(CONFIG.SAVE_KEY, this.save);
+    SoundFX.jetSwap();
     this.ui.setJetInfo();
   }
 
