@@ -106,9 +106,11 @@ class Game {
       else if (this.state === 'shop') this._shopConfirm();
       else if (this.state === 'gameover') this._gameOverConfirm();
     };
-    // ←/→ wechseln den Jet nur im Hauptmenü (animierte Vorschau aktualisieren sich automatisch)
+    // ←/→ (und A/D) wechseln den Jet nur im Hauptmenü UND nur, wenn die
+    // Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar); die
+    // animierte Vorschau aktualisiert sich automatisch
     inp.onMenuSide = (dir) => {
-      if (this.state === 'menu') this.cycleJet(dir);
+      if (this.state === 'menu' && this.ui.isNavOn('jet-select')) this.cycleJet(dir);
     };
     // ↑/↓ verschieben die Auswahl in allen Overlay-Menüs
     inp.onMenuNav = (dir) => {

@@ -274,17 +274,24 @@ class UI {
   }
 
   // Fokussierten Eintrag auslösen (Enter/Leertaste): Buttons direkt,
-  // Shop-Zeilen über den Kauf-Button darin, Jet-Wahl wechselt den Jet.
-  // false = keine Auswahl.
+  // Shop-Zeilen über den Kauf-Button darin. false = keine Auswahl.
+  // Die Jet-Wahl ist bewusst ein No-op: der Jet wechselt nur mit ←/→.
   navActivate() {
     this._refreshNavItems();
     const el = (this._navFocus >= 0) ? this._navItems[this._navFocus] : null;
     if (!el) return false;
-    // Jet-Wahl ist kein einzelner Button: Enter/Leertaste wechselt vorwärts
-    if (el.id === 'jet-select') { this.game.cycleJet(1); return true; }
+    if (el.id === 'jet-select') return true;   // bewusst konsumieren: weder Start noch Jet-Wechsel
     const btn = (el.tagName === 'BUTTON') ? el : el.querySelector('button');
     if (btn && !btn.disabled) btn.click();
     return true;
+  }
+
+  // Ist der markierte Navigations-Punkt das Element mit dieser ID?
+  // (z. B. 'jet-select' — ←/→ wechseln den Jet nur bei markierter Jet-Wahl)
+  isNavOn(id) {
+    if (this._navFocus < 0) return false;
+    const el = this._navItems[this._navFocus];
+    return !!el && el.id === id;
   }
 
   // Mausklick setzt die Tastatur-Auswahl auf das angeklickte Element
