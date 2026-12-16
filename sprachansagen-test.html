@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprachansagen-Test</title>
+<style>
+  body { background: #0a0e1a; color: #dfe8f5; font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 26px 16px 40px; }
+  h1 { text-align: center; font-weight: 600; margin: 0 0 6px; }
+  .hint { text-align: center; color: #8fa2bf; font-size: 13.5px; max-width: 760px; margin: 0 auto 18px; line-height: 1.5; }
+  .voice-info { text-align: center; font-size: 13px; color: #9fb0c8; background: #111827; border: 1px solid #223048;
+                border-radius: 10px; max-width: 760px; margin: 0 auto 18px; padding: 8px 14px; line-height: 1.5; }
+  .voice-info b { color: #7df9ff; font-weight: 600; }
+  .voice-info .warn { color: #ff9f5d; }
+  .controls { background: #111827; border: 1px solid #223048; border-radius: 14px; max-width: 760px;
+              margin: 0 auto 24px; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 14px 26px;
+              align-items: center; justify-content: center; font-size: 13.5px; }
+  .controls label { cursor: pointer; }
+  .controls input[type="number"] { width: 52px; background: #0a0e1a; color: #dfe8f5; border: 1px solid #2c3c58;
+              border-radius: 6px; padding: 4px 6px; font-size: 13.5px; }
+  .controls .group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { background: #16233a; color: #7df9ff; border: 1px solid #2c4a6e; border-radius: 9px; padding: 7px 14px;
+         font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: #1d3152; border-color: #3f6c9e; }
+  .btn:active { transform: translateY(1px); }
+  .btn.stop { color: #ff8f8f; border-color: #6e2c2c; background: #2a1616; }
+  .btn.stop:hover { background: #3a1d1d; border-color: #9e3f3f; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; max-width: 900px; margin: 0 auto; }
+  .card { background: #111827; border: 1px solid #223048; border-radius: 14px; padding: 14px; width: 260px;
+          text-align: center; display: flex; flex-direction: column; gap: 8px; }
+  .card .icon { font-size: 30px; line-height: 1; }
+  .card h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .badge { display: inline-block; background: #1f2b40; color: #7df9ff; border-radius: 6px; padding: 1px 9px;
+           font-weight: 700; font-size: 11.5px; font-family: Consolas, monospace; }
+  .card .line { font-size: 12.5px; color: #9fb0c8; line-height: 1.5; min-height: 38px; margin: 0; }
+  .card .note { font-size: 11px; color: #5d7089; margin: 0; }
+  .card .btn { margin-top: auto; }
+  .footer { text-align: center; color: #5d7089; font-size: 12px; margin-top: 26px; line-height: 1.6; }
+  code { color: #7df9ff; font-family: Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>📢 Sprachansagen-Test</h1>
+<p class="hint">
+  Testet saemtliche Kommando-Funk-Ansagen des Spiels — mit den <b>echten Spieldaten</b> aus
+  <code>js/audio.js</code> (Texte, Stimm-Parameter und Radiomotive). Der erste Klick schaltet
+  zusaetzlich den Audio-Speicher frei (Browser-Autoplay-Policy). Hintergrundmusik ist hier bewusst stumm.
+</p>
+
+<div class="voice-info" id="voiceInfo">Stimmen werden geprueft…</div>
+
+<div class="controls">
+  <div class="group">
+    <strong>Modus:</strong>
+    <label><input type="radio" name="mode" value="both" checked> Wie im Spiel (Funk + Stimme)</label>
+    <label><input type="radio" name="mode" value="voice"> Nur Stimme</label>
+    <label><input type="radio" name="mode" value="radio"> Nur Funk</label>
+  </div>
+  <div class="group">
+    <label><input type="checkbox" id="commsChk" checked> Kommando-Funk AN</label>
+  </div>
+  <div class="group">
+    <label>Welle <input type="number" id="waveIn" min="1" max="99" value="3"></label>
+    <label>Leben uebrig <input type="number" id="livesIn" min="0" max="9" value="2"></label>
+  </div>
+  <div class="group">
+    <button class="btn" id="allBtn">▶ Alle der Reihe nach</button>
+    <button class="btn stop" id="stopBtn">⏹ Stopp</button>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<p class="footer">
+  „Wie im Spiel” entspricht exakt dem In-Game-Ablauf: Radiomotiv, danach ~1,15 s die Sprachausgabe.<br>
+  Ohne installierte deutsche Browser-Stimme bleibt der Sprach-Teil stumm — der Funk-Modus funktioniert trotzdem.
+</p>
+
+<script src="js/audio.js"></script>
+<script>
+'use strict';
+
+/* ---------- Testumgebung vorbereiten ---------- */
+// Keine Hintergrundmusik auf dieser Seite — nur die Ansagen interessieren.
+// (ensure()/unlock() versucht sonst beim Freischalten den Musik-Start.)
+SoundFX.startMusic = function () {};
+
+/* ---------- Die 6 Ansagen (Reihenfolge = game-Ablauf) ---------- */
+var KINDS = [
+  { kind: 'boss',   icon: '🚨', label: 'Boss-Warnung' },
+  { kind: 'wave',   icon: '🌊', label: 'Wellen-Start', note: 'im Spiel bewusst deaktiviert (zu staendig)' },
+  { kind: 'hit',    icon: '💥', label: 'Zellen-Treffer' },
+  { kind: 'over',   icon: '☠️', label: 'Mission gescheitert' },
+  { kind: 'record', icon: '🏆', label: 'Neuer Rekord' },
+  { kind: 'weapon', icon: '🚀', label: 'Raketen-System' }
+];
+
+function $(id) { return document.getElementById(id); }
+
+function currentOpts() {
+  return {
+    wave: parseInt($('waveIn').value, 10) || 1,
+    lives: parseInt($('livesIn').value, 10) || 0
+  };
+}
+
+// Gesagten-Text zur Laufzeit aufloesen (wave/hit sind Funktionen mit opts)
+function lineText(kind, opts) {
+  var line = VOICE_LINES[kind];
+  if (!line) return '';
+  return (typeof line.text === 'function') ? line.text(opts) : line.text;
+}
+
+function currentMode() {
+  var radios = document.querySelectorAll('input[name="mode"]');
+  for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i].value;
+  return 'both';
+}
+
+/* ---------- Abspielen ---------- */
+function playKind(kind) {
+  SoundFX.unlock();   // AudioContext bei erster Geste anlegen/freischalten
+  var mode = currentMode();
+  var opts = currentOpts();
+  if (mode === 'voice') {
+    var line = VOICE_LINES[kind];
+    if (line) SoundFX.speak(lineText(kind, opts), { rate: line.rate, pitch: line.pitch });
+  } else if (mode === 'radio') {
+    var fn = COMMS_RADIO_FN[kind];
+    if (fn) SoundFX[fn](0);
+  } else {
+    SoundFX.commsOn = $('commsChk').checked;   // AN/AUS wie im Spiel
+    SoundFX.announce(kind, opts);
+  }
+  refreshVoiceInfo();
+}
+
+/* ---------- Alle der Reihe nach (testet Queue + Timing wie im Spiel) ---------- */
+var seqTimers = [];
+function playAll() {
+  stopAll();
+  SoundFX.unlock();
+  // Abstaende mit genug Zeit pro Ansage waehlen (record-Motiv wartet mind. 3,2 s)
+  var gaps = [0, 4200, 8400, 12600, 17500, 23500];
+  for (var i = 0; i < KINDS.length; i++) {
+    (function (k, delay) {
+      seqTimers.push(setTimeout(function () { playKind(k); }, delay));
+    })(KINDS[i].kind, gaps[i]);
+  }
+}
+
+function stopAll() {
+  for (var i = 0; i < seqTimers.length; i++) clearTimeout(seqTimers[i]);
+  seqTimers.length = 0;
+  SoundFX.clearSpeech();   // Sprech-Queue leeren + laufende Ansage abbrechen
+}
+
+/* ---------- Karten bauen ---------- */
+function buildGrid() {
+  var grid = $('grid');
+  for (var i = 0; i < KINDS.length; i++) {
+    (function (k) {
+      var card = document.createElement('div');
+      card.className = 'card';
+
+      var icon = document.createElement('div');
+      icon.className = 'icon';
+      icon.textContent = k.icon;
+      card.appendChild(icon);
+
+      var h2 = document.createElement('h2');
+      h2.textContent = k.label;
+      card.appendChild(h2);
+
+      var badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = k.kind;
+      card.appendChild(badge);
+
+      var p = document.createElement('p');
+      p.className = 'line';
+      p.id = 'line_' + k.kind;
+      card.appendChild(p);
+
+      if (k.note) {
+        var note = document.createElement('p');
+        note.className = 'note';
+        note.textContent = k.note;
+        card.appendChild(note);
+      }
+
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = '▶ Abspielen';
+      btn.onclick = function () { playKind(k.kind); };
+      card.appendChild(btn);
+
+      grid.appendChild(card);
+    })(KINDS[i]);
+  }
+  refreshLines();
+}
+
+// Vorschau-Texte der Karten (haengt von Welle/Leben ab)
+function refreshLines() {
+  var opts = currentOpts();
+  for (var i = 0; i < KINDS.length; i++) {
+    var el = $('line_' + KINDS[i].kind);
+    if (el) el.textContent = '„' + lineText(KINDS[i].kind, opts) + '„';
+  }
+}
+
+/* ---------- Stimmen-Info ---------- */
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function refreshVoiceInfo() {
+  var el = $('voiceInfo');
+  if (!('speechSynthesis' in window)) {
+    el.innerHTML = '⚠️ Dieser Browser unterstuetzt die Web-Speech-API nicht — nur der <b>Funk</b>-Modus laesst sich testen.';
+    return;
+  }
+  var vs = [];
+  try { vs = window.speechSynthesis.getVoices() || []; } catch (e) {}
+  var de = 0;
+  for (var i = 0; i < vs.length; i++) {
+    if (String(vs[i].lang || '').toLowerCase().replace('_', '-').indexOf('de') === 0) de++;
+  }
+  var pick = SoundFX._pickVoice();
+  var s = 'Browser-Stimmen: ' + vs.length + ' gesamt, davon <b>' + de + '</b> deutsch';
+  if (pick) {
+    s += ' — gewaehlt: <b>' + esc(pick.name) + '</b> (' + esc(pick.lang) + ')';
+  } else if (vs.length > 0) {
+    s += ' — <span class="warn">keine deutsche Stimme gefunden</span>: Sprach-Teil stumm, Funk-Modus funktioniert weiter';
+  } else {
+    s += ' — stimmen noch am laden (manchmal erst nach kurzer Wartezeit)…';
+  }
+  el.innerHTML = s;
+}
+
+/* ---------- Start ---------- */
+buildGrid();
+$('waveIn').addEventListener('input', refreshLines);
+$('livesIn').addEventListener('input', refreshLines);
+$('allBtn').addEventListener('click', playAll);
+$('stopBtn').addEventListener('click', stopAll);
+
+// Stimmen-Liste kommt in vielen Browsern asynchron — beide Handler ketten,
+// damit der Cache in audio.js (initVoice) weiterhin gefuellt wird
+if ('speechSynthesis' in window) {
+  var prevOV = window.speechSynthesis.onvoiceschanged;
+  window.speechSynthesis.onvoiceschanged = function () {
+    if (prevOV) prevOV();
+    refreshVoiceInfo();
+  };
+}
+refreshVoiceInfo();
+setTimeout(refreshVoiceInfo, 600);
+</script>
+</body>
+</html>
