@@ -6,14 +6,16 @@ Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScri
 
 **`index.html` per Doppelklick im Browser öffnen** — fertig. 
 
+Oder direkt online spielen: **[shawndeep.github.io/skyforce-qwen4](https://shawndeep.github.io/skyforce-qwen4/)** (GitHub Pages)
+
 Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 ## Galerien
 
-Zwei eigenständige Anschauungs-Seiten (einfach im Browser öffnen, kein Spielstart nötig):
+Zwei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
 
-- **[Jet-Varianten](jet-varianten.html)** — alle 5 Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
-- **[Gegner & Boss](gegner-galerie.html)** — alle 4 Gegnertypen plus Boss „Schattensplitter", animiert mit Rauch- und Ionenflammen-Effekten
+- **Jet-Varianten** — [online](https://shawndeep.github.io/skyforce-qwen4/jet-varianten.html) · [Quellcode](jet-varianten.html) — alle 5 Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
+- **Gegner & Boss** — [online](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) · [Quellcode](gegner-galerie.html) — alle 4 Gegnertypen plus Boss „Schattensplitter", animiert mit Rauch- und Ionenflammen-Effekten
 
 ## Steuerung
 
