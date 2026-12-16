@@ -12,6 +12,9 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 | Eingabe | Aktion |
 |---|---|
+| ↑ / ↓ im Hauptmenü | Menü-Auswahl verschieben (START / Upgrades / Musik) |
+| Enter / Leertaste im Hauptmenü | Markierten Button auslösen (ohne Markierung: Spiel starten) |
+| ← / → im Hauptmenü | Jet wechseln |
 | Pfeiltasten / WASD / Maus / Touch | Schiff bewegen |
 | — | Feuer ist automatisch |
 | Leertaste | Smart-Bombe |

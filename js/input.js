@@ -25,6 +25,7 @@ class Input {
     this.onMute = null;
     this.onConfirm = null;
     this.onMenuSide = null;  // ←/→ im Hauptmenü: Jet wechseln (-1 / +1)
+    this.onMenuNav = null;   // ↑/↓ im Hauptmenü: Auswahl verschieben (-1 hoch / +1 runter)
 
     this._interacted = false;
     this._bind();
@@ -45,6 +46,8 @@ class Input {
         else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && this.onConfirm) this.onConfirm();
         else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && this.onMenuSide) this.onMenuSide(-1);
         else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && this.onMenuSide) this.onMenuSide(1);
+        else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && this.onMenuNav) this.onMenuNav(-1);
+        else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && this.onMenuNav) this.onMenuNav(1);
       }
       this.keys[e.code] = true;
       this._fireInteract();

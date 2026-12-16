@@ -86,14 +86,18 @@ class Game {
   _bindInput() {
     const inp = this.input;
     inp.onInteract = () => SoundFX.unlock();
-    inp.onBomb = () => { if (this.state === 'playing') this.useBomb(); };
+    inp.onBomb = () => {
+      if (this.state === 'playing') this.useBomb();
+      else if (this.state === 'menu') this._menuConfirm();   // Leertaste bestätigt im Menü
+    };
     inp.onPause = () => {
       if (this.state === 'playing') this.pause();
       else if (this.state === 'paused') this.resume();
     };
     inp.onMute = () => this.toggleMute();
     inp.onConfirm = () => {
-      if (this.state === 'menu' || this.state === 'gameover') this.startRun();
+      if (this.state === 'menu') this._menuConfirm();
+      else if (this.state === 'gameover') this.startRun();
       else if (this.state === 'paused') this.resume();
       else if (this.state === 'shop') this.closeShop();
     };
@@ -101,6 +105,16 @@ class Game {
     inp.onMenuSide = (dir) => {
       if (this.state === 'menu') this.cycleJet(dir);
     };
+    // ↑/↓ verschieben die Menü-Auswahl nur im Hauptmenü
+    inp.onMenuNav = (dir) => {
+      if (this.state === 'menu') this.ui.menuNavMove(dir);
+    };
+  }
+
+  // Enter/Leertaste im Hauptmenü: den markierten Button auslösen
+  // (Auswahl per ↑/↓); ohne Markierung direkt das Spiel starten
+  _menuConfirm() {
+    if (!this.ui.menuActivate()) this.startRun();
   }
 
   /* ---------- Zustandswechsel ---------- */

@@ -150,6 +150,12 @@ html, body {
 .btn.danger { border-color: rgba(255, 84, 112, 0.5); color: #ff9fb0; }
 .btn.danger:hover { background: rgba(255, 84, 112, 0.15); box-shadow: 0 0 18px rgba(255, 84, 112, 0.3); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+/* Tastatur-Auswahl im Hauptmenü (↑/↓): Glow-Ring, Hintergrund bleibt erhalten
+   (funktioniert auch auf .btn.primary, da diese Regel später steht) */
+.btn.kb-focus {
+  border-color: #9beeff;
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.35), 0 0 20px rgba(53, 224, 255, 0.45);
+}
 
 /* ---------- Jet-Wahl (Hauptmenü) ---------- */
 .jet-select {

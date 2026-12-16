@@ -24,7 +24,7 @@ class JetPreview {
     this._starJet = null;   // Merkt, für welchen Jet die Sterne erzeugt wurden
     this._frame = this._frame.bind(this);
 
-    // Scharfe Darstellung auf High-DPI-Displays (CSS-Größe bleibt 240×140)
+    // Scharfe Darstellung auf High-DPI-Displays (CSS-Größe bleibt 210×140)
     if (this.ctx) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = this.W * dpr;
@@ -131,6 +131,14 @@ class UI {
       this.jetPreview.start();
     }
 
+    // Tastaturnavigation (↑/↓) im Hauptmenü — Reihenfolge wie im Panel
+    this.menuNavItems = [
+      document.getElementById('btn-start'),
+      document.getElementById('btn-shop-menu'),
+      document.getElementById('btn-music'),
+    ].filter(Boolean);
+    this.menuFocus = -1;   // Index in menuNavItems, -1 = nichts markiert
+
     this._bindButtons();
   }
 
@@ -138,7 +146,15 @@ class UI {
     const g = this.game;
     const on = (id, fn) => {
       const b = document.getElementById(id);
-      if (b) b.addEventListener('click', (e) => { e.preventDefault(); SoundFX.click(); fn(); });
+      if (!b) return;
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        SoundFX.click();
+        // Mausklick setzt auch die Tastatur-Auswahl (↑/↓ setzt dort fort)
+        const idx = this.menuNavItems.indexOf(b);
+        if (idx >= 0) { this.menuFocus = idx; this._paintMenuFocus(); }
+        fn();
+      });
     };
     on('btn-start', () => g.startRun());
     on('btn-retry', () => g.startRun());
@@ -164,6 +180,9 @@ class UI {
       if (key === name) el.classList.remove('hidden');
       else el.classList.add('hidden');
     }
+    // Bei jedem Screen-Wechsel die Tastatur-Auswahl zurücksetzen
+    this.menuFocus = -1;
+    this._paintMenuFocus();
     // Die Jet-Vorschau animiert nur, solange das Hauptmenü sichtbar ist
     if (this.jetPreview) {
       if (name === 'menu') this.jetPreview.start();
@@ -206,6 +225,32 @@ class UI {
     const skin = getJetSkin(this.game.save.jet);
     if (this.el.jetName) this.el.jetName.textContent = skin.name;
     if (this.el.jetDesc) this.el.jetDesc.textContent = skin.desc;
+  }
+
+  /* ---------- Tastaturnavigation im Hauptmenü (↑/↓) ---------- */
+  // Auswahl hoch/runter wandern (mit Umbruch). Initially markiert ist
+  // nichts: der erste ↓ wählt den ersten Eintrag, der erste ↑ den letzten.
+  menuNavMove(dir) {
+    const n = this.menuNavItems.length;
+    if (!n) return;
+    if (this.menuFocus < 0) this.menuFocus = (dir > 0) ? 0 : n - 1;
+    else this.menuFocus = (this.menuFocus + dir + n) % n;
+    this._paintMenuFocus();
+    SoundFX.click();
+  }
+
+  // Fokussierten Menü-Button auslösen (Enter/Leertaste). true = ausgelöst.
+  menuActivate() {
+    const el = (this.menuFocus >= 0) ? this.menuNavItems[this.menuFocus] : null;
+    if (!el) return false;
+    el.click();
+    return true;
+  }
+
+  _paintMenuFocus() {
+    for (let i = 0; i < this.menuNavItems.length; i++) {
+      this.menuNavItems[i].classList.toggle('kb-focus', i === this.menuFocus);
+    }
   }
 
   /* ---------- Shop ---------- */
