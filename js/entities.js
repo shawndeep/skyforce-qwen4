@@ -188,8 +188,11 @@ class Player {
     this.x = clamp(this.x, this.r + 2, CONFIG.W - this.r - 2);
     this.y = clamp(this.y, 50, CONFIG.H - this.r - 6);
 
-    // Triebwerks-Trail (pink, passend zur Lackierung)
-    if (chance(0.7)) game.particles.trail(this.x, this.y + this.r * 1.5, '#ff5fb2', 90);
+    // Twin-Triebwerks-Trail (cyan, unter den beiden Düsen)
+    if (chance(0.7)) {
+      game.particles.trail(this.x - this.r * 0.2, this.y + this.r * 1.55, '#39d3ff', 90);
+      game.particles.trail(this.x + this.r * 0.2, this.y + this.r * 1.55, '#39d3ff', 90);
+    }
 
     // Feuer
     this.fireTimer -= dt;
@@ -240,7 +243,7 @@ class Player {
     this.invuln = 0.7;
     SoundFX.hit();
     game.shake(7);
-    game.particles.explosion(this.x, this.y, '#ff7ac2', 10, 0.5);
+    game.particles.explosion(this.x, this.y, '#7df9ff', 10, 0.5);
     if (this.hp <= 0) { this.hp = 0; game.onPlayerDeath(); }
   }
 
@@ -254,81 +257,178 @@ class Player {
     ctx.globalAlpha = blink ? 0.35 : 1;
 
     const r = this.r;
-    const R = r * 1.55; // sichtbarer Rumpf-Radius (Silhouette = Kreis, wie in der Vorlage)
-    const k = R / 128;  // Maßstab: 256px-Referenzraster -> Pixel
 
-    // --- Triebwerks-Flamme (hinten, hinter dem Rumpf-Kreis) ---
+    /* --- Twin-Afterburner (hinter dem Rumpf) --- */
     const flame = 10 + Math.sin(this.t * 40) * 4;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const fg = ctx.createLinearGradient(0, R - 6, 0, R + flame + 10);
-    fg.addColorStop(0, 'rgba(255,210,240,0.95)');
-    fg.addColorStop(0.4, 'rgba(255,110,185,0.6)');
-    fg.addColorStop(1, 'rgba(224,64,144,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [[-6.5, R - 6], [6.5, R - 6], [3, R + flame * 0.5], [0, R + flame + 10], [-3, R + flame * 0.5]]);
-    ctx.fill();
+    for (let s = -1; s <= 1; s += 2) {
+      const nx = s * r * 0.2;
+      const fg = ctx.createLinearGradient(0, r * 1.0, 0, r * 1.16 + flame + 8);
+      fg.addColorStop(0, 'rgba(230,250,255,0.95)');
+      fg.addColorStop(0.4, 'rgba(90,210,255,0.6)');
+      fg.addColorStop(1, 'rgba(40,140,255,0)');
+      ctx.fillStyle = fg;
+      poly(ctx, [
+        [nx - r * 0.1, r * 1.0],
+        [nx + r * 0.1, r * 1.0],
+        [nx + r * 0.045, r * 1.16 + flame * 0.5],
+        [nx, r * 1.16 + flame + 8],
+        [nx - r * 0.045, r * 1.16 + flame * 0.5],
+      ]);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // --- Rumpf: runder Kreis, pinke Lackierung (Vorlage: #e04090) ---
-    const bodyGrad = ctx.createRadialGradient(-R * 0.35, -R * 0.45, R * 0.15, 0, 0, R * 1.05);
-    bodyGrad.addColorStop(0, '#f65fa4');
-    bodyGrad.addColorStop(0.55, '#e04090');
-    bodyGrad.addColorStop(1, '#a92c6e');
+    /* --- Twin-Leitwerke (von oben: schmale, nach außen gepfeilte Spitzen) --- */
+    ctx.fillStyle = '#31415e';
+    ctx.strokeStyle = 'rgba(10,18,32,0.8)';
+    ctx.lineWidth = 1;
+    for (let s = -1; s <= 1; s += 2) {
+      ctx.save();
+      ctx.scale(s, 1);
+      poly(ctx, [
+        [r * 0.24, r * 0.45],
+        [r * 0.6, r * 1.14],
+        [r * 0.46, r * 1.22],
+        [r * 0.22, r * 0.7],
+      ]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* --- Hauptflügel (Pfeilflügel mit Waffengondeln) --- */
+    const wingGrad = ctx.createLinearGradient(0, -r * 0.6, 0, r * 0.9);
+    wingGrad.addColorStop(0, '#4c6285');
+    wingGrad.addColorStop(1, '#22304a');
+    for (let s = -1; s <= 1; s += 2) {
+      ctx.save();
+      ctx.scale(s, 1);
+      ctx.fillStyle = wingGrad;
+      poly(ctx, [
+        [r * 0.2, -r * 0.62],  // Wurzel vorn
+        [r * 1.36, r * 0.48],  // Führungskante zur Spitze
+        [r * 1.5, r * 0.6],    // Flügelspitze außen
+        [r * 1.4, r * 0.82],   // Flügelspitze hinten
+        [r * 0.55, r * 0.8],   // Hinterkante
+        [r * 0.28, r * 0.58],  // Wurzel hinten
+      ]);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(10,18,32,0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Akzentlinie entlang der Führungskante
+      ctx.strokeStyle = 'rgba(110,220,255,0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.3, -r * 0.5);
+      ctx.lineTo(r * 1.32, r * 0.46);
+      ctx.stroke();
+      // Waffengondel unter dem Flügel
+      ctx.fillStyle = '#1a2436';
+      poly(ctx, [
+        [r * 0.78, r * 0.34],
+        [r * 0.92, r * 0.46],
+        [r * 0.88, r * 0.66],
+        [r * 0.74, r * 0.54],
+      ]);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Positionslichter an den Flügelspitzen
+    glowCircle(ctx, -r * 1.44, r * 0.68, 4, 'rgba(120,230,255,0.9)', 0.8);
+    glowCircle(ctx, r * 1.44, r * 0.68, 4, 'rgba(120,230,255,0.9)', 0.8);
+
+    /* --- Rumpf (Metall-Verlauf, spitze Bugkappe) --- */
+    const bodyGrad = ctx.createLinearGradient(-r * 0.4, 0, r * 0.4, 0);
+    bodyGrad.addColorStop(0, '#7e91ad');
+    bodyGrad.addColorStop(0.35, '#eef4fb');
+    bodyGrad.addColorStop(0.62, '#c6d3e4');
+    bodyGrad.addColorStop(1, '#5d7089');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, R, 0, TAU);
+    ctx.moveTo(0, -r * 1.85);                                        // Nasenspitze
+    ctx.quadraticCurveTo(r * 0.15, -r * 1.3, r * 0.2, -r * 0.68);    // rechte Bugflanke
+    ctx.quadraticCurveTo(r * 0.27, r * 0.15, r * 0.34, r * 0.88);    // rechte Seite
+    ctx.quadraticCurveTo(r * 0.35, r * 1.12, r * 0.13, r * 1.16);    // Heck rechts
+    ctx.lineTo(-r * 0.13, r * 1.16);
+    ctx.quadraticCurveTo(-r * 0.35, r * 1.12, -r * 0.34, r * 0.88);
+    ctx.quadraticCurveTo(-r * 0.27, r * 0.15, -r * 0.2, -r * 0.68);
+    ctx.quadraticCurveTo(-r * 0.15, -r * 1.3, 0, -r * 1.85);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(46,8,32,0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(12,22,38,0.85)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // --- Innereien im Referenz-Maßstab (256er-Raster, Mitte = 0,0) ---
-    ctx.save();
-    ctx.scale(k, k);
+    /* --- Lufteinlässe seitlich am Rumpf --- */
+    ctx.fillStyle = 'rgba(18,28,46,0.95)';
+    for (let s = -1; s <= 1; s += 2) {
+      ctx.save();
+      ctx.scale(s, 1);
+      poly(ctx, [
+        [r * 0.17, -r * 0.4],
+        [r * 0.27, -r * 0.12],
+        [r * 0.27, r * 0.38],
+        [r * 0.18, r * 0.28],
+      ]);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    // Weißes Zentralpanel (deltaförmig, konvexe Flanken)
-    const panelGrad = ctx.createLinearGradient(0, -52, 0, 58);
-    panelGrad.addColorStop(0, '#ffffff');
-    panelGrad.addColorStop(1, '#dddde6');
-    ctx.fillStyle = panelGrad;
+    /* --- Cyan-Akzentlinien + Bug-Marker + Panelnaht --- */
+    ctx.strokeStyle = 'rgba(90,215,255,0.75)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(0, -49);
-    ctx.bezierCurveTo(-20, -50, -38, -48, -52, -44); // linke Oberecke
-    ctx.bezierCurveTo(-64, -38, -72, -20, -76, 8);   // linke Flanke
-    ctx.bezierCurveTo(-78, 26, -73, 42, -64, 50);    // linke untere Flanke
-    ctx.bezierCurveTo(-50, 56, -24, 57, 0, 57);      // Grund links
-    ctx.bezierCurveTo(24, 57, 50, 56, 64, 50);       // Grund rechts
-    ctx.bezierCurveTo(73, 42, 78, 26, 76, 8);
-    ctx.bezierCurveTo(72, -20, 64, -38, 52, -44);
-    ctx.bezierCurveTo(38, -48, 20, -50, 0, -49);
-    ctx.closePath();
+    ctx.moveTo(r * 0.14, -r * 1.15);
+    ctx.lineTo(r * 0.22, r * 0.55);
+    ctx.moveTo(-r * 0.14, -r * 1.15);
+    ctx.lineTo(-r * 0.22, r * 0.55);
+    ctx.stroke();
+    ctx.fillStyle = '#ff8a3d'; // warmer Bug-Marker wie bei Sky Force
+    poly(ctx, [[0, -r * 1.8], [r * 0.08, -r * 1.48], [-r * 0.08, -r * 1.48]]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(25,40,64,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.24, r * 0.62);
+    ctx.lineTo(r * 0.24, r * 0.62);
+    ctx.stroke();
+
+    /* --- Twin-Triebwerksdüsen mit Glut --- */
+    for (let s = -1; s <= 1; s += 2) {
+      const nx = s * r * 0.2;
+      ctx.fillStyle = '#131c2c';
+      ctx.beginPath();
+      ctx.ellipse(nx, r * 1.0, r * 0.11, r * 0.17, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(140,230,255,0.95)';
+      ctx.beginPath();
+      ctx.ellipse(nx, r * 1.0, r * 0.055, r * 0.1, 0, 0, TAU);
+      ctx.fill();
+    }
+    glowCircle(ctx, -r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
+    glowCircle(ctx, r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
+
+    /* --- Cockpit: Glaskanzel mit Glanzlicht --- */
+    const canGrad = ctx.createLinearGradient(0, -r * 0.95, 0, -r * 0.12);
+    canGrad.addColorStop(0, '#d6f8ff');
+    canGrad.addColorStop(0.45, '#41c6f2');
+    canGrad.addColorStop(1, '#0d5c8c');
+    ctx.fillStyle = canGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.54, r * 0.15, r * 0.42, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,28,48,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.05, -r * 0.7, r * 0.035, r * 0.13, -0.2, 0, TAU);
     ctx.fill();
 
-    // Kleine weiße Canard-Laschen an der Spitze ("Ohren")
-    ctx.beginPath();
-    ctx.ellipse(-26, -50, 5, 6.5, 0, 0, TAU);
-    ctx.ellipse(26, -50, 5, 6.5, 0, 0, TAU);
-    ctx.fill();
-
-    // Zwei pinke Rennstreifen (Linsenform) auf dem Panel
-    ctx.fillStyle = '#e04090';
-    ctx.beginPath();
-    ctx.ellipse(-26, 6, 12.5, 17, 0, 0, TAU);
-    ctx.ellipse(26, 6, 12.5, 17, 0, 0, TAU);
-    ctx.fill();
-
-    // Motorblock unten — die frei bleibenden Panel-Ecken sind die Heckflossen
-    ctx.beginPath();
-    ctx.moveTo(-30, 40);
-    ctx.bezierCurveTo(-33, 45, -35, 52, -35, 60);
-    ctx.lineTo(35, 60);
-    ctx.bezierCurveTo(35, 52, 33, 45, 30, 40);
-    ctx.bezierCurveTo(18, 37, -18, 37, -30, 40);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore(); // Maßstab zurück
     ctx.restore(); // translate/rotate/alpha
 
     // Schutzschild
