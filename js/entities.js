@@ -1352,9 +1352,12 @@ class Boss {
         const wx = this.x + nz.x + Math.sin(nz.a) * 12;
         const wy = this.y + nz.y - Math.cos(nz.a) * 12;
         const big = Math.random() < 0.15;
+        // Rauch breitet sich rundum um die Duese aus (alle Richtungen)
+        const ang = rand(0, TAU);
+        const sp = rand(big ? 22 : 40, big ? 65 : 105);
         this.smoke.push({
           x: wx + rand(-3, 3), y: wy + rand(-2, 2),
-          vx: rand(-13, 13), vy: rand(-95, -55),
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
           r: big ? rand(8, 13) : rand(3, 7),
           gr: big ? rand(16, 28) : rand(10, 22),
           life: 1, decay: big ? rand(0.5, 0.8) : rand(0.55, 0.95),
@@ -1368,6 +1371,7 @@ class Boss {
       const s = this.smoke[i];
       s.x += (s.vx + Math.sin(s.sway + s.life * 7) * 11) * dt;
       s.y += s.vy * dt;
+      s.vx *= (1 - dt * 0.55);
       s.vy *= (1 - dt * 0.55);
       s.r += s.gr * dt;
       s.life -= s.decay * dt;

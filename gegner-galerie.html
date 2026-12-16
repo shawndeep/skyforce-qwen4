@@ -145,14 +145,16 @@ const BOSS_NOZZLES = [
 function drawBossSchattensplitter(ctx, r, t) {
   const pulse = 0.6 + 0.4 * Math.sin(t * 6);
 
-  /* --- Rauch: steigt von den 4 Düsen auf, schweift und zerfällt --- */
+  /* --- Rauch: quillt rundum aus den 4 Düsen (alle Richtungen) und zerfällt --- */
   for (let n = 0; n < BOSS_NOZZLES.length; n++) {
     const nz = BOSS_NOZZLES[n];
     const nx = nz.x * r, ny = nz.y * r;
     for (let k = 0; k < 6; k++) {
       const life = (t * 0.45 + k / 6 + n * 0.173) % 1;
-      const px = nx + Math.sin(nz.a) * 12 + Math.sin(life * 7 + n * 2.1 + k) * 5 * life;
-      const py = ny - Math.cos(nz.a) * 12 - life * 46;
+      const ang = n * 1.7 + k * (TAU / 6) + life * 0.6;
+      const dist = 6 + life * 30;
+      const px = nx + Math.cos(ang) * dist + Math.sin(life * 7 + n * 2.1 + k) * 4;
+      const py = ny - Math.cos(nz.a) * 8 + Math.sin(ang) * dist;
       ctx.fillStyle = 'rgba(96,100,112,' + ((1 - life) * 0.3).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(px, py, 3 + life * 8, 0, TAU); ctx.fill();
     }
