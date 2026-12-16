@@ -237,8 +237,10 @@ const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
 /* ---------- Funk-Ansagen (Modes) ----------
    commsMode: 'voice' (Web-Speech-API liest vor) | 'funk' (synthetisierte
    Radiomotive) | 'both' (Motiv, danach Stimme) | 'off'. Die Umschaltung
-   liegt im Hauptmenü-Button „☎ Ansage"; Auswahl im Save (save.commsMode).
-   Texte bleiben kurz — Zahlen list die Stimme ohnehin vor ("Welle 5"). */
+   liegt im Hauptmenü-Button „📢 Ansage"; Auswahl im Save (save.commsMode).
+   Texte bleiben kurz — Zahlen list die Stimme ohnehin vor. Die Wellen-
+   Ansage ist bewusst deaktiviert (zu staendig); 'wave' bleibt als Daten-
+   satz fuer spaeter erhalten. */
 const COMMS_MODES = ['voice', 'funk', 'both', 'off'];
 const COMMS_MODE_NAMES = { voice: 'Stimme', funk: 'Funk', both: 'Beides', off: 'aus' };
 const VOICE_VOLUME = 0.55;   // Sprechlautstaerke 0..1 (Browserspeech-Skalierung)
@@ -490,30 +492,37 @@ class Sound {
   }
 
   /* ---------- Funk-Ansagen (Retro-Comms) ----------
-     Jede Ansage: Funk-Oeffnen (Squelch) -> gepresste Blipp-Sequenz
-     (Bandpass = Handfunk-Timbre) -> Funk-Schiessen. Keine Words —
-     die Information zeigt zusaetzlich das Banner. Jedes Ereignis
-     hat ein eigenes rhythmisches Motiv und ist so hoerscheidbar. */
+     Jede Ansage klingt wie ein Handfunkgeraet: PTT-Klick + Squelch beim
+     Oeffnen, hoerbares Kanalrauschen, enge nasale Blips mit leichtem
+     Tonhoehen-Wackeln und Static-Silben dazwischen, doppelte
+     Squelch-Antwort beim Schliessen. Keine Words — die Information
+     zeigt zusaetzlich das Banner. Jedes Ereignis hat ein eigenes
+     rhythmisches Motiv und ist so hoerscheidbar. */
 
   // Generische Uebertragung: t0 = Startzeit, seq = Blipp-Frequenzen (Hz),
   // gap = Abstand der Blitze, gain = Blipp-Lautstaerke
   _radio(t0, seq, gap, gain) {
     const g = gain == null ? 0.14 : gain;
-    // Funk-Oeffnen: Rausch-Peep + Klick
-    this._noise({ filterType: 'bandpass', filterFreq: 2100, dur: 0.06, gain: 0.13, time: t0 });
-    this._tone({ type: 'square', freq: 1500, dur: 0.025, gain: 0.06, time: t0 + 0.015 });
-    const t1 = t0 + 0.13;
+    // Funk-Oeffnen: PTT-Klick + Squelch-Burst
+    this._noise({ filterType: 'bandpass', filterFreq: 1800, dur: 0.08, gain: 0.16, time: t0 });
+    this._tone({ type: 'square', freq: 1650, dur: 0.02, gain: 0.07, time: t0 + 0.01 });
+    const t1 = t0 + 0.16;
     const tEnd = t1 + seq.length * gap;
-    // Kanalrauschen waehrend der Uebertragung (sehr zurueckgenommen)
-    this._noise({ filterType: 'bandpass', filterFreq: 2400, dur: tEnd - t0 + 0.05, gain: 0.015, time: t0 });
-    // Blipp-Sequenz: Bandpass ZENTRIERT auf die jeweilige Blipp-Frequenz —
-    // ein Bandpass daempft nicht in seiner Mittenfrequenz, ein fixer Filter
-    // verschluckt aber die tiefen Motive (Welle/Treffer/Game Over)
+    // Kanalrauschen waehrend der Uebertragung (hoerbar, wie echtes Funkgeraeusch)
+    this._noise({ filterType: 'bandpass', filterFreq: 2200, dur: tEnd - t0 + 0.05, gain: 0.04, time: t0 });
+    // Blipp-Sequenz: enger Bandpass auf die jeweilige Frequenz (nasal,
+    // handfunk-typisch — in der Mittenfrequenz ist die Daempfung 0 dB),
+    // leichte Tonhoehen-Streuung (Wackelkontakt) + Static-Silbe vorab
     for (let i = 0; i < seq.length; i++) {
-      this._tone({ type: 'square', freq: seq[i], dur: 0.08, gain: g, filter: seq[i], filterQ: 1.6, time: t1 + i * gap });
+      const tb = t1 + i * gap;
+      this._noise({ filterType: 'bandpass', filterFreq: 1900, dur: 0.03, gain: 0.05, time: tb });
+      const wob = 1 + (Math.random() * 0.02 - 0.01);   // +/-1 % Pitch-Wackeln
+      this._tone({ type: 'square', freq: seq[i] * wob, dur: 0.085, gain: g, filter: seq[i] * wob, filterQ: 3.2, time: tb + 0.02 });
     }
-    // Funk-Schiessen
-    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.05, gain: 0.11, time: tEnd });
+    // Funk-Schiessen: doppelte Squelch-Antwort (typische Close-Tails)
+    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.04, gain: 0.10, time: tEnd });
+    this._noise({ filterType: 'bandpass', filterFreq: 2400, dur: 0.06, gain: 0.13, time: tEnd + 0.05 });
+    this._tone({ type: 'square', freq: 1400, dur: 0.02, gain: 0.05, time: tEnd + 0.06 });
   }
 
   radioBoss(delay) {    // dringend: harte Alarm-Blitze, absteigend

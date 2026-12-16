@@ -91,7 +91,8 @@ class WaveDirector {
     this.bossWave = false;
     this.phase = 'active';
     g.banner('WELLE ' + this.wave, '', 1.4);
-    SoundFX.announce('wave', { wave: this.wave });   // Wellen-Start ansagen
+    // Wellen-Ansage bewusst deaktiviert (zu staendig unter der Action) —
+    // das Banner reicht hier als Information
     this._buildWave();
   }
 

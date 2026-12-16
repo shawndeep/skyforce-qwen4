@@ -242,7 +242,7 @@ class UI {
     if (!this.el.btnComms) return;
     const mode = SoundFX.commsMode || 'off';
     const name = COMMS_MODE_NAMES[mode] || mode;
-    this.el.btnComms.textContent = '\u260E Ansage: ' + name;
+    this.el.btnComms.textContent = '\uD83D\uDCE2 Ansage: ' + name;   // 📢
   }
 
   // Jet-Anzeige im Hauptmenü: Name + Kurzbeschreibung des gewählten Jets
