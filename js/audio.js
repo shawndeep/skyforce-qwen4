@@ -17,7 +17,7 @@ const MUSIC_TRACKS = {
   menu: {
     bpm: 84, div: 2, len: 32,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const chords = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]];
       const roots = [48, 45, 41, 43];
       if (step % 8 === 0) { // weicher Pad + Sub pro Takt
@@ -41,12 +41,13 @@ const MUSIC_TRACKS = {
      (save.musicTrack), Standard: actionA. Namen siehe name-Feld. */
 
   /* A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
-     Weicher Triangle-Bass, lange Pads, sparsame Melodie statt Dauer-Arpeggio. */
+     Weicher Triangle-Bass, lange Pads, sparsame Melodie statt Dauer-Arpeggio.
+     8-Takt-Schleife (128 Steps) mit 4 Melodie-Phrasen — läuft endlos. */
   actionA: {
     name: 'Warm Flow',
-    bpm: 104, div: 4, len: 64,
+    bpm: 104, div: 4, len: 128,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const chords = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 64, 67], [55, 59, 62, 67]];
       const roots = [45, 41, 48, 43]; // A2 F2 C3 G2
       if (step % 8 === 0) { // warmer Pad-Umschlag pro Akkord
@@ -66,32 +67,37 @@ const MUSIC_TRACKS = {
       if (step % 4 === 2) { // zartes Hat
         self._noise({ filterType: 'highpass', filterFreq: 7000, dur: 0.025, gain: 0.045, dest: self.musicGain, time: t });
       }
-      // sparsame Triangel-Melodie mit Echo
-      const mel = { 2: 76, 6: 79, 10: 76, 14: 72, 18: 79, 22: 76, 26: 74, 30: 71,
-                    34: 76, 38: 81, 42: 79, 46: 76, 50: 74, 54: 72, 58: 71, 62: 69 };
-      if (mel[step] != null) {
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: 0.55, gain: 0.085, attack: 0.01, dest: self.musicGain, time: t });
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: 0.4, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      // Triangel-Melodie mit Echo: 4 Phrasen à 32 Steps, damit sich die
+      // Schleife über 8 Takte entwickelt statt sich nach 2 Takten zu wholen
+      const sect = (step / 32) | 0; // Phrase 0..3
+      const local = step % 32;
+      const phrases = [
+        { 2: 76, 6: 79, 10: 76, 14: 72, 18: 79, 22: 76, 26: 74, 30: 71 },
+        { 0: 76, 4: 79, 6: 81, 12: 79, 16: 76, 20: 74, 24: 72, 28: 71 },
+        { 2: 81, 8: 79, 12: 76, 14: 79, 18: 81, 24: 79, 26: 76, 30: 74 },
+        { 2: 72, 6: 74, 10: 76, 14: 79, 16: 76, 22: 74, 26: 72, 30: 69 },
+      ];
+      const note = phrases[sect][local];
+      if (note != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: 0.55, gain: 0.085, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: 0.4, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
       }
     },
   },
 
   /* B — "Höhenflug": helles, luftiges Chiptune (118 BPM, C G Am F).
-     Pluck-Arpeggio nur auf Achteln + Echo, weicher Sinus-Bass, Hochglitzer. */
+     Pluck-Arpeggio auf Achteln + Echo, weicher Sinus-Bass, Hochglitzer.
+     8-Takt-Schleife (128 Steps) mit 4 Arpeggio-Phrasen — läuft endlos. */
   actionB: {
     name: 'Höhenflug',
-    bpm: 118, div: 4, len: 64,
+    bpm: 118, div: 4, len: 128,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const chords = [[60, 64, 67, 72], [59, 62, 67, 74], [57, 60, 64, 69], [53, 57, 60, 65]];
       const roots = [48, 43, 45, 41]; // C3 G2 A2 F2
-      if (step % 2 === 0) { // weicher Bass auf Achteln
-        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: spb * 1.2, gain: 0.20, attack: 0.008, dest: self.musicGain, time: t });
-        // luftiges Pluck-Arpeggio (Achtel, Akkordtöne) + Echo
-        const ch = chords[ci];
-        const note = ch[((step / 2) | 0) % ch.length];
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.5, gain: 0.09, attack: 0.005, dest: self.musicGain, time: t });
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.2, gain: 0.03, attack: 0.005, dest: self.musicGain, time: t + spb * 3 });
+      if (step % 2 === 0) { // weicher Bass auf Achteln, Oktav-Sprung am Taktende
+        const bn = roots[ci] + (step % 8 === 6 ? 12 : 0);
+        self._tone({ type: 'sine', freq: self._freqFromMidi(bn), dur: spb * 1.2, gain: 0.20, attack: 0.008, dest: self.musicGain, time: t });
       }
       if (step % 8 === 0 || step % 8 === 4) { // ganz sanfter Kick
         self._tone({ type: 'sine', freq: 120, slideTo: 40, dur: 0.08, gain: 0.18, attack: 0.002, dest: self.musicGain, time: t });
@@ -99,22 +105,40 @@ const MUSIC_TRACKS = {
       if (step % 4 === 2) { // "Shhh"-Hat, sehr leise
         self._noise({ filterType: 'highpass', filterFreq: 8000, dur: 0.02, gain: 0.04, dest: self.musicGain, time: t });
       }
-      const spark = { 14: 84, 30: 88, 46: 84, 62: 91 }; // Hochglitzer
+      // Luftiges Pluck-Arpeggio mit Echo: 4 Phrasen à 32 Steps, jede mit
+      // eigener Richtung (aufwärts/abwärts/Welle/Sprung) — die Schleife
+      // entwickelt sich über 8 Takte statt sich nach 2 Takten zu wholen.
+      const sect = (step / 32) | 0; // Phrase 0..3
+      const local = step % 32;
+      if (step % 2 === 0) {
+        const ch = chords[ci];
+        const e = (local / 2) | 0; // Achtel-Index innerhalb der Phrase (0..15)
+        let note;
+        if (sect === 0) note = ch[e % 4];                        // aufwärts
+        else if (sect === 1) note = ch[3 - (e % 4)];             // abwärts
+        else if (sect === 2) note = ch[[0, 1, 2, 3, 3, 2, 1, 0][e % 8]]; // Welle
+        else note = ch[(e + ((e / 2) | 0)) % 4];                 // sprunghaft
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.5, gain: 0.09, attack: 0.005, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.2, gain: 0.03, attack: 0.005, dest: self.musicGain, time: t + spb * 3 });
+      }
+      // Hochglitzer: je einer pro Phrase, unterschiedliche Höhe & Position
+      const spark = { 14: 84, 38: 88, 70: 86, 118: 91 };
       if (spark[step] != null) {
         self._tone({ type: 'sine', freq: self._freqFromMidi(spark[step]), dur: 0.5, gain: 0.04, attack: 0.01, dest: self.musicGain, time: t });
       }
     },
   },
 
-  /* C — "Cinematic Pulse": weicher, treibender Puls (120 BPM, Dm Bb F C).
-     Gedämpfter Achtel-Bass, cineastische Pads, melodischer Hook mit Echo. */
+  /* C — "Cinematic Pulse": weicher, treibender Puls (120 BPM, Dm Bb F G).
+     Gedämpfter Achtel-Bass, cineastische Pads, melodischer Hook mit Echo.
+     8-Takt-Schleife (128 Steps) mit 4 Hook-Phrasen — läuft endlos. */
   actionC: {
     name: 'Cinematic Pulse',
-    bpm: 120, div: 4, len: 64,
+    bpm: 120, div: 4, len: 128,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const chords = [[62, 65, 69, 74], [58, 62, 65, 70], [57, 60, 65, 69], [55, 59, 62, 67]];
-      const roots = [38, 34, 41, 36]; // D2 Bb1 F2 C2
+      const roots = [38, 34, 41, 36]; // D2 Bb1 F2 G2
       if (step % 8 === 0) { // warmer Pad-Schleier
         const ch = chords[ci];
         for (let i = 0; i < ch.length; i++) {
@@ -130,11 +154,25 @@ const MUSIC_TRACKS = {
       if (step % 4 === 2) { // dezentes Hat
         self._noise({ filterType: 'highpass', filterFreq: 6500, dur: 0.022, gain: 0.05, dest: self.musicGain, time: t });
       }
-      const hook = { 2: 69, 6: 74, 12: 70, 14: 77, 18: 72, 22: 76, 26: 74, 30: 71,
-                     34: 69, 38: 77, 44: 74, 46: 72, 50: 76, 54: 70, 58: 74, 62: 69 };
-      if (hook[step] != null) { // melodischer Hook mit Echo
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(hook[step]), dur: 0.6, gain: 0.09, attack: 0.012, dest: self.musicGain, time: t });
-        self._tone({ type: 'triangle', freq: self._freqFromMidi(hook[step]), dur: 0.45, gain: 0.032, attack: 0.012, dest: self.musicGain, time: t + spb * 4 });
+      // Melodischer Hook mit Echo: 4 Phrasen à 32 Steps (Aufstieg, Abstieg,
+      // Höhepunkt, Ausklang) — die Schleife entwickelt sich über 8 Takte.
+      const sect = (step / 32) | 0; // Phrase 0..3
+      const local = step % 32;
+      const hooks = [
+        { 2: 69, 6: 74, 12: 70, 14: 77, 18: 72, 22: 76, 26: 74, 30: 71 }, // Aufstieg
+        { 2: 74, 6: 77, 10: 70, 14: 65, 18: 69, 22: 72, 26: 74, 30: 71 }, // Gegenstück
+        { 0: 74, 4: 77, 8: 82, 12: 77, 16: 81, 22: 77, 26: 74, 30: 71 },  // Höhepunkt
+        { 2: 69, 8: 65, 12: 70, 18: 72, 22: 69, 26: 74, 30: 71 },         // Ausklang
+      ];
+      const note = hooks[sect][local];
+      if (note != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: 0.6, gain: 0.09, attack: 0.012, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: 0.45, gain: 0.032, attack: 0.012, dest: self.musicGain, time: t + spb * 4 });
+      }
+      // Cineastischer Schwell: heller Noise-Sweep zu Beginn jeder Loop-Hälfte,
+      // strukturiert die 16-Sekunden-Schleife in zwei deutlich fühlbare Teile
+      if (step === 0 || step === 64) {
+        self._noise({ filterType: 'highpass', filterFreq: 250, filterTo: 5500, dur: 1.6, gain: 0.045, dest: self.musicGain, time: t });
       }
     },
   },
@@ -143,7 +181,7 @@ const MUSIC_TRACKS = {
   boss: {
     bpm: 152, div: 4, len: 32,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const roots = [38, 34, 43, 45]; // D2 Bb1 G2 A2
       const tones = [
         [62, 65, 69, 74], // Dm
@@ -173,7 +211,7 @@ const MUSIC_TRACKS = {
   gameover: {
     bpm: 60, div: 2, len: 32,
     play(self, step, t, spb) {
-      const ci = (step / 8) | 0;
+      const ci = ((step / 8) | 0) % 4; // Akkordindex — sicher über jede Loop-Länge
       const chords = [[57, 60, 64], [53, 57, 60], [52, 55, 60], [52, 56, 59]];
       const roots = [45, 41, 36, 40]; // tiefer Drone: A2 F2 C2 E2
       if (step % 8 === 0) {
@@ -451,7 +489,11 @@ class Sound {
     const spb = 60 / def.bpm / def.div; // Länge eines Steps in Sekunden
     while (this._nextNoteTime < this.ctx.currentTime + 0.15) {
       const step = this._musicStep;
-      def.play(this, step, this._nextNoteTime, spb);
+      // Sicherheitsnetz: ein kaputter Schritt darf den Loop niemals stoppen —
+      // der Scheduler läuft sonst in die Stille (Track wirkt "zu kurz")
+      try {
+        def.play(this, step, this._nextNoteTime, spb);
+      } catch (e) {}
       this._nextNoteTime += spb;
       this._musicStep = (step + 1) % def.len;
     }
