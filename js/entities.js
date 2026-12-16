@@ -1329,7 +1329,7 @@ class Boss {
     this.smokeAcc = 0;    // Spawn-Timer für Rauch
     this.shield = 0;      // >0: aktiver Energieschild (Sekunden Restlaufzeit)
     this.shieldAge = 0;   // Sekunden seit Aktivierung (für Einblendung)
-    this.shieldCd = rand(3.5, 6.5);  // Countdown bis zur nächsten zufälligen Aktivierung
+    this.shieldCd = rand(2.5, 3.5);  // Countdown bis zur nächsten zufälligen Aktivierung
     this.shieldHitT = 0;  // Aufblitz-Zeit wenn der Schild beschossen wird
   }
 
@@ -1481,9 +1481,9 @@ class Boss {
     } else {
       this.shieldCd -= dt;
       if (this.shieldCd <= 0) {
-        this.shield = rand(2.5, 4.5);
+        this.shield = rand(4.5, 5.5);   // aktiv 4,5–5,5 s
         this.shieldAge = 0;
-        this.shieldCd = rand(5, 9);
+        this.shieldCd = rand(2.5, 3.5); // Pause bis zur nächsten Aktivierung
         SoundFX.shield();
       }
     }

@@ -212,12 +212,12 @@ function drawBossSchattensplitter(ctx, r, t) {
     ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
   }
 
-  /* --- Energieschild (deterministisch: alle 9s für 3s aktiv, wie im Spiel
-         zufällig) — pulsierende Blase, wehrt alles ab ausser Raketen --- */
-  const cyc = t % 9;
-  if (cyc < 3) {
+  /* --- Energieschild (deterministisch: ~3s Pause + ~5s aktiv = 8s-Zyklus,
+         wie im Spiel zufällig) — pulsierende Blase, wehrt alles ab ausser Raketen --- */
+  const cyc = t % 8;
+  if (cyc < 5) {
     const fadeIn = clamp(cyc * 3, 0, 1);
-    const fadeOut = clamp((3 - cyc) / 0.5, 0, 1);
+    const fadeOut = clamp((5 - cyc) / 0.5, 0, 1);
     const sa = Math.min(fadeIn, fadeOut) * (0.5 + 0.22 * Math.sin(t * 9));
     const rx = r * 1.85, ry = r * 1.45;
     const sg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, rx);
