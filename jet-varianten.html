@@ -48,7 +48,7 @@ function glowCircle(ctx, x, y, r, color, alpha) {
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
 /* ============================================================
-   A — „Falke“
+   B — „Falke“
    Silberner Interceptor, Deltaflügel, cyan + orange Akzente
    ============================================================ */
 function drawJetA(ctx, r, t) {
@@ -222,7 +222,7 @@ function drawJetA(ctx, r, t) {
 }
 
 /* ============================================================
-   B — „Nachtschatten“: Tarnkappen-Jäger
+   C — „Nachtschatten“: Tarnkappen-Jäger
    Facettierter Graphit-Rumpf, verschmolzene Deltaflügel,
    W-Heck, neon-cyan-leuchtende Kanten
    ============================================================ */
@@ -342,7 +342,7 @@ function drawJetB(ctx, r, t) {
 }
 
 /* ============================================================
-   C — „Medi": Rennsport-Look
+   D — „Medi": Rennsport-Look
    Weiße Zelle, rote Streifen, Canards, bernsteinfarbene Kanzel,
    warme Flammen
    ============================================================ */
@@ -497,7 +497,7 @@ function drawJetC(ctx, r, t) {
 }
 
 /* ============================================================
-   D — „Donnerschlag“: Twin-Boom-Schwergewicht
+   E — „Donnerschlag“: Twin-Boom-Schwergewicht
    Zwei Außenbord-Triebwerke, vier Düsen, Stahl-Teal mit Gold
    ============================================================ */
 function drawJetD(ctx, r, t) {
@@ -648,7 +648,7 @@ function drawJetD(ctx, r, t) {
 }
 
 /* ============================================================
-   E — „Wildkatze": Standard-Jet im Spiel
+   A — „Wildkatze": Standard-Jet im Spiel
    Nachbau des F-14 Tomcat — marinebasierter Interceptor mit
    schwenkbaren Doppelflügeln (hier: ruhiges Pendeln wie in der
    Menü-Vorschau), gebürstete Aluminium-Zelle, gekappte
@@ -881,16 +881,16 @@ function drawJetWildkatze(ctx, r, t, wing) {
    Galerie + Animation
    ============================================================ */
 const VARIANTS = [
-  { id: 'A', name: 'Falke', fn: drawJetA,
-    desc: 'Silberner Interceptor mit cyan akzentuierten Deltaflügeln, orangem Bug-Marker und Twin-Afterburnern. Der ausgewogene Allrounder.' },
-  { id: 'B', name: 'Nachtschatten', fn: drawJetB,
-    desc: 'Tarnkappen-Jäger: facettierter Graphit-Rumpf, verschmolzene Deltaflügel, W-Heck und neon-cyan-leuchtende Kanten. Kompakt, dunkel, aggressiv.' },
-  { id: 'C', name: 'Medi', fn: drawJetC,
-    desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernsteinfarbene Kanzel und warme Flammen. Schlank und schnell.' },
-  { id: 'D', name: 'Donnerschlag', fn: drawJetD,
-    desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
-  { id: 'E', name: 'Wildkatze', fn: drawJetWildkatze,
+  { id: 'A', name: 'Wildkatze', fn: drawJetWildkatze,
     desc: 'Standard-Jet im Spiel — F-14-Nachbau: Marine-Interceptor mit schwenkbaren Doppelflügeln (pendeln hier ruhig, wie in der Menü-Vorschau), gebürsteter Aluminium-Zelle und warmen Afterburnern.' },
+  { id: 'B', name: 'Falke', fn: drawJetA,
+    desc: 'Silberner Interceptor mit cyan akzentuierten Deltaflügeln, orangem Bug-Marker und Twin-Afterburnern. Der ausgewogene Allrounder.' },
+  { id: 'C', name: 'Nachtschatten', fn: drawJetB,
+    desc: 'Tarnkappen-Jäger: facettierter Graphit-Rumpf, verschmolzene Deltaflügel, W-Heck und neon-cyan-leuchtende Kanten. Kompakt, dunkel, aggressiv.' },
+  { id: 'D', name: 'Medi', fn: drawJetC,
+    desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernamberfarbene Kanzel und warme Flammen. Schlank und schnell.' },
+  { id: 'E', name: 'Donnerschlag', fn: drawJetD,
+    desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
 ];
 
 const grid = document.getElementById('grid');
