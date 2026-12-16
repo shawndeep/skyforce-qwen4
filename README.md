@@ -28,7 +28,7 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
-- **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Spread, Panzerung, Magnet, Bomben)
+- **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: ruhiges Menü, **3 wählbare Gameplay-Tracks** (Button „♫ Musik" im Hauptmenü: *Warm Flow*, *Höhenflug*, *Cinematic Pulse* — mit kurzen Hörproben beim Wechsel), Boss- und Game-Over-Tracks
 - **Kommando-Ansagen — einfach an/aus per Button „📢 Ansage" im Hauptmenü + Pause-Menü** (AN = Stimme + Funk gleichzeitig, AUS = alles aus — im Save gemerkt), mit Motiven und Ansagen bei **Boss-Warnung**, **Leben-Verlust**, **Game Over**, **neuem Rekord** und **Waffenlevel 5** (Raketen); die Wellen-Ansage ist bewusst deaktiviert (das Banner reicht dort), die Information zeigt zusaetzlich immer das Banner
   - **Stimme:** deutsche Browser-Stimme (Web-Speech-API, `de-DE` bevorzugt) liest kurze Saetze vor — „Warnung! Boss im Anflug!", „Noch 2 Leben uebrig." usw.; ohne installierte deutsche Stimme entfaellt der Sprach-Teil still

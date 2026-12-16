@@ -17,7 +17,7 @@ const UPGRADE_DEFS = [
     max: 5, baseCost: 60, costMul: 1.7,
   },
   {
-    id: 'spread', name: 'Spread', icon: '🔱',
+    id: 'spread', name: 'Streufeuer', icon: '🔱',
     desc: '+1 Projektil-Bahn pro Stufe',
     max: 3, baseCost: 130, costMul: 2.0,
   },
