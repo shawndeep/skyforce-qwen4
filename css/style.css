@@ -131,7 +131,7 @@ html, body {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  text-transform: uppercase;   // einheitliche Großschreibung (auch bei dynamischen Labels)
+  text-transform: uppercase;   /* einheitliche Grossschreibung, auch bei dynamischen Labels */
   color: var(--text);
   background: linear-gradient(180deg, rgba(53, 224, 255, 0.10), rgba(53, 224, 255, 0.03));
   border: 1px solid rgba(53, 224, 255, 0.4);
@@ -325,7 +325,7 @@ html, body {
   padding: 9px 8px;
   font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;   // einheitliche Grossschreibung wie alle Buttons
+  text-transform: uppercase;   /* Grossschreibung wie alle anderen Buttons */
   border-radius: 8px;
   border: 1px solid rgba(255, 210, 63, 0.5);
   background: rgba(255, 210, 63, 0.10);
