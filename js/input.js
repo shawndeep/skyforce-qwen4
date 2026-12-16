@@ -24,6 +24,7 @@ class Input {
     this.onPause = null;
     this.onMute = null;
     this.onConfirm = null;
+    this.onMenuSide = null;  // ←/→ im Hauptmenü: Jet wechseln (-1 / +1)
 
     this._interacted = false;
     this._bind();
@@ -42,6 +43,8 @@ class Input {
         else if ((e.code === 'KeyP' || e.code === 'Escape') && this.onPause) this.onPause();
         else if (e.code === 'KeyM' && this.onMute) this.onMute();
         else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && this.onConfirm) this.onConfirm();
+        else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && this.onMenuSide) this.onMenuSide(-1);
+        else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && this.onMenuSide) this.onMenuSide(1);
       }
       this.keys[e.code] = true;
       this._fireInteract();

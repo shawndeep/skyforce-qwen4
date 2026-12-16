@@ -49,7 +49,7 @@ class Game {
     this.ui.refreshMenu();
     this.ui.setMuteLabel();
     this.ui.setMusicLabel();
-    this.ui.setJetLabel();
+    this.ui.setJetInfo();
 
     // Auto-Pause wenn Tab/App im Hintergrund
     document.addEventListener('visibilitychange', () => {
@@ -96,6 +96,10 @@ class Game {
       if (this.state === 'menu' || this.state === 'gameover') this.startRun();
       else if (this.state === 'paused') this.resume();
       else if (this.state === 'shop') this.closeShop();
+    };
+    // ←/→ wechseln den Jet nur im Hauptmenü (animierte Vorschau aktualisieren sich automatisch)
+    inp.onMenuSide = (dir) => {
+      if (this.state === 'menu') this.cycleJet(dir);
     };
   }
 
@@ -195,12 +199,13 @@ class Game {
     this.ui.setMusicLabel();
   }
 
-  // Jet wechseln (Falke -> Nachtschatten -> Medi -> Donnerschlag -> Falke)
-  cycleJet() {
+  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 4 Jets)
+  cycleJet(dir) {
+    const d = (dir < 0) ? -1 : 1;
     const i = JET_ORDER.indexOf(this.save.jet);
-    this.save.jet = JET_ORDER[(i + 1) % JET_ORDER.length];
+    this.save.jet = JET_ORDER[(i + d + JET_ORDER.length) % JET_ORDER.length];
     Storage.set(CONFIG.SAVE_KEY, this.save);
-    this.ui.setJetLabel();
+    this.ui.setJetInfo();
   }
 
   toggleMute() {

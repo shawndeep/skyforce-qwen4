@@ -5,6 +5,97 @@
    Der In-Game-HUD wird separat auf dem Canvas gezeichnet (game.js).
    ============================================================ */
 
+/* ============================================================
+   JetPreview — animierte Vorschau im Hauptmenü.
+   Stil wie jet-vorlagen.html: Sternenhimmel-Hintergrund, Jet
+   schwebt sanft und neigt sich leicht, Flammen/Gluhen animieren.
+   Läuft nur, solange das Hauptmenü sichtbar ist (start/stop
+   über showScreen).
+   ============================================================ */
+class JetPreview {
+  constructor(canvas, game) {
+    this.cv = canvas;
+    this.game = game;
+    this.ctx = canvas ? canvas.getContext('2d') : null;
+    this.W = 240;
+    this.H = 140;
+    this._raf = 0;
+    this._stars = [];
+    this._starJet = null;   // Merkt, für welchen Jet die Sterne erzeugt wurden
+    this._frame = this._frame.bind(this);
+
+    // Scharfe Darstellung auf High-DPI-Displays (CSS-Größe bleibt 240×140)
+    if (this.ctx) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = this.W * dpr;
+      canvas.height = this.H * dpr;
+      canvas.style.width = this.W + 'px';
+      canvas.style.height = this.H + 'px';
+      this.ctx.scale(dpr, dpr);
+    }
+  }
+
+  start() {
+    if (!this.ctx || this._raf) return;   // Doppelstart verhindern
+    this._raf = requestAnimationFrame(this._frame);
+  }
+
+  stop() {
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
+  }
+
+  // Deterministische Sterne pro Jet (gleiche Idee wie die Vorlagen-Seite)
+  _makeStars(id) {
+    let seed = 13;
+    for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) & 0x7fffffff;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const stars = [];
+    for (let s = 0; s < 16; s++) {
+      stars.push([rnd() * this.W, rnd() * this.H, rnd() * 1.4 + 0.4, rnd() * 0.45 + 0.25]);
+    }
+    this._stars = stars;
+    this._starJet = id;
+  }
+
+  _frame(now) {
+    this._raf = requestAnimationFrame(this._frame);
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const t = now / 1000;
+    const id = (this.game.save && this.game.save.jet) || 'falke';
+    const skin = getJetSkin(id);
+    if (this._starJet !== id) this._makeStars(id);
+
+    /* Hintergrund + funkelnde Sterne */
+    const bg = ctx.createLinearGradient(0, 0, 0, this.H);
+    bg.addColorStop(0, '#0e1730');
+    bg.addColorStop(1, '#080b14');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, this.W, this.H);
+    ctx.fillStyle = '#cfe3ff';
+    for (let s = 0; s < this._stars.length; s++) {
+      const st = this._stars[s];
+      ctx.globalAlpha = st[3] * (0.6 + 0.4 * Math.sin(t * 2 + st[0]));
+      ctx.fillRect(st[0], st[1], st[2], st[2]);
+    }
+    ctx.globalAlpha = 1;
+
+    /* Jet: sanftes Schweben + leichte Neigung (wie in den Vorlagen-Karten) */
+    ctx.save();
+    ctx.translate(this.W / 2, this.H / 2 + 2 + Math.sin(t * 2) * 3);
+    ctx.rotate(Math.sin(t * 1.3) * 0.05);
+    skin.draw(ctx, 32, t);
+    ctx.restore();
+  }
+}
+
 class UI {
   constructor(game) {
     this.game = game;
@@ -30,8 +121,15 @@ class UI {
       shopList: document.getElementById('shop-list'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
-      btnJet: document.getElementById('btn-jet'),
+      jetName: document.getElementById('jet-name'),
+      jetDesc: document.getElementById('jet-desc'),
     };
+
+    // Animierte Jet-Vorschau im Hauptmenü
+    this.jetPreview = new JetPreview(document.getElementById('jet-preview'), game);
+    if (this.screens.menu && !this.screens.menu.classList.contains('hidden')) {
+      this.jetPreview.start();
+    }
 
     this._bindButtons();
   }
@@ -53,7 +151,8 @@ class UI {
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
-    on('btn-jet', () => g.cycleJet());
+    on('jet-prev', () => g.cycleJet(-1));
+    on('jet-next', () => g.cycleJet(1));
   }
 
   /* ---------- Screens ---------- */
@@ -64,6 +163,11 @@ class UI {
       if (!el) continue;
       if (key === name) el.classList.remove('hidden');
       else el.classList.add('hidden');
+    }
+    // Die Jet-Vorschau animiert nur, solange das Hauptmenü sichtbar ist
+    if (this.jetPreview) {
+      if (name === 'menu') this.jetPreview.start();
+      else this.jetPreview.stop();
     }
   }
 
@@ -96,10 +200,12 @@ class UI {
     this.el.btnMusic.textContent = '\u266B Musik: ' + name;
   }
 
-  // Label des Jet-Wahl-Buttons (Name des gewählten Jets)
-  setJetLabel() {
-    if (!this.el.btnJet) return;
-    this.el.btnJet.textContent = '\u2708 Jet: ' + getJetSkin(this.game.save.jet).name;
+  // Jet-Anzeige im Hauptmenü: Name + Kurzbeschreibung des gewählten Jets
+  // (die animierte Vorschau liest game.save.jet selbst — nur Text hier)
+  setJetInfo() {
+    const skin = getJetSkin(this.game.save.jet);
+    if (this.el.jetName) this.el.jetName.textContent = skin.name;
+    if (this.el.jetDesc) this.el.jetDesc.textContent = skin.desc;
   }
 
   /* ---------- Shop ---------- */

@@ -24,7 +24,16 @@
             <button class="btn primary" id="btn-start">&#9654;&nbsp; START</button>
             <button class="btn" id="btn-shop-menu">&#11014;&#65038; UPGRADES</button>
             <button class="btn" id="btn-music" title="Gameplay-Musik wechseln (Warm Flow / Höhenflug / Cinematic Pulse)">&#9835;&nbsp; Musik: Warm Flow</button>
-            <button class="btn" id="btn-jet" title="Jet wechseln (Falke / Nachtschatten / Medi / Donnerschlag)">&#9992;&nbsp; Jet: Falke</button>
+
+            <div class="jet-select">
+              <button class="jet-arrow" id="jet-prev" title="Vorheriger Jet" aria-label="Vorheriger Jet">&#9664;</button>
+              <div class="jet-mid">
+                <canvas id="jet-preview" width="240" height="140" aria-label="Animierte Jet-Vorschau"></canvas>
+                <div class="jet-name" id="jet-name">Falke</div>
+                <div class="jet-desc" id="jet-desc">Silberner Interceptor mit Deltaflügeln — der ausgewogene Allrounder.</div>
+              </div>
+              <button class="jet-arrow" id="jet-next" title="Nächster Jet" aria-label="Nächster Jet">&#9654;</button>
+            </div>
 
             <div class="controls">
               <div class="ctrl"><b>Bewegen</b><span>&larr;&rarr;&uarr;&darr; / WASD oder ziehen</span></div>
