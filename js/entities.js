@@ -217,21 +217,24 @@ class Player {
 
   shoot(game) {
     const lanes = this.lanes;
-    const spacing = 12;
-    const cx = this.x, cy = this.y - this.r;
     const spd = CONFIG.PLAYER_BULLET_SPEED;
+    // Mündung = Nasenspitze des gewählten Skins, bei Tilt mitgerotiert —
+    // so kommen alle Projektile bündig aus der Bugspitze (statt über die
+    // halbe Zelle verteilt) und laufen wie ein Fächer daraus heraus
+    const ny = this.skin.nose * this.r;
+    const mx = this.x - ny * Math.sin(this.tilt);
+    const my = this.y + ny * Math.cos(this.tilt);
     for (let i = 0; i < lanes; i++) {
-      const off = (i - (lanes - 1) / 2) * spacing;
       const norm = lanes > 1 ? (i - (lanes - 1) / 2) / ((lanes - 1) / 2) : 0;
       const ang = -Math.PI / 2 + norm * 0.12;
       game.bullets.push(new Bullet(
-        cx + off, cy,
+        mx, my,
         Math.cos(ang) * spd, Math.sin(ang) * spd,
         { friendly: true, r: 4, damage: this.bulletDamage, color: '#7df9ff', kind: 'bolt' }
       ));
     }
     SoundFX.shoot();
-    game.particles.spark(cx, cy - 4, '#aef7ff');
+    game.particles.spark(mx, my, '#aef7ff');
   }
 
   fireMissiles(game) {
@@ -1108,36 +1111,37 @@ function drawJetWildkatze(ctx, r, t, wing) {
 }
 
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
-   spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r. */
+   spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r,
+   nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe). */
 const JET_SKINS = {
   falke: {
     name: 'Falke',
     desc: 'Silberner Interceptor mit Deltaflügeln — der ausgewogene Allrounder.',
-    trail: '#39d3ff', spark: '#7df9ff', dx: 0.2, ty: 1.55,
+    trail: '#39d3ff', spark: '#7df9ff', dx: 0.2, ty: 1.55, nose: -1.85,
     draw: drawJetFalke,
   },
   nachtschatten: {
     name: 'Nachtschatten',
     desc: 'Tarnkappen-Jäger mit Graphit-Facetten und Neon-Kanten.',
-    trail: '#45e0ff', spark: '#7df9ff', dx: 0.22, ty: 1.45,
+    trail: '#45e0ff', spark: '#7df9ff', dx: 0.22, ty: 1.45, nose: -1.72,
     draw: drawJetNachtschatten,
   },
   medi: {
     name: 'Medi',
     desc: 'Rennsport-Leichtbau: weiße Zelle, rote Streifen, warme Flammen.',
-    trail: '#ff8a3d', spark: '#ffb37a', dx: 0.18, ty: 1.5,
+    trail: '#ff8a3d', spark: '#ffb37a', dx: 0.18, ty: 1.5, nose: -1.88,
     draw: drawJetMedi,
   },
   donnerschlag: {
     name: 'Donnerschlag',
     desc: 'Twin-Boom-Schwergewicht mit vier Düsen und goldenen Akzenten.',
-    trail: '#ffd166', spark: '#ffd23f', dx: 0.8, ty: 1.3,
+    trail: '#ffd166', spark: '#ffd23f', dx: 0.8, ty: 1.3, nose: -1.55,
     draw: drawJetDonnerschlag,
   },
   wildkatze: {
     name: 'Wildkatze',
     desc: 'Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.',
-    trail: '#ff7a3a', spark: '#ffb37a', dx: 0.22, ty: 1.35,
+    trail: '#ff7a3a', spark: '#ffb37a', dx: 0.22, ty: 1.35, nose: -65 / 37,
     draw: drawJetWildkatze,
   },
 };
