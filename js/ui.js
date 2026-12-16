@@ -177,10 +177,10 @@ class UI {
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
-    on('btn-comms', () => g.cycleCommsMode());
+    on('btn-comms', () => g.toggleComms());
     // Dieselben Schalter auch im Pause-Menü (gleiche Funktion, gleiche Labels)
     on('btn-music-pause', () => g.cycleMusicTrack());
-    on('btn-comms-pause', () => g.cycleCommsMode());
+    on('btn-comms-pause', () => g.toggleComms());
     on('jet-prev', () => g.cycleJet(-1), true);
     on('jet-next', () => g.cycleJet(1), true);
   }
@@ -243,11 +243,9 @@ class UI {
     if (this.el.btnMusicPause) this.el.btnMusicPause.textContent = text;
   }
 
-  // Label der Ansagen-Buttons (Stimme / Funk / Beides / aus), Menü + Pause
+  // Label der Ansagen-Buttons (AN / AUS), Menü + Pause
   setCommsLabel() {
-    const mode = SoundFX.commsMode || 'off';
-    const name = COMMS_MODE_NAMES[mode] || mode;
-    const text = '\uD83D\uDCE2 Ansage: ' + name;   // 📢
+    const text = '\uD83D\uDCE2 Ansage: ' + (SoundFX.commsOn ? 'An' : 'Aus');   // 📢
     if (this.el.btnComms) this.el.btnComms.textContent = text;
     if (this.el.btnCommsPause) this.el.btnCommsPause.textContent = text;
   }

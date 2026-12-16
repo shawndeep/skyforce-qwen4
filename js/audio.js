@@ -234,15 +234,14 @@ const MUSIC_TRACKS = {
 // Reihenfolge = Wechsel-Reihenfolge im Menü (A -> B -> C -> A)
 const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
 
-/* ---------- Funk-Ansagen (Modes) ----------
-   commsMode: 'voice' (Web-Speech-API liest vor) | 'funk' (synthetisierte
-   Radiomotive) | 'both' (Motiv, danach Stimme) | 'off'. Die Umschaltung
-   liegt im Hauptmenü-Button „📢 Ansage"; Auswahl im Save (save.commsMode).
-   Texte bleiben kurz — Zahlen list die Stimme ohnehin vor. Die Wellen-
-   Ansage ist bewusst deaktiviert (zu staendig); 'wave' bleibt als Daten-
-   satz fuer spaeter erhalten. */
-const COMMS_MODES = ['voice', 'funk', 'both', 'off'];
-const COMMS_MODE_NAMES = { voice: 'Stimme', funk: 'Funk', both: 'Beides', off: 'aus' };
+/* ---------- Funk-Ansagen (AN/AUS) ----------
+   commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
+   Radiomotive gleichzeitig), false = AUS (alles stumm). Umschaltung per
+   Button „📢 Ansage" (Hauptmenü + Pause-Menü); Auswahl im Save
+   (save.commsOn). Alte Saves kannten commsMode ('voice'|'funk'|'both'|
+   'off') — Migration in _loadSave: alles ausser 'off' zaehlt als AN. Die
+   Wellen-Ansage ist bewusst deaktiviert (zu staendig); 'wave' bleibt als
+   Datensatz erhalten. */
 const VOICE_VOLUME = 0.55;   // Sprechlautstaerke 0..1 (Browserspeech-Skalierung)
 
 // Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage)
@@ -255,7 +254,7 @@ const VOICE_LINES = {
   weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.05, pitch: 1.1 },
 };
 
-// Ereignis -> Radiomotiv-Methode (für die Modes 'funk' und 'both')
+// Ereignis -> Radiomotiv-Methode (wird bei Ansagen AN gespielt)
 const COMMS_RADIO_FN = {
   boss: 'radioBoss', wave: 'radioWave', hit: 'radioHit',
   over: 'radioOver', record: 'radioRecord', weapon: 'radioWeapon',
@@ -276,8 +275,8 @@ class Sound {
     this._musicRunning = false;
     this._track = 'menu';   // aktueller Musik-Track (MUSIC_TRACKS)
     this._duck = 1;         // Ducking-Faktor 0..1 (Pause = leiser)
-    // Funk-Ansagen (Stimme): Modus + Sprech-Queue (Web-Speech-API)
-    this.commsMode = 'voice';
+    // Funk-Ansagen: AN/AUS + Sprech-Queue (Web-Speech-API)
+    this.commsOn = true;
     this._voices = null;
     this._speechQueue = [];
     this._speaking = false;
@@ -676,30 +675,25 @@ class Sound {
   /* ---------- Ansagen (einheitlicher Einstieg) ----------
      kind: 'boss' | 'wave' | 'hit' | 'over' | 'record' | 'weapon'
      opts: { wave, lives, delay } — delay wirkt nur aufs Radiomotiv.
-     Je nach commsMode werden Radiomotiv und/oder Sprachausgabe
-     geloest; die Information zeigt zusaetzlich immer das Banner. */
+     Bei commsOn (AN): Radiomotiv, danach ~1,15 s die Sprachausgabe.
+     Die Information zeigt zusaetzlich immer das Banner. */
   announce(kind, opts) {
-    const mode = this.commsMode || 'off';
-    if (mode === 'off') return;
+    if (!this.commsOn) return;
     opts = opts || {};
-    if (mode === 'funk' || mode === 'both') {
-      const fn = COMMS_RADIO_FN[kind];
-      if (fn) {
-        let d = opts.delay || 0;
-        // 'both': beim Rekord wartet das Motiv, bis "Mission gescheitert"
-        // als Sprache durch ist
-        if (mode === 'both' && kind === 'record') d = Math.max(d, 3.2);
-        this[fn](d);
-      }
+    const fn = COMMS_RADIO_FN[kind];
+    const line = VOICE_LINES[kind];
+    if (fn) {
+      let d = opts.delay || 0;
+      // beim Rekord wartet das Motiv, bis die Vor-Ansage als Sprache
+      // durch ist
+      if (kind === 'record') d = Math.max(d, 3.2);
+      this[fn](d);
     }
-    if (mode === 'voice' || mode === 'both') {
-      const line = VOICE_LINES[kind];
-      if (!line) return;
-      const text = (typeof line.text === 'function') ? line.text(opts) : line.text;
-      // 'both': Stimme beginnt nach dem Radiomotiv (~1,1 s)
-      const at = (mode === 'both') ? this._nowSec() + 1.15 : 0;
-      this.speak(text, { rate: line.rate, pitch: line.pitch, at: at });
-    }
+    if (!line) return;
+    const text = (typeof line.text === 'function') ? line.text(opts) : line.text;
+    // Stimme beginnt nach dem Radiomotiv (~1,15 s), ohne Motiv sofort
+    const at = fn ? this._nowSec() + 1.15 : 0;
+    this.speak(text, { rate: line.rate, pitch: line.pitch, at: at });
   }
 
   /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */

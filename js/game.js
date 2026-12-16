@@ -13,7 +13,7 @@ class Game {
     this.save = this._loadSave();
     this.upgrades = new UpgradeSystem(this.save);
     if (this.save.muted) SoundFX.setMuted(true);
-    SoundFX.commsMode = this.save.commsMode;
+    SoundFX.commsOn = this.save.commsOn;
 
     // Subsysteme
     this.input = new Input(canvas);
@@ -82,8 +82,11 @@ class Game {
         ? s.musicTrack : 'actionA',
       // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
       jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'wildkatze',
-      // Funk-Ansagen: 'voice' (Standard) | 'funk' | 'both' | 'off'
-      commsMode: (typeof s.commsMode === 'string' && COMMS_MODES.indexOf(s.commsMode) >= 0) ? s.commsMode : 'voice',
+      // Kommando-Ansagen: AN (Stimme + Funk) / AUS. Alte Saves kannten
+      // commsMode ('voice'|'funk'|'both'|'off') — Migration: alles ausser
+      // 'off' zaehlt als AN; frische Saves starten mit AN.
+      commsOn: (typeof s.commsOn === 'boolean') ? s.commsOn
+        : (typeof s.commsMode === 'string' ? s.commsMode !== 'off' : true),
     };
   }
 
@@ -241,18 +244,16 @@ class Game {
     this.ui.setMusicLabel();
   }
 
-  // Ansagen-Modus wechseln (Stimme -> Funk -> Beides -> aus) + kurzer Hörtest
-  cycleCommsMode() {
-    const i = COMMS_MODES.indexOf(SoundFX.commsMode);
-    SoundFX.commsMode = COMMS_MODES[(i + 1) % COMMS_MODES.length];
-    this.save.commsMode = SoundFX.commsMode;
+  // Ansagen umschalten (AN = Stimme + Funk / AUS = aus) + kurzer Hörtest
+  toggleComms() {
+    this.save.commsOn = !this.save.commsOn;
+    SoundFX.commsOn = this.save.commsOn;
     Storage.set(CONFIG.SAVE_KEY, this.save);
     SoundFX.clearSpeech();
     SoundFX.unlock();
-    if (SoundFX.commsMode === 'funk' || SoundFX.commsMode === 'both') {
-      SoundFX.radioWave(0);  // kurzer Funk-Hörtest
-    } else if (SoundFX.commsMode === 'voice') {
-      SoundFX.speak('Funk auf Stimme gestellt.');
+    if (this.save.commsOn) {
+      SoundFX.radioWave(0);          // kurzer Funk-Hörtest
+      SoundFX.speak('Ansagen an.');  // kurzer Stimm-Hörtest
     }
     this.ui.setCommsLabel();
   }
