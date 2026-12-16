@@ -354,6 +354,14 @@ class Game {
   hitBoss(dmg, bullet) {
     const b = this.boss;
     if (!b || b.dead) return;
+    // Schild aktiv: alles ausser Raketen wird abgewehrt (Bomben ohne
+    // Projektil-Referenz umgehen den Schild wie eine nukleare Waffe)
+    if (b.shield > 0 && bullet && bullet.kind !== 'missile') {
+      b.shieldHitT = 0.15;
+      this.particles.spark(bullet.x, bullet.y, '#9ff3ff');
+      SoundFX.deflect();
+      return;
+    }
     b.hp -= dmg;
     b.flash = 1;
     if (bullet) this.particles.spark(bullet.x, bullet.y, '#bfe9ff');   // Aufschlag-Funkchen pro Kugel

@@ -460,6 +460,22 @@ class Sound {
     this._tone({ type: 'sine', freq: 220, slideTo: 30, dur: 0.6, gain: 0.35 });
   }
 
+  shield() {   // Boss aktiviert Energieschild: aufsteigender Energie-Schwung
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._tone({ type: 'sine', freq: 300, slideTo: 620, dur: 0.28, gain: 0.15, time: t0 });
+    this._tone({ type: 'sine', freq: 450, slideTo: 930, dur: 0.32, gain: 0.11, time: t0 + 0.07 });
+    this._noise({ filterFreq: 4200, filterTo: 1400, dur: 0.22, gain: 0.05 });
+  }
+
+  deflect() {   // Schuss prallt vom Schild ab (gedrosselt)
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - (this._lastDeflect || 0) < 0.05) return;
+    this._lastDeflect = now;
+    this._tone({ type: 'square', freq: 1500, slideTo: 620, dur: 0.05, gain: 0.05 });
+  }
+
   warning() {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;

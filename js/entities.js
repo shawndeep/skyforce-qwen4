@@ -1327,6 +1327,10 @@ class Boss {
     this.spiralAng = 0;
     this.smoke = [];      // Rauch-Partikel der 4 Düsen (Weltkoordinaten)
     this.smokeAcc = 0;    // Spawn-Timer für Rauch
+    this.shield = 0;      // >0: aktiver Energieschild (Sekunden Restlaufzeit)
+    this.shieldAge = 0;   // Sekunden seit Aktivierung (für Einblendung)
+    this.shieldCd = rand(3.5, 6.5);  // Countdown bis zur nächsten zufälligen Aktivierung
+    this.shieldHitT = 0;  // Aufblitz-Zeit wenn der Schild beschossen wird
   }
 
   // Lokale Positionen der 4 geschwenkten Düsen (Winkel a = Neigung)
@@ -1341,38 +1345,41 @@ class Boss {
   }
 
   // Rauch spawning + Integration (Weltkoordinaten => Schweif zieht hinterher)
-  // Ab 50% Huelle steigt der Ausstoss kontinuierlich an (bei fast 0 HP 5x dichter)
+  // Ab 50% Huelle wird der Ausstoss kontinuierlich viel dicker (bis 10x)
   _smokeStep(dt) {
     const frac = this.hp / this.maxHp;
     const dmg = frac < 0.5 ? (0.5 - frac) / 0.5 : 0;
-    this.smokeAcc += dt * (1 + dmg * 4);
+    this.smokeAcc += dt * (1 + dmg * 9);
     while (this.smokeAcc >= 0.045) {
       this.smokeAcc -= 0.045;
       for (const nz of this._nozzles()) {
         const wx = this.x + nz.x + Math.sin(nz.a) * 12;
         const wy = this.y + nz.y - Math.cos(nz.a) * 12;
-        const big = Math.random() < 0.15;
-        // Rauch breitet sich rundum um die Duese aus (alle Richtungen)
+        const big = Math.random() < 0.18;
+        // Rauch stiessst rundum kräftig aus (alle Richtungen)...
         const ang = rand(0, TAU);
-        const sp = rand(big ? 22 : 40, big ? 65 : 105);
+        const sp = rand(big ? 34 : 60, big ? 95 : 170);
         this.smoke.push({
           x: wx + rand(-3, 3), y: wy + rand(-2, 2),
           vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
-          r: big ? rand(8, 13) : rand(3, 7),
-          gr: big ? rand(16, 28) : rand(10, 22),
-          life: 1, decay: big ? rand(0.5, 0.8) : rand(0.55, 0.95),
+          r: big ? rand(9, 14) : rand(3, 8),
+          gr: big ? rand(20, 36) : rand(12, 26),
+          life: 1, decay: big ? rand(0.4, 0.7) : rand(0.5, 0.9),
           sway: rand(0, TAU),
         });
       }
     }
-    const cap = 240 + Math.round(dmg * 360);   // bei vollem Schaden bis zu 600 Partikel
+    const cap = 240 + Math.round(dmg * 760);   // bei fast 0 HP bis zu 1000 Partikel
     if (this.smoke.length > cap) this.smoke.splice(0, this.smoke.length - cap);
     for (let i = this.smoke.length - 1; i >= 0; i--) {
       const s = this.smoke[i];
       s.x += (s.vx + Math.sin(s.sway + s.life * 7) * 11) * dt;
       s.y += s.vy * dt;
-      s.vx *= (1 - dt * 0.55);
-      s.vy *= (1 - dt * 0.55);
+      // Starke Bremsung in beide Richtungen: die Wolke kommt zum Stehen
+      // und schwebt als stehender Nebel weiter, bevor sie verwascht
+      const drag = 1 - dt * 2.4;
+      s.vx *= drag;
+      s.vy *= drag;
       s.r += s.gr * dt;
       s.life -= s.decay * dt;
       if (s.life <= 0) {
@@ -1464,6 +1471,22 @@ class Boss {
       this.doAttack(game);
       this.attackTimer = Math.max(0.55, 1.5 - this.phase * 0.35) * rand(0.85, 1.15);
     }
+
+    // Zufällige Schild-Zyklen: kurze Zeit aktiv, laenger Pause — nur Raketen
+    // (kind 'missile') durchschlagen den Schild, alles andere wird abgewehrt
+    if (this.shieldHitT > 0) this.shieldHitT -= dt;
+    if (this.shield > 0) {
+      this.shield -= dt;
+      this.shieldAge += dt;
+    } else {
+      this.shieldCd -= dt;
+      if (this.shieldCd <= 0) {
+        this.shield = rand(2.5, 4.5);
+        this.shieldAge = 0;
+        this.shieldCd = rand(5, 9);
+        SoundFX.shield();
+      }
+    }
   }
 
   draw(ctx) {
@@ -1523,6 +1546,36 @@ class Boss {
       ctx.fillStyle = '#35e0ff';
       ctx.beginPath(); ctx.arc(-r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
+    }
+
+    // Energieschild: pulsierende, rotierende Blase — wehrt alles ab ausser
+    // Raketen; blitzt kurz auf, wenn Beschuss abprallt (shieldHitT)
+    if (this.shield > 0) {
+      const fadeIn = clamp(this.shieldAge * 3, 0, 1);
+      const fadeOut = clamp(this.shield / 0.5, 0, 1);
+      const hit = this.shieldHitT > 0 ? clamp(this.shieldHitT / 0.15, 0, 1) : 0;
+      const sa = Math.min(fadeIn, fadeOut) * (0.5 + 0.22 * Math.sin(this.t * 9)) + hit * 0.35;
+      const rx = r * 1.85, ry = r * 1.45;
+      // leichte Fuellung mit randstarkem Glow
+      const sg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, rx);
+      sg.addColorStop(0, 'rgba(53,224,255,0)');
+      sg.addColorStop(0.78, 'rgba(53,224,255,' + (sa * 0.06).toFixed(3) + ')');
+      sg.addColorStop(1, 'rgba(53,224,255,' + (sa * 0.25).toFixed(3) + ')');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fill();
+      // zwei gegenlaufig rotierende gestrichelte Ringe
+      ctx.save();
+      ctx.strokeStyle = 'rgba(140,240,255,' + clamp(sa, 0, 1).toFixed(3) + ')';
+      ctx.lineWidth = 2.5 + hit * 2;
+      ctx.setLineDash([16, 10]);
+      ctx.lineDashOffset = -this.t * 70;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(53,224,255,' + clamp(sa * 0.55, 0, 1).toFixed(3) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 12]);
+      ctx.lineDashOffset = this.t * 55;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, TAU); ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

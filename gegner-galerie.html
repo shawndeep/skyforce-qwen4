@@ -145,18 +145,20 @@ const BOSS_NOZZLES = [
 function drawBossSchattensplitter(ctx, r, t) {
   const pulse = 0.6 + 0.4 * Math.sin(t * 6);
 
-  /* --- Rauch: quillt rundum aus den 4 Düsen (alle Richtungen) und zerfällt --- */
+  /* --- Rauch: stiessst rundum kräftig aus den 4 Düsen (alle Richtungen),
+         bremst stark ab und bleibt als Wallung stehen, bevor er verwascht --- */
   for (let n = 0; n < BOSS_NOZZLES.length; n++) {
     const nz = BOSS_NOZZLES[n];
     const nx = nz.x * r, ny = nz.y * r;
-    for (let k = 0; k < 6; k++) {
-      const life = (t * 0.45 + k / 6 + n * 0.173) % 1;
-      const ang = n * 1.7 + k * (TAU / 6) + life * 0.6;
-      const dist = 6 + life * 30;
+    for (let k = 0; k < 8; k++) {
+      const life = (t * 0.45 + k / 8 + n * 0.173) % 1;
+      const ang = n * 1.7 + k * (TAU / 8) + life * 0.6;
+      // Ease-Out: schnelle Ausbreitung, dann Stillstand
+      const dist = 6 + (1 - Math.pow(1 - life, 2)) * 42;
       const px = nx + Math.cos(ang) * dist + Math.sin(life * 7 + n * 2.1 + k) * 4;
       const py = ny - Math.cos(nz.a) * 8 + Math.sin(ang) * dist;
       ctx.fillStyle = 'rgba(96,100,112,' + ((1 - life) * 0.3).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(px, py, 3 + life * 8, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, 3 + life * 10, 0, TAU); ctx.fill();
     }
   }
 
@@ -209,6 +211,34 @@ function drawBossSchattensplitter(ctx, r, t) {
     ctx.beginPath(); ctx.arc(-r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
   }
+
+  /* --- Energieschild (deterministisch: alle 9s für 3s aktiv, wie im Spiel
+         zufällig) — pulsierende Blase, wehrt alles ab ausser Raketen --- */
+  const cyc = t % 9;
+  if (cyc < 3) {
+    const fadeIn = clamp(cyc * 3, 0, 1);
+    const fadeOut = clamp((3 - cyc) / 0.5, 0, 1);
+    const sa = Math.min(fadeIn, fadeOut) * (0.5 + 0.22 * Math.sin(t * 9));
+    const rx = r * 1.85, ry = r * 1.45;
+    const sg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, rx);
+    sg.addColorStop(0, 'rgba(53,224,255,0)');
+    sg.addColorStop(0.78, 'rgba(53,224,255,' + (sa * 0.06).toFixed(3) + ')');
+    sg.addColorStop(1, 'rgba(53,224,255,' + (sa * 0.25).toFixed(3) + ')');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140,240,255,' + clamp(sa, 0, 1).toFixed(3) + ')';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([16, 10]);
+    ctx.lineDashOffset = -t * 70;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(53,224,255,' + clamp(sa * 0.55, 0, 1).toFixed(3) + ')';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 12]);
+    ctx.lineDashOffset = t * 55;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /* ============================================================
@@ -224,7 +254,7 @@ const GEGNER = [
   { id: 'D', name: 'Schwerer Jäger', fn: drawSchwerer, r: 50,
     desc: 'Violetter Brocken mit zwei Bordkanonen: fährt langsam geradeaus herab und feuert alle zwei Sekunden eine 5er-Salve auf den Spieler. Massig, zäh — und 300 Punkte wert.' },
   { id: 'E', name: 'Schattensplitter', fn: drawBossSchattensplitter, r: 56,
-    desc: 'Boss: fast schwarze Stealth-Delta mit cyanem Kantenlicht, pulsierendem Wirbelfaden und rotem Sensor-Schlitz. Vier geschwenkte Düsen speien weiß-blaue Ionen-Flammen, dazu steigt dunkler Rauch auf. Erscheint alle 5 Wellen; mit sinkender Hülle werden Fächer-, Ziel- und Ringfeuer, Spiralen und Drohnen-Beschwörung immer brutaler.' },
+    desc: 'Boss: fast schwarze Stealth-Delta mit cyanem Kantenlicht, pulsierendem Wirbelfaden und rotem Sensor-Schlitz. Vier geschwenkte Düsen speien weiß-blaue Ionen-Flammen, dazu quillt dunkler Rauch rundum aus den Düsen und bleibt als wallende Wolke stehen. Aktiviert zufällig einen pulsierenden Energieschild, der gesamten Beschuss bis auf Raketen abhält. Erscheint alle 5 Wellen; mit sinkender Hülle werden Fächer-, Ziel- und Ringfeuer, Spiralen und Drohnen-Beschwörung immer brutaler.' },
 ];
 
 const grid = document.getElementById('grid');
