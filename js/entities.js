@@ -188,8 +188,8 @@ class Player {
     this.x = clamp(this.x, this.r + 2, CONFIG.W - this.r - 2);
     this.y = clamp(this.y, 50, CONFIG.H - this.r - 6);
 
-    // Triebwerks-Trail
-    if (chance(0.7)) game.particles.trail(this.x, this.y + this.r * 1.1, '#39d3ff', 90);
+    // Triebwerks-Trail (pink, passend zur Lackierung)
+    if (chance(0.7)) game.particles.trail(this.x, this.y + this.r * 1.5, '#ff5fb2', 90);
 
     // Feuer
     this.fireTimer -= dt;
@@ -240,7 +240,7 @@ class Player {
     this.invuln = 0.7;
     SoundFX.hit();
     game.shake(7);
-    game.particles.explosion(this.x, this.y, '#7df9ff', 10, 0.5);
+    game.particles.explosion(this.x, this.y, '#ff7ac2', 10, 0.5);
     if (this.hp <= 0) { this.hp = 0; game.onPlayerDeath(); }
   }
 
@@ -254,46 +254,82 @@ class Player {
     ctx.globalAlpha = blink ? 0.35 : 1;
 
     const r = this.r;
-    // Triebwerks-Flamme
+    const R = r * 1.55; // sichtbarer Rumpf-Radius (Silhouette = Kreis, wie in der Vorlage)
+    const k = R / 128;  // Maßstab: 256px-Referenzraster -> Pixel
+
+    // --- Triebwerks-Flamme (hinten, hinter dem Rumpf-Kreis) ---
     const flame = 10 + Math.sin(this.t * 40) * 4;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const fg = ctx.createLinearGradient(0, r, 0, r + flame + 8);
-    fg.addColorStop(0, 'rgba(120,220,255,0.9)');
-    fg.addColorStop(1, 'rgba(53,224,255,0)');
+    const fg = ctx.createLinearGradient(0, R - 6, 0, R + flame + 10);
+    fg.addColorStop(0, 'rgba(255,210,240,0.95)');
+    fg.addColorStop(0.4, 'rgba(255,110,185,0.6)');
+    fg.addColorStop(1, 'rgba(224,64,144,0)');
     ctx.fillStyle = fg;
-    poly(ctx, [[-5, r * 0.7], [5, r * 0.7], [0, r + flame + 8]]);
+    poly(ctx, [[-6.5, R - 6], [6.5, R - 6], [3, R + flame * 0.5], [0, R + flame + 10], [-3, R + flame * 0.5]]);
     ctx.fill();
     ctx.restore();
 
-    // Rumpf
-    const bodyGrad = ctx.createLinearGradient(0, -r * 1.6, 0, r);
-    bodyGrad.addColorStop(0, '#eaffff');
-    bodyGrad.addColorStop(0.4, '#59d7ff');
-    bodyGrad.addColorStop(1, '#1173a8');
+    // --- Rumpf: runder Kreis, pinke Lackierung (Vorlage: #e04090) ---
+    const bodyGrad = ctx.createRadialGradient(-R * 0.35, -R * 0.45, R * 0.15, 0, 0, R * 1.05);
+    bodyGrad.addColorStop(0, '#f65fa4');
+    bodyGrad.addColorStop(0.55, '#e04090');
+    bodyGrad.addColorStop(1, '#a92c6e');
     ctx.fillStyle = bodyGrad;
-    ctx.strokeStyle = 'rgba(4,20,35,0.8)';
-    ctx.lineWidth = 1.5;
-    poly(ctx, [
-      [0, -r * 1.6],
-      [r * 0.5, -r * 0.2],
-      [r * 1.5, r * 0.7],
-      [r * 0.45, r * 0.55],
-      [0, r * 0.9],
-      [-r * 0.45, r * 0.55],
-      [-r * 1.5, r * 0.7],
-      [-r * 0.5, -r * 0.2],
-    ]);
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(46,8,32,0.55)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Cockpit
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    // --- Innereien im Referenz-Maßstab (256er-Raster, Mitte = 0,0) ---
+    ctx.save();
+    ctx.scale(k, k);
+
+    // Weißes Zentralpanel (deltaförmig, konvexe Flanken)
+    const panelGrad = ctx.createLinearGradient(0, -52, 0, 58);
+    panelGrad.addColorStop(0, '#ffffff');
+    panelGrad.addColorStop(1, '#dddde6');
+    ctx.fillStyle = panelGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -r * 0.4, r * 0.28, r * 0.55, 0, 0, TAU);
+    ctx.moveTo(0, -49);
+    ctx.bezierCurveTo(-20, -50, -38, -48, -52, -44); // linke Oberecke
+    ctx.bezierCurveTo(-64, -38, -72, -20, -76, 8);   // linke Flanke
+    ctx.bezierCurveTo(-78, 26, -73, 42, -64, 50);    // linke untere Flanke
+    ctx.bezierCurveTo(-50, 56, -24, 57, 0, 57);      // Grund links
+    ctx.bezierCurveTo(24, 57, 50, 56, 64, 50);       // Grund rechts
+    ctx.bezierCurveTo(73, 42, 78, 26, 76, 8);
+    ctx.bezierCurveTo(72, -20, 64, -38, 52, -44);
+    ctx.bezierCurveTo(38, -48, 20, -50, 0, -49);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.restore();
+    // Kleine weiße Canard-Laschen an der Spitze ("Ohren")
+    ctx.beginPath();
+    ctx.ellipse(-26, -50, 5, 6.5, 0, 0, TAU);
+    ctx.ellipse(26, -50, 5, 6.5, 0, 0, TAU);
+    ctx.fill();
+
+    // Zwei pinke Rennstreifen (Linsenform) auf dem Panel
+    ctx.fillStyle = '#e04090';
+    ctx.beginPath();
+    ctx.ellipse(-26, 6, 12.5, 17, 0, 0, TAU);
+    ctx.ellipse(26, 6, 12.5, 17, 0, 0, TAU);
+    ctx.fill();
+
+    // Motorblock unten — die frei bleibenden Panel-Ecken sind die Heckflossen
+    ctx.beginPath();
+    ctx.moveTo(-30, 40);
+    ctx.bezierCurveTo(-33, 45, -35, 52, -35, 60);
+    ctx.lineTo(35, 60);
+    ctx.bezierCurveTo(35, 52, 33, 45, 30, 40);
+    ctx.bezierCurveTo(18, 37, -18, 37, -30, 40);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore(); // Maßstab zurück
+    ctx.restore(); // translate/rotate/alpha
 
     // Schutzschild
     if (this.invuln > 0) {
