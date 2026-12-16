@@ -351,11 +351,12 @@ class Game {
     }
   }
 
-  hitBoss(dmg) {
+  hitBoss(dmg, bullet) {
     const b = this.boss;
     if (!b || b.dead) return;
     b.hp -= dmg;
     b.flash = 1;
+    if (bullet) this.particles.spark(bullet.x, bullet.y, '#bfe9ff');   // Aufschlag-Funkchen pro Kugel
     if (b.hp <= 0) {
       b.dead = true;
       this.score += CONFIG.SCORE_BOSS_BONUS;
@@ -534,7 +535,7 @@ class Game {
       }
       if (!hit && boss && !boss.dead && !boss.entering &&
           circleHit(b.x, b.y, b.r, boss.x, boss.y, boss.r * 0.9)) {
-        this.hitBoss(b.damage);
+        this.hitBoss(b.damage, b);
         hit = true;
       }
       if (hit) b.dead = true;

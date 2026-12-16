@@ -1341,8 +1341,11 @@ class Boss {
   }
 
   // Rauch spawning + Integration (Weltkoordinaten => Schweif zieht hinterher)
+  // Ab 50% Huelle steigt der Ausstoss kontinuierlich an (bei fast 0 HP 5x dichter)
   _smokeStep(dt) {
-    this.smokeAcc += dt;
+    const frac = this.hp / this.maxHp;
+    const dmg = frac < 0.5 ? (0.5 - frac) / 0.5 : 0;
+    this.smokeAcc += dt * (1 + dmg * 4);
     while (this.smokeAcc >= 0.045) {
       this.smokeAcc -= 0.045;
       for (const nz of this._nozzles()) {
@@ -1359,7 +1362,8 @@ class Boss {
         });
       }
     }
-    if (this.smoke.length > 240) this.smoke.splice(0, this.smoke.length - 240);
+    const cap = 240 + Math.round(dmg * 360);   // bei vollem Schaden bis zu 600 Partikel
+    if (this.smoke.length > cap) this.smoke.splice(0, this.smoke.length - cap);
     for (let i = this.smoke.length - 1; i >= 0; i--) {
       const s = this.smoke[i];
       s.x += (s.vx + Math.sin(s.sway + s.life * 7) * 11) * dt;
@@ -1436,7 +1440,7 @@ class Boss {
 
   update(dt, game) {
     this.t += dt;
-    if (this.flash > 0) this.flash -= dt * 5;
+    if (this.flash > 0) this.flash -= dt * 14;
     this._smokeStep(dt);
     const f = this.hp / this.maxHp;
     this.phase = f > 0.66 ? 0 : (f > 0.33 ? 1 : 2);
@@ -1462,7 +1466,7 @@ class Boss {
     // Rauchsäulen der 4 Düsen (Weltkoordinaten, hinter dem Rumpf)
     this._drawSmoke(ctx);
 
-    const col = this.flash > 0 ? '#ffffff' : null;
+    const col = this.flash > 0.4 ? '#ffffff' : null;   // nur ein kurzer Blinzler pro Treffer, kein Dauer-Weiss
     ctx.save();
     ctx.translate(this.x, this.y);
     const r = this.r;
