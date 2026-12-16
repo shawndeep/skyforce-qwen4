@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jet-Varianten — Sky Force Reloaded Look</title>
+<style>
+  body { background: #0a0e1a; color: #dfe8f5; font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 26px 16px 40px; }
+  h1 { text-align: center; font-weight: 600; margin: 0 0 6px; }
+  h1 .sub { color: #7df9ff; font-weight: 400; font-size: 0.6em; }
+  .hint { text-align: center; color: #8fa2bf; font-size: 13.5px; max-width: 720px; margin: 0 auto 22px; line-height: 1.5; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+  .card { background: #111827; border: 1px solid #223048; border-radius: 14px; padding: 14px 14px 16px; width: 238px; text-align: center; }
+  .card canvas { border-radius: 9px; display: block; }
+  .card h2 { font-size: 17px; margin: 10px 0 4px; font-weight: 600; }
+  .card p { font-size: 12.5px; color: #9fb0c8; margin: 0; line-height: 1.5; min-height: 76px; }
+  .badge { display: inline-block; background: #1f2b40; color: #7df9ff; border-radius: 6px; padding: 1px 9px; font-weight: 700; margin-right: 4px; }
+  .footer { text-align: center; color: #5d7089; font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<h1>Jet-Varianten <span class="sub">— Sky-Force-Reloaded-Stil —</span></h1>
+<p class="hint">Vier Entwürfe, alle komplett prozedural in Canvas gezeichnet (wie im Spiel).
+Größer dargestellt als im Spiel — die Proportionen sind identisch. Die Flammen flackern, der Jet schwebt leicht.
+Schreib mir einfach den Buchstaben des Favoriten, dann baue ich ihn ein!</p>
+<div class="grid" id="grid"></div>
+<p class="footer">Diese Seite ist nur zur Auswahl — das Spiel (index.html) läuft unabhängig davon.</p>
+<script>
+'use strict';
+
+/* ---------- Helpers (wie in entities.js) ---------- */
+const TAU = Math.PI * 2;
+function poly(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+}
+function glowCircle(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha != null ? alpha : 0.6;
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* ============================================================
+   A — „Falke“: der aktuell im Spiel gebaute Jet
+   Silberner Interceptor, Deltaflügel, cyan + orange Akzente
+   ============================================================ */
+function drawJetA(ctx, r, t) {
+  /* Twin-Afterburner */
+  const flame = 10 + Math.sin(t * 40) * 4;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.2;
+    const fg = ctx.createLinearGradient(0, r * 1.0, 0, r * 1.16 + flame + 8);
+    fg.addColorStop(0, 'rgba(230,250,255,0.95)');
+    fg.addColorStop(0.4, 'rgba(90,210,255,0.6)');
+    fg.addColorStop(1, 'rgba(40,140,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.1, r * 1.0],
+      [nx + r * 0.1, r * 1.0],
+      [nx + r * 0.045, r * 1.16 + flame * 0.5],
+      [nx, r * 1.16 + flame + 8],
+      [nx - r * 0.045, r * 1.16 + flame * 0.5],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* Twin-Leitwerke */
+  ctx.fillStyle = '#31415e';
+  ctx.strokeStyle = 'rgba(10,18,32,0.8)';
+  ctx.lineWidth = 1;
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    poly(ctx, [
+      [r * 0.24, r * 0.45],
+      [r * 0.6, r * 1.14],
+      [r * 0.46, r * 1.22],
+      [r * 0.22, r * 0.7],
+    ]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Hauptflügel mit Waffengondeln */
+  const wingGrad = ctx.createLinearGradient(0, -r * 0.6, 0, r * 0.9);
+  wingGrad.addColorStop(0, '#4c6285');
+  wingGrad.addColorStop(1, '#22304a');
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.fillStyle = wingGrad;
+    poly(ctx, [
+      [r * 0.2, -r * 0.62],
+      [r * 1.36, r * 0.48],
+      [r * 1.5, r * 0.6],
+      [r * 1.4, r * 0.82],
+      [r * 0.55, r * 0.8],
+      [r * 0.28, r * 0.58],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(10,18,32,0.85)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(110,220,255,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.3, -r * 0.5);
+    ctx.lineTo(r * 1.32, r * 0.46);
+    ctx.stroke();
+    ctx.fillStyle = '#1a2436';
+    poly(ctx, [
+      [r * 0.78, r * 0.34],
+      [r * 0.92, r * 0.46],
+      [r * 0.88, r * 0.66],
+      [r * 0.74, r * 0.54],
+    ]);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  glowCircle(ctx, -r * 1.44, r * 0.68, 4, 'rgba(120,230,255,0.9)', 0.8);
+  glowCircle(ctx, r * 1.44, r * 0.68, 4, 'rgba(120,230,255,0.9)', 0.8);
+
+  /* Rumpf */
+  const bodyGrad = ctx.createLinearGradient(-r * 0.4, 0, r * 0.4, 0);
+  bodyGrad.addColorStop(0, '#7e91ad');
+  bodyGrad.addColorStop(0.35, '#eef4fb');
+  bodyGrad.addColorStop(0.62, '#c6d3e4');
+  bodyGrad.addColorStop(1, '#5d7089');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.85);
+  ctx.quadraticCurveTo(r * 0.15, -r * 1.3, r * 0.2, -r * 0.68);
+  ctx.quadraticCurveTo(r * 0.27, r * 0.15, r * 0.34, r * 0.88);
+  ctx.quadraticCurveTo(r * 0.35, r * 1.12, r * 0.13, r * 1.16);
+  ctx.lineTo(-r * 0.13, r * 1.16);
+  ctx.quadraticCurveTo(-r * 0.35, r * 1.12, -r * 0.34, r * 0.88);
+  ctx.quadraticCurveTo(-r * 0.27, r * 0.15, -r * 0.2, -r * 0.68);
+  ctx.quadraticCurveTo(-r * 0.15, -r * 1.3, 0, -r * 1.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(12,22,38,0.85)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  /* Lufteinlässe */
+  ctx.fillStyle = 'rgba(18,28,46,0.95)';
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    poly(ctx, [
+      [r * 0.17, -r * 0.4],
+      [r * 0.27, -r * 0.12],
+      [r * 0.27, r * 0.38],
+      [r * 0.18, r * 0.28],
+    ]);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* Akzentlinien + Bug-Marker + Panelnaht */
+  ctx.strokeStyle = 'rgba(90,215,255,0.75)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.14, -r * 1.15);
+  ctx.lineTo(r * 0.22, r * 0.55);
+  ctx.moveTo(-r * 0.14, -r * 1.15);
+  ctx.lineTo(-r * 0.22, r * 0.55);
+  ctx.stroke();
+  ctx.fillStyle = '#ff8a3d';
+  poly(ctx, [[0, -r * 1.8], [r * 0.08, -r * 1.48], [-r * 0.08, -r * 1.48]]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(25,40,64,0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.24, r * 0.62);
+  ctx.lineTo(r * 0.24, r * 0.62);
+  ctx.stroke();
+
+  /* Triebwerksdüsen */
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.2;
+    ctx.fillStyle = '#131c2c';
+    ctx.beginPath();
+    ctx.ellipse(nx, r * 1.0, r * 0.11, r * 0.17, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(140,230,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(nx, r * 1.0, r * 0.055, r * 0.1, 0, 0, TAU);
+    ctx.fill();
+  }
+  glowCircle(ctx, -r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
+  glowCircle(ctx, r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
+
+  /* Cockpit */
+  const canGrad = ctx.createLinearGradient(0, -r * 0.95, 0, -r * 0.12);
+  canGrad.addColorStop(0, '#d6f8ff');
+  canGrad.addColorStop(0.45, '#41c6f2');
+  canGrad.addColorStop(1, '#0d5c8c');
+  ctx.fillStyle = canGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.54, r * 0.15, r * 0.42, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,28,48,0.7)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.05, -r * 0.7, r * 0.035, r * 0.13, -0.2, 0, TAU);
+  ctx.fill();
+}
+
+/* ============================================================
+   B — „Nachtschatten“: Tarnkappen-Jäger
+   Facettierter Graphit-Rumpf, verschmolzene Deltaflügel,
+   W-Heck, neon-cyan-leuchtende Kanten
+   ============================================================ */
+function drawJetB(ctx, r, t) {
+  /* Kurze, scharfe Afterburner */
+  const flame = 7 + Math.sin(t * 40) * 3;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.22;
+    const fg = ctx.createLinearGradient(0, r * 0.98, 0, r * 1.12 + flame + 6);
+    fg.addColorStop(0, 'rgba(210,250,255,0.9)');
+    fg.addColorStop(0.5, 'rgba(70,200,255,0.5)');
+    fg.addColorStop(1, 'rgba(30,120,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.08, r * 0.98],
+      [nx + r * 0.08, r * 0.98],
+      [nx, r * 1.12 + flame + 6],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* Facettierter Rumpf mit verschmolzenen Flügeln (W-Heck) */
+  const bodyGrad = ctx.createLinearGradient(-r, -r, r, r);
+  bodyGrad.addColorStop(0, '#2e3850');
+  bodyGrad.addColorStop(0.5, '#161c2c');
+  bodyGrad.addColorStop(1, '#0b0f1a');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.72);
+  ctx.lineTo(r * 0.3, -r * 0.72);
+  ctx.lineTo(r * 1.45, r * 0.5);
+  ctx.lineTo(r * 1.5, r * 0.68);
+  ctx.lineTo(r * 0.62, r * 0.78);
+  ctx.lineTo(r * 0.8, r * 1.08);
+  ctx.lineTo(r * 0.32, r * 0.92);
+  ctx.lineTo(r * 0.24, r * 1.12);
+  ctx.lineTo(0, r * 0.96);
+  ctx.lineTo(-r * 0.24, r * 1.12);
+  ctx.lineTo(-r * 0.32, r * 0.92);
+  ctx.lineTo(-r * 0.8, r * 1.08);
+  ctx.lineTo(-r * 0.62, r * 0.78);
+  ctx.lineTo(-r * 1.5, r * 0.68);
+  ctx.lineTo(-r * 1.45, r * 0.5);
+  ctx.lineTo(-r * 0.3, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  /* Neon-Kanten entlang Bugkanten und Chin-Linien */
+  ctx.strokeStyle = 'rgba(69,224,255,0.75)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.72);
+  ctx.lineTo(r * 0.3, -r * 0.72);
+  ctx.lineTo(r * 1.45, r * 0.5);
+  ctx.moveTo(0, -r * 1.72);
+  ctx.lineTo(-r * 0.3, -r * 0.72);
+  ctx.lineTo(-r * 1.45, r * 0.5);
+  ctx.stroke();
+
+  /* Facetten-Panelungen */
+  ctx.strokeStyle = 'rgba(110,140,190,0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.3, -r * 0.72); ctx.lineTo(r * 0.24, r * 0.9);
+  ctx.moveTo(-r * 0.3, -r * 0.72); ctx.lineTo(-r * 0.24, r * 0.9);
+  ctx.moveTo(r * 0.62, r * 0.78); ctx.lineTo(r * 0.32, r * 0.92);
+  ctx.moveTo(-r * 0.62, r * 0.78); ctx.lineTo(-r * 0.32, r * 0.92);
+  ctx.stroke();
+
+  /* Eckiges Cockpit (dunkles Glas, cyan umrandet) */
+  ctx.fillStyle = '#07222e';
+  poly(ctx, [
+    [0, -r * 1.05],
+    [r * 0.13, -r * 0.62],
+    [0, -r * 0.38],
+    [-r * 0.13, -r * 0.62],
+  ]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(69,224,255,0.8)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(160,240,255,0.5)';
+  poly(ctx, [
+    [0, -r * 0.98],
+    [r * 0.05, -r * 0.66],
+    [0, -r * 0.55],
+  ]);
+  ctx.fill();
+
+  /* Eckige Düschten mit Glut */
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.22;
+    ctx.fillStyle = '#05070d';
+    poly(ctx, [
+      [nx - r * 0.1, r * 0.95],
+      [nx + r * 0.1, r * 0.95],
+      [nx + r * 0.07, r * 1.12],
+      [nx - r * 0.07, r * 1.12],
+    ]);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(120,225,255,0.9)';
+    poly(ctx, [
+      [nx - r * 0.05, r * 0.99],
+      [nx + r * 0.05, r * 0.99],
+      [nx, r * 1.1],
+    ]);
+    ctx.fill();
+  }
+  glowCircle(ctx, -r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+  glowCircle(ctx, r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+}
+
+/* ============================================================
+   C — „Sonnenpfeil“: Rennsport-Look
+   Weiße Zelle, rote Streifen, Canards, bernsteinfarbene Kanzel,
+   warme Flammen
+   ============================================================ */
+function drawJetC(ctx, r, t) {
+  /* Warme Zwilling-Flammen */
+  const flame = 10 + Math.sin(t * 40) * 4;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.18;
+    const fg = ctx.createLinearGradient(0, r * 1.0, 0, r * 1.14 + flame + 8);
+    fg.addColorStop(0, 'rgba(255,240,214,0.95)');
+    fg.addColorStop(0.45, 'rgba(255,150,60,0.6)');
+    fg.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.09, r * 1.0],
+      [nx + r * 0.09, r * 1.0],
+      [nx + r * 0.04, r * 1.14 + flame * 0.5],
+      [nx, r * 1.14 + flame + 8],
+      [nx - r * 0.04, r * 1.14 + flame * 0.5],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* Hauptflügel (weit gepfeilt, rot gesäumte Bugkanten) */
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.fillStyle = '#e8edf5';
+    poly(ctx, [
+      [r * 0.2, -r * 0.1],
+      [r * 1.42, r * 0.82],
+      [r * 1.48, r * 0.98],
+      [r * 0.5, r * 0.95],
+      [r * 0.24, r * 0.68],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,40,60,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = '#ff4757';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.22, -r * 0.08);
+    ctx.lineTo(r * 1.4, r * 0.82);
+    ctx.stroke();
+    /* Flügelspitzen-Kabinen (rot) */
+    ctx.fillStyle = '#ff4757';
+    poly(ctx, [
+      [r * 1.36, r * 0.76],
+      [r * 1.52, r * 0.9],
+      [r * 1.44, r * 1.02],
+      [r * 1.3, r * 0.9],
+    ]);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* Canards (kleine Vorderflügel) */
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.fillStyle = '#f4f7fc';
+    poly(ctx, [
+      [r * 0.16, -r * 0.95],
+      [r * 0.72, -r * 0.5],
+      [r * 0.66, -r * 0.36],
+      [r * 0.18, -r * 0.5],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,40,60,0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Schlanke weiße Zelle */
+  const bodyGrad = ctx.createLinearGradient(-r * 0.35, 0, r * 0.35, 0);
+  bodyGrad.addColorStop(0, '#c3cddc');
+  bodyGrad.addColorStop(0.4, '#ffffff');
+  bodyGrad.addColorStop(0.7, '#e6ebf3');
+  bodyGrad.addColorStop(1, '#98a5b8');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.88);
+  ctx.quadraticCurveTo(r * 0.14, -r * 1.3, r * 0.18, -r * 0.7);
+  ctx.quadraticCurveTo(r * 0.24, r * 0.2, r * 0.3, r * 0.9);
+  ctx.quadraticCurveTo(r * 0.3, r * 1.12, r * 0.12, r * 1.14);
+  ctx.lineTo(-r * 0.12, r * 1.14);
+  ctx.quadraticCurveTo(-r * 0.3, r * 1.12, -r * 0.3, r * 0.9);
+  ctx.quadraticCurveTo(-r * 0.24, r * 0.2, -r * 0.18, -r * 0.7);
+  ctx.quadraticCurveTo(-r * 0.14, -r * 1.3, 0, -r * 1.88);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(40,50,70,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  /* Rote Bugkappe */
+  ctx.fillStyle = '#ff4757';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.88);
+  ctx.quadraticCurveTo(r * 0.1, -r * 1.55, r * 0.12, -r * 1.35);
+  ctx.lineTo(-r * 0.12, -r * 1.35);
+  ctx.quadraticCurveTo(-r * 0.1, -r * 1.55, 0, -r * 1.88);
+  ctx.closePath();
+  ctx.fill();
+
+  /* Rennstreifen (doppelt, rot) */
+  ctx.strokeStyle = '#ff4757';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.06, -r * 1.2);
+  ctx.lineTo(r * 0.1, r * 0.85);
+  ctx.moveTo(-r * 0.06, -r * 1.2);
+  ctx.lineTo(-r * 0.1, r * 0.85);
+  ctx.stroke();
+
+  /* Bernstein-Cockpit */
+  const canGrad = ctx.createLinearGradient(0, -r * 1.0, 0, -r * 0.25);
+  canGrad.addColorStop(0, '#ffe3ae');
+  canGrad.addColorStop(0.5, '#ff9a3c');
+  canGrad.addColorStop(1, '#a34a12');
+  ctx.fillStyle = canGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.62, r * 0.13, r * 0.38, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(90,40,10,0.6)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.04, -r * 0.78, r * 0.03, r * 0.12, -0.2, 0, TAU);
+  ctx.fill();
+
+  /* Düsen (warme Glut) */
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.18;
+    ctx.fillStyle = '#2a2118';
+    ctx.beginPath();
+    ctx.ellipse(nx, r * 1.02, r * 0.1, r * 0.15, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,190,110,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(nx, r * 1.02, r * 0.05, r * 0.09, 0, 0, TAU);
+    ctx.fill();
+  }
+  glowCircle(ctx, -r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+  glowCircle(ctx, r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+}
+
+/* ============================================================
+   D — „Donnerschlag“: Twin-Boom-Schwergewicht
+   Zwei Außenbord-Triebwerke, vier Düsen, Stahl-Teal mit Gold
+   ============================================================ */
+function drawJetD(ctx, r, t) {
+  /* Vier Flammen: 2 große (Außenbord) + 2 kleine (Zentrale) */
+  const flame = 9 + Math.sin(t * 40) * 4;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const plumes = [
+    { x: -r * 0.8, w: r * 0.12, len: flame + 9 },
+    { x: r * 0.8, w: r * 0.12, len: flame + 9 },
+    { x: -r * 0.13, w: r * 0.07, len: flame * 0.6 + 5 },
+    { x: r * 0.13, w: r * 0.07, len: flame * 0.6 + 5 },
+  ];
+  for (let i = 0; i < plumes.length; i++) {
+    const p = plumes[i];
+    const fg = ctx.createLinearGradient(0, r * 1.02, 0, r * 1.12 + p.len);
+    fg.addColorStop(0, 'rgba(255,246,220,0.95)');
+    fg.addColorStop(0.45, 'rgba(255,205,90,0.55)');
+    fg.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [p.x - p.w, r * 1.02],
+      [p.x + p.w, r * 1.02],
+      [p.x, r * 1.12 + p.len],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* Breiter Tragflügel (leicht gepfeilt) */
+  const wingGrad = ctx.createLinearGradient(0, -r * 0.4, 0, r * 0.9);
+  wingGrad.addColorStop(0, '#3d8a8a');
+  wingGrad.addColorStop(1, '#1c4a55');
+  ctx.fillStyle = wingGrad;
+  ctx.strokeStyle = 'rgba(8,25,30,0.7)';
+  ctx.lineWidth = 1;
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    poly(ctx, [
+      [r * 0.2, -r * 0.35],
+      [r * 1.02, r * 0.05],
+      [r * 1.05, r * 0.7],
+      [r * 0.3, r * 0.9],
+    ]);
+    ctx.fill();
+    ctx.stroke();
+    /* Goldene Bugkantenlinie */
+    ctx.strokeStyle = 'rgba(255,209,102,0.8)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.24, -r * 0.3);
+    ctx.lineTo(r * 0.98, r * 0.08);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Zwei Außenbord-Triebwerke (Booms) */
+  for (let s = -1; s <= 1; s += 2) {
+    const bx = s * r * 0.8;
+    const boomGrad = ctx.createLinearGradient(bx - r * 0.18, 0, bx + r * 0.18, 0);
+    boomGrad.addColorStop(0, '#2c6b70');
+    boomGrad.addColorStop(0.45, '#57a8a4');
+    boomGrad.addColorStop(1, '#173f4a');
+    ctx.fillStyle = boomGrad;
+    ctx.beginPath();
+    ctx.ellipse(bx, r * 0.25, r * 0.17, r * 0.95, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,25,30,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Lufteinlass mit Goldring (vorn) */
+    ctx.fillStyle = '#0d2229';
+    ctx.beginPath();
+    ctx.ellipse(bx, -r * 0.52, r * 0.1, r * 0.16, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(bx, -r * 0.52, r * 0.1, r * 0.16, 0, 0, TAU);
+    ctx.stroke();
+    /* Düse (hinten) */
+    ctx.fillStyle = '#0a1a20';
+    ctx.beginPath();
+    ctx.ellipse(bx, r * 1.05, r * 0.12, r * 0.16, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,220,130,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(bx, r * 1.05, r * 0.06, r * 0.09, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  /* Zentralrumpf (Nacelle) */
+  const nacGrad = ctx.createLinearGradient(-r * 0.3, 0, r * 0.3, 0);
+  nacGrad.addColorStop(0, '#255a63');
+  nacGrad.addColorStop(0.4, '#4f9a97');
+  nacGrad.addColorStop(1, '#143842');
+  ctx.fillStyle = nacGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.55);
+  ctx.quadraticCurveTo(r * 0.24, -r * 1.2, r * 0.26, -r * 0.5);
+  ctx.quadraticCurveTo(r * 0.3, r * 0.4, r * 0.24, r * 1.0);
+  ctx.quadraticCurveTo(r * 0.2, r * 1.18, 0, r * 1.18);
+  ctx.quadraticCurveTo(-r * 0.2, r * 1.18, -r * 0.24, r * 1.0);
+  ctx.quadraticCurveTo(-r * 0.3, r * 0.4, -r * 0.26, -r * 0.5);
+  ctx.quadraticCurveTo(-r * 0.24, -r * 1.2, 0, -r * 1.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,25,30,0.75)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  /* Goldene Bugspitze */
+  ctx.fillStyle = '#ffd166';
+  poly(ctx, [[0, -r * 1.55], [r * 0.09, -r * 1.28], [-r * 0.09, -r * 1.28]]);
+  ctx.fill();
+
+  /* Breites Cockpit */
+  const canGrad = ctx.createLinearGradient(0, -r * 1.05, 0, -r * 0.35);
+  canGrad.addColorStop(0, '#d8fbff');
+  canGrad.addColorStop(0.5, '#3fc0d8');
+  canGrad.addColorStop(1, '#0c4f60');
+  ctx.fillStyle = canGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.7, r * 0.17, r * 0.35, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(6,30,40,0.65)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.055, -r * 0.84, r * 0.04, r * 0.12, -0.2, 0, TAU);
+  ctx.fill();
+
+  /* Kleine zentrale Düsen */
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.fillStyle = '#0a1a20';
+    ctx.beginPath();
+    ctx.ellipse(s * r * 0.13, r * 1.06, r * 0.07, r * 0.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,220,130,0.9)';
+    ctx.beginPath();
+    ctx.ellipse(s * r * 0.13, r * 1.06, r * 0.035, r * 0.055, 0, 0, TAU);
+    ctx.fill();
+  }
+  glowCircle(ctx, -r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
+  glowCircle(ctx, r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
+}
+
+/* ============================================================
+   Galerie + Animation
+   ============================================================ */
+const VARIANTS = [
+  { id: 'A', name: 'Falke', fn: drawJetA,
+    desc: 'Derzeit im Spiel. Silberner Interceptor mit cyan akzentuierten Deltaflügeln, orangem Bug-Marker und Twin-Afterburnern. Der ausgewogene Allrounder.' },
+  { id: 'B', name: 'Nachtschatten', fn: drawJetB,
+    desc: 'Tarnkappen-Jäger: facettierter Graphit-Rumpf, verschmolzene Deltaflügel, W-Heck und neon-cyan-leuchtende Kanten. Kompakt, dunkel, aggressiv.' },
+  { id: 'C', name: 'Sonnenpfeil', fn: drawJetC,
+    desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernsteinfarbene Kanzel und warme Flammen. Schlank und schnell.' },
+  { id: 'D', name: 'Donnerschlag', fn: drawJetD,
+    desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
+];
+
+const grid = document.getElementById('grid');
+const cards = [];
+for (let i = 0; i < VARIANTS.length; i++) {
+  const v = VARIANTS[i];
+  const card = document.createElement('div');
+  card.className = 'card';
+  const cv = document.createElement('canvas');
+  cv.width = 210;
+  cv.height = 240;
+  const h2 = document.createElement('h2');
+  h2.innerHTML = '<span class="badge">' + v.id + '</span> ' + v.name;
+  const p = document.createElement('p');
+  p.textContent = v.desc;
+  card.appendChild(cv);
+  card.appendChild(h2);
+  card.appendChild(p);
+  grid.appendChild(card);
+
+  /* deterministic stars */
+  let seed = v.id.charCodeAt(0) * 7919 + 13;
+  const rnd = function () {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const stars = [];
+  for (let s = 0; s < 16; s++) {
+    stars.push([rnd() * 210, rnd() * 240, rnd() * 1.4 + 0.4, rnd() * 0.45 + 0.25]);
+  }
+  cards.push({ ctx: cv.getContext('2d'), fn: v.fn, stars: stars, phase: i * 1.7 });
+}
+
+function frame(now) {
+  const t = now / 1000;
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const ctx = c.ctx;
+    const g = ctx.createLinearGradient(0, 0, 0, 240);
+    g.addColorStop(0, '#0e1730');
+    g.addColorStop(1, '#080b14');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 210, 240);
+    ctx.fillStyle = '#cfe3ff';
+    for (let s = 0; s < c.stars.length; s++) {
+      const st = c.stars[s];
+      ctx.globalAlpha = st[3] * (0.6 + 0.4 * Math.sin(t * 2 + st[0]));
+      ctx.fillRect(st[0], st[1], st[2], st[2]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(105, 116 + Math.sin(t * 2 + c.phase) * 3);
+    ctx.rotate(Math.sin(t * 1.3 + c.phase) * 0.05);
+    c.fn(ctx, 40, t);
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
