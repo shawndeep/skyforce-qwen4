@@ -8,6 +8,13 @@ Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScri
 
 Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
+## Galerien
+
+Zwei eigenständige Anschauungs-Seiten (einfach im Browser öffnen, kein Spielstart nötig):
+
+- **[Jet-Varianten](jet-varianten.html)** — alle 5 Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
+- **[Gegner & Boss](gegner-galerie.html)** — alle 4 Gegnertypen plus Boss „Schattensplitter", animiert mit Rauch- und Ionenflammen-Effekten
+
 ## Steuerung
 
 
