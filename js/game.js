@@ -88,33 +88,47 @@ class Game {
     inp.onInteract = () => SoundFX.unlock();
     inp.onBomb = () => {
       if (this.state === 'playing') this.useBomb();
-      else if (this.state === 'menu') this._menuConfirm();   // Leertaste bestätigt im Menü
+      // Leertaste bestätigt wie Enter in den Overlay-Menüs
+      else if (this.state === 'menu') this._menuConfirm();
+      else if (this.state === 'paused') this._pauseConfirm();
+      else if (this.state === 'shop') this._shopConfirm();
     };
     inp.onPause = () => {
       if (this.state === 'playing') this.pause();
       else if (this.state === 'paused') this.resume();
+      else if (this.state === 'shop') this.closeShop();   // Esc schließt den Shop
     };
     inp.onMute = () => this.toggleMute();
     inp.onConfirm = () => {
       if (this.state === 'menu') this._menuConfirm();
+      else if (this.state === 'paused') this._pauseConfirm();
+      else if (this.state === 'shop') this._shopConfirm();
       else if (this.state === 'gameover') this.startRun();
-      else if (this.state === 'paused') this.resume();
-      else if (this.state === 'shop') this.closeShop();
     };
     // ←/→ wechseln den Jet nur im Hauptmenü (animierte Vorschau aktualisieren sich automatisch)
     inp.onMenuSide = (dir) => {
       if (this.state === 'menu') this.cycleJet(dir);
     };
-    // ↑/↓ verschieben die Menü-Auswahl nur im Hauptmenü
+    // ↑/↓ verschieben die Auswahl in allen Overlay-Menüs
     inp.onMenuNav = (dir) => {
-      if (this.state === 'menu') this.ui.menuNavMove(dir);
+      if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop') {
+        this.ui.navMove(dir);
+      }
     };
   }
 
-  // Enter/Leertaste im Hauptmenü: den markierten Button auslösen
-  // (Auswahl per ↑/↓); ohne Markierung direkt das Spiel starten
+  // Enter/Leertaste in den Overlay-Menüs: den markierten Eintrag auslösen
+  // (Auswahl per ↑/↓); ohne Markierung gilt die Standardaktion
   _menuConfirm() {
-    if (!this.ui.menuActivate()) this.startRun();
+    if (!this.ui.navActivate()) this.startRun();
+  }
+
+  _pauseConfirm() {
+    if (!this.ui.navActivate()) this.resume();
+  }
+
+  _shopConfirm() {
+    if (!this.ui.navActivate()) this.closeShop();
   }
 
   /* ---------- Zustandswechsel ---------- */

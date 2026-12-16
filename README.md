@@ -12,14 +12,14 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 | Eingabe | Aktion |
 |---|---|
-| ↑ / ↓ im Hauptmenü | Menü-Auswahl verschieben (START / Upgrades / Musik) |
-| Enter / Leertaste im Hauptmenü | Markierten Button auslösen (ohne Markierung: Spiel starten) |
+| ↑ / ↓ in Hauptmenü, Pause & Upgrades | Auswahl verschieben (mit Umbruch) |
+| Enter / Leertaste | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen) |
 | ← / → im Hauptmenü | Jet wechseln |
 | Pfeiltasten / WASD / Maus / Touch | Schiff bewegen |
 | — | Feuer ist automatisch |
 | Leertaste | Smart-Bombe |
 | Shift | Fokus-Modus (langsamer, präzise) |
-| P / Esc | Pause |
+| P / Esc | Pause (im Upgrade-Shop: schließen) |
 | M | Ton an/aus |
 
 ## Features

@@ -24,8 +24,8 @@ class Input {
     this.onPause = null;
     this.onMute = null;
     this.onConfirm = null;
-    this.onMenuSide = null;  // ←/→ im Hauptmenü: Jet wechseln (-1 / +1)
-    this.onMenuNav = null;   // ↑/↓ im Hauptmenü: Auswahl verschieben (-1 hoch / +1 runter)
+    this.onMenuSide = null;  // ←/→: Jet wechseln (-1 / +1) — Game leitet nur im Hauptmenü weiter
+    this.onMenuNav = null;   // ↑/↓: Auswahl verschieben (-1 hoch / +1 runter) — Game leitet pro Screen weiter
 
     this._interacted = false;
     this._bind();

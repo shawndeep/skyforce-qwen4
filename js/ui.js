@@ -131,13 +131,12 @@ class UI {
       this.jetPreview.start();
     }
 
-    // Tastaturnavigation (↑/↓) im Hauptmenü — Reihenfolge wie im Panel
-    this.menuNavItems = [
-      document.getElementById('btn-start'),
-      document.getElementById('btn-shop-menu'),
-      document.getElementById('btn-music'),
-    ].filter(Boolean);
-    this.menuFocus = -1;   // Index in menuNavItems, -1 = nichts markiert
+    // Tastaturnavigation (↑/↓) in allen Overlay-Menüs (Hauptmenü, Pause,
+    // Shop). Die navigierbaren Elemente werden pro Screen neu ermittelt
+    // (siehe _refreshNavItems); _navFocus = Index, -1 = nichts markiert.
+    this._navScreen = null;
+    this._navItems = [];
+    this._navFocus = -1;
 
     this._bindButtons();
   }
@@ -151,8 +150,7 @@ class UI {
         e.preventDefault();
         SoundFX.click();
         // Mausklick setzt auch die Tastatur-Auswahl (↑/↓ setzt dort fort)
-        const idx = this.menuNavItems.indexOf(b);
-        if (idx >= 0) { this.menuFocus = idx; this._paintMenuFocus(); }
+        this._syncNavTo(b);
         fn();
       });
     };
@@ -181,8 +179,9 @@ class UI {
       else el.classList.add('hidden');
     }
     // Bei jedem Screen-Wechsel die Tastatur-Auswahl zurücksetzen
-    this.menuFocus = -1;
-    this._paintMenuFocus();
+    this._navScreen = name;
+    this._navFocus = -1;
+    this._paintNavFocus();
     // Die Jet-Vorschau animiert nur, solange das Hauptmenü sichtbar ist
     if (this.jetPreview) {
       if (name === 'menu') this.jetPreview.start();
@@ -227,29 +226,63 @@ class UI {
     if (this.el.jetDesc) this.el.jetDesc.textContent = skin.desc;
   }
 
-  /* ---------- Tastaturnavigation im Hauptmenü (↑/↓) ---------- */
+  /* ---------- Tastaturnavigation (↑/↓) in den Overlay-Menüs ---------- */
+  // Navigierbare Elemente des aktiven Screens ermitteln:
+  // Hauptmenü/Pause = Buttons in Panel-Reihenfolge, Shop = Upgrade-Zeilen.
+  _refreshNavItems() {
+    let ids = [];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music'];
+    else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-mute', 'btn-quit'];
+    let items;
+    if (ids.length) {
+      items = ids.map((id) => document.getElementById(id)).filter(Boolean);
+    } else if (this._navScreen === 'shop' && this.el.shopList) {
+      items = Array.prototype.slice.call(this.el.shopList.querySelectorAll('.upg'));
+    } else {
+      items = [];
+    }
+    this._navItems = items;
+  }
+
   // Auswahl hoch/runter wandern (mit Umbruch). Initially markiert ist
   // nichts: der erste ↓ wählt den ersten Eintrag, der erste ↑ den letzten.
-  menuNavMove(dir) {
-    const n = this.menuNavItems.length;
+  navMove(dir) {
+    this._refreshNavItems();
+    const n = this._navItems.length;
     if (!n) return;
-    if (this.menuFocus < 0) this.menuFocus = (dir > 0) ? 0 : n - 1;
-    else this.menuFocus = (this.menuFocus + dir + n) % n;
-    this._paintMenuFocus();
+    if (this._navFocus < 0) this._navFocus = (dir > 0) ? 0 : n - 1;
+    else this._navFocus = (this._navFocus + dir + n) % n;
+    this._paintNavFocus();
     SoundFX.click();
   }
 
-  // Fokussierten Menü-Button auslösen (Enter/Leertaste). true = ausgelöst.
-  menuActivate() {
-    const el = (this.menuFocus >= 0) ? this.menuNavItems[this.menuFocus] : null;
+  // Fokussierten Eintrag auslösen (Enter/Leertaste): Buttons direkt,
+  // Shop-Zeilen über den Kauf-Button darin. false = keine Auswahl.
+  navActivate() {
+    this._refreshNavItems();
+    const el = (this._navFocus >= 0) ? this._navItems[this._navFocus] : null;
     if (!el) return false;
-    el.click();
+    const btn = (el.tagName === 'BUTTON') ? el : el.querySelector('button');
+    if (btn && !btn.disabled) btn.click();
     return true;
   }
 
-  _paintMenuFocus() {
-    for (let i = 0; i < this.menuNavItems.length; i++) {
-      this.menuNavItems[i].classList.toggle('kb-focus', i === this.menuFocus);
+  // Mausklick setzt die Tastatur-Auswahl auf das angeklickte Element
+  // (Kauf-Buttons im Shop gehören zu ihrer .upg-Zeile)
+  _syncNavTo(el) {
+    this._refreshNavItems();
+    const row = el.closest ? el.closest('.upg') : null;
+    const idx = this._navItems.indexOf(row || el);
+    if (idx >= 0) { this._navFocus = idx; this._paintNavFocus(); }
+  }
+
+  _paintNavFocus() {
+    for (let i = 0; i < this._navItems.length; i++) {
+      const el = this._navItems[i];
+      const on = (i === this._navFocus);
+      // Buttons: Glow-Ring; Shop-Zeilen: Ring um die ganze Zeile
+      if (el.classList.contains('upg')) el.classList.toggle('kb-row-focus', on);
+      else el.classList.toggle('kb-focus', on);
     }
   }
 
@@ -306,6 +339,7 @@ class UI {
         buy.addEventListener('click', (e) => {
           e.preventDefault();
           SoundFX.click();
+          this._syncNavTo(row);
           if (g.buyUpgrade(d.id)) this.renderShop();
         });
       }
@@ -315,5 +349,11 @@ class UI {
       row.appendChild(buy);
       list.appendChild(row);
     }
+
+    // Navigations-Einträge neu setzen; Auswahl-Index beibehalten, damit
+    // der Weiterkauf per Enter direkt fortgesetzt werden kann
+    this._refreshNavItems();
+    if (this._navFocus >= this._navItems.length) this._navFocus = -1;
+    this._paintNavFocus();
   }
 }
