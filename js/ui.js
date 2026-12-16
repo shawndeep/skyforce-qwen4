@@ -17,7 +17,7 @@ class JetPreview {
     this.cv = canvas;
     this.game = game;
     this.ctx = canvas ? canvas.getContext('2d') : null;
-    this.W = 240;
+    this.W = 210;
     this.H = 140;
     this._raf = 0;
     this._stars = [];

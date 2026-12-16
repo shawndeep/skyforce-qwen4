@@ -153,15 +153,18 @@ html, body {
 
 /* ---------- Jet-Wahl (Hauptmenü) ---------- */
 .jet-select {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 12px 0 4px;
 }
-.jet-mid { flex: 1; min-width: 0; }
+/* Pfeil / Vorschau / Pfeil — bündig nebeneinander, zentriert im Panel */
+.jet-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 #jet-preview {
   display: block;
-  margin: 0 auto;
+  flex: 0 0 auto;
   border-radius: 10px;
   border: 1px solid rgba(53, 224, 255, 0.3);
   background: #080b14;
@@ -185,7 +188,7 @@ html, body {
 .jet-arrow {
   flex: 0 0 40px;
   width: 40px;
-  height: 58px;
+  height: 64px; /* fast so hoch wie die Vorschau — symmetrisch zur Seite */
   font-size: 15px;
   color: var(--accent);
   background: linear-gradient(180deg, rgba(53, 224, 255, 0.12), rgba(53, 224, 255, 0.03));
@@ -304,4 +307,6 @@ html, body {
   .title { font-size: 34px; }
   .controls { margin-top: 12px; }
   .ctrl { padding: 3px 2px; font-size: 12px; }
+  .jet-select { margin: 8px 0 4px; }
+  .jet-arrow { height: 52px; }
 }
