@@ -123,6 +123,8 @@ class UI {
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnComms: document.getElementById('btn-comms'),
+      btnMusicPause: document.getElementById('btn-music-pause'),
+      btnCommsPause: document.getElementById('btn-comms-pause'),
       jetName: document.getElementById('jet-name'),
       jetDesc: document.getElementById('jet-desc'),
     };
@@ -176,6 +178,9 @@ class UI {
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
     on('btn-comms', () => g.cycleCommsMode());
+    // Dieselben Schalter auch im Pause-Menü (gleiche Funktion, gleiche Labels)
+    on('btn-music-pause', () => g.cycleMusicTrack());
+    on('btn-comms-pause', () => g.cycleCommsMode());
     on('jet-prev', () => g.cycleJet(-1), true);
     on('jet-next', () => g.cycleJet(1), true);
   }
@@ -228,21 +233,23 @@ class UI {
     if (this.el.btnMute) this.el.btnMute.textContent = SoundFX.muted ? 'Ton: aus' : 'Ton: an';
   }
 
-  // Label des Musik-Wechsel-Buttons (Name des gewählten Gameplay-Tracks)
+  // Label der Musik-Wechsel-Buttons (Hauptmenü + Pause zeigen denselben Namen)
   setMusicLabel() {
-    if (!this.el.btnMusic) return;
     const key = this.game.save.musicTrack;
     const def = MUSIC_TRACKS[key];
     const name = (def && def.name) ? def.name : key;
-    this.el.btnMusic.textContent = '\u266B Musik: ' + name;
+    const text = '\u266B Musik: ' + name;
+    if (this.el.btnMusic) this.el.btnMusic.textContent = text;
+    if (this.el.btnMusicPause) this.el.btnMusicPause.textContent = text;
   }
 
-  // Label des Ansagen-Buttons (Stimme / Funk / Beides / aus)
+  // Label der Ansagen-Buttons (Stimme / Funk / Beides / aus), Menü + Pause
   setCommsLabel() {
-    if (!this.el.btnComms) return;
     const mode = SoundFX.commsMode || 'off';
     const name = COMMS_MODE_NAMES[mode] || mode;
-    this.el.btnComms.textContent = '\uD83D\uDCE2 Ansage: ' + name;   // 📢
+    const text = '\uD83D\uDCE2 Ansage: ' + name;   // 📢
+    if (this.el.btnComms) this.el.btnComms.textContent = text;
+    if (this.el.btnCommsPause) this.el.btnCommsPause.textContent = text;
   }
 
   // Jet-Anzeige im Hauptmenü: Name + Kurzbeschreibung des gewählten Jets
@@ -260,7 +267,7 @@ class UI {
   _refreshNavItems() {
     let ids = [];
     if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'btn-comms', 'jet-select'];
-    else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-mute', 'btn-quit'];
+    else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-music-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
     let items;
     if (ids.length) {
