@@ -243,10 +243,11 @@ class UI {
 
   /* ---------- Tastaturnavigation (↑/↓) in den Overlay-Menüs ---------- */
   // Navigierbare Elemente des aktiven Screens ermitteln:
-  // Menü/Pause/Game-Over = Buttons in Panel-Reihenfolge, Shop = Upgrade-Zeilen.
+  // Menü/Pause/Game-Over = Buttons in Panel-Reihenfolge (im Menü zusätzlich
+  // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
     let items;
@@ -273,22 +274,26 @@ class UI {
   }
 
   // Fokussierten Eintrag auslösen (Enter/Leertaste): Buttons direkt,
-  // Shop-Zeilen über den Kauf-Button darin. false = keine Auswahl.
+  // Shop-Zeilen über den Kauf-Button darin, Jet-Wahl wechselt den Jet.
+  // false = keine Auswahl.
   navActivate() {
     this._refreshNavItems();
     const el = (this._navFocus >= 0) ? this._navItems[this._navFocus] : null;
     if (!el) return false;
+    // Jet-Wahl ist kein einzelner Button: Enter/Leertaste wechselt vorwärts
+    if (el.id === 'jet-select') { this.game.cycleJet(1); return true; }
     const btn = (el.tagName === 'BUTTON') ? el : el.querySelector('button');
     if (btn && !btn.disabled) btn.click();
     return true;
   }
 
   // Mausklick setzt die Tastatur-Auswahl auf das angeklickte Element
-  // (Kauf-Buttons im Shop gehören zu ihrer .upg-Zeile)
+  // (Kauf-Buttons im Shop gehören zu ihrer .upg-Zeile, Jet-Pfeile zum
+  // .jet-select-Bereich)
   _syncNavTo(el) {
     this._refreshNavItems();
-    const row = el.closest ? el.closest('.upg') : null;
-    const idx = this._navItems.indexOf(row || el);
+    const zone = el.closest ? (el.closest('.upg') || el.closest('.jet-select')) : null;
+    const idx = this._navItems.indexOf(zone || el);
     if (idx >= 0) { this._navFocus = idx; this._paintNavFocus(); }
   }
 

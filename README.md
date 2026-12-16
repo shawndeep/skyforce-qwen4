@@ -14,7 +14,7 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 |---|---|
 | ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: die erste Zeile „Feuerkraft"; nach einem Kauf bleibt dieselbe Zeile markiert) |
 | Enter / Leertaste | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen) |
-| ← / → im Hauptmenü | Jet wechseln (mit Sound) |
+| ← / → im Hauptmenü | Jet wechseln (mit Sound) — die Jet-Wahl ist im Hauptmenü auch per ↑/↓ anwählbar (4. Punkt); Enter/Leertaste wechselt dann direkt zum nächsten Jet |
 | Pfeiltasten / WASD / Maus / Touch | Schiff bewegen |
 | — | Feuer ist automatisch |
 | Leertaste | Smart-Bombe |

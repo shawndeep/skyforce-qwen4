@@ -201,7 +201,8 @@ html, body {
 .jet-arrow {
   flex: 0 0 40px;
   width: 40px;
-  height: 64px; /* fast so hoch wie die Vorschau — symmetrisch zur Seite */
+  /* Höhe richtet sich nach der Flex-Reihe = exakt die Höhe der Vorschau */
+  align-self: stretch;
   font-size: 15px;
   color: var(--accent);
   background: linear-gradient(180deg, rgba(53, 224, 255, 0.12), rgba(53, 224, 255, 0.03));
@@ -212,6 +213,19 @@ html, body {
 }
 .jet-arrow:hover { background: rgba(53, 224, 255, 0.2); box-shadow: 0 0 14px rgba(53, 224, 255, 0.3); }
 .jet-arrow:active { transform: scale(0.93); }
+/* Markierter Jet-Bereich (↑/↓ im Hauptmenü): Pfeile werden hell wie die
+   markierten Buttons, die Vorschau bekommt den Auswahl-Glow-Ring */
+.jet-select.kb-focus .jet-arrow {
+  background: linear-gradient(180deg, #35e0ff, #1490c9);
+  border-color: #7deeff;
+  color: #04121c;
+  box-shadow: 0 0 14px rgba(53, 224, 255, 0.45);
+}
+.jet-select.kb-focus #jet-preview {
+  border-color: #7deeff;
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.35), 0 0 22px rgba(53, 224, 255, 0.5),
+              inset 0 0 24px rgba(53, 224, 255, 0.06);
+}
 
 /* ---------- Controls-Hilfe ---------- */
 .controls {
@@ -328,5 +342,6 @@ html, body {
   .controls { margin-top: 12px; }
   .ctrl { padding: 3px 2px; font-size: 12px; }
   .jet-select { margin: 8px 0 4px; }
-  .jet-arrow { height: 52px; }
+  /* Hinweis: .jet-arrow bewusst ohne feste Höhe (align-self: stretch) —
+     die Vorschau ist per JS fix 210×140, das Panel scrollt bei kleiner Höhe */
 }
