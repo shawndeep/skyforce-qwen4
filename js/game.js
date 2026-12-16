@@ -234,7 +234,7 @@ class Game {
     this.ui.setMusicLabel();
   }
 
-  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 4 Jets)
+  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 5 Jets)
   cycleJet(dir) {
     const d = (dir < 0) ? -1 : 1;
     const i = JET_ORDER.indexOf(this.save.jet);
