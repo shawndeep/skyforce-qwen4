@@ -1126,10 +1126,10 @@ const JET_SKINS = {
 };
 
 // Wechsel-Reihenfolge (Zyklus im Hauptmenü)
-const JET_ORDER = ['falke', 'nachtschatten', 'medi', 'donnerschlag', 'wildkatze'];
+const JET_ORDER = ['wildkatze', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {
-  return JET_SKINS[id] || JET_SKINS.falke;
+  return JET_SKINS[id] || JET_SKINS.wildkatze;
 }
 
 /* ============================================================

@@ -69,7 +69,7 @@ class JetPreview {
     if (!ctx) return;
 
     const t = now / 1000;
-    const id = (this.game.save && this.game.save.jet) || 'falke';
+    const id = (this.game.save && this.game.save.jet) || 'wildkatze';
     const skin = getJetSkin(id);
     if (this._starJet !== id) this._makeStars(id);
 

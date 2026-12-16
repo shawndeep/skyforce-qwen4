@@ -77,8 +77,8 @@ class Game {
       // Gameplay-Musik: 'actionA' (Standard) | 'actionB' | 'actionC'
       musicTrack: (typeof s.musicTrack === 'string' && MUSIC_VARIANTS.indexOf(s.musicTrack) >= 0)
         ? s.musicTrack : 'actionA',
-      // Spieler-Jet: 'falke' (Standard) | 'nachtschatten' | 'medi' | 'donnerschlag'
-      jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'falke',
+      // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
+      jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'wildkatze',
     };
   }
 
