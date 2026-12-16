@@ -190,12 +190,12 @@ class UI {
     this._navFocus = -1;
     this._paintNavFocus();
     // Neues Screen ermitteln und die erste Position direkt markieren,
-    // damit sofort ein heller Button sichtbar ist. Ausnahme Shop: dort
-    // bleibt nichts markiert, damit Enter/Leertaste nichts kauft.
+    // damit sofort ein hervorgehobener Eintrag sichtbar ist (im Shop:
+    // die erste Zeile „Feuerkraft"; der Index bleibt beim Weiterkauf
+    // via renderShop() auf derselben Zeile)
     this._navScreen = name;
     this._refreshNavItems();
-    const autoFocus = (name === 'menu' || name === 'pause' || name === 'gameover');
-    this._navFocus = autoFocus ? 0 : -1;
+    this._navFocus = name ? 0 : -1;
     this._paintNavFocus();
     // Die Jet-Vorschau animiert nur, solange das Hauptmenü sichtbar ist
     if (this.jetPreview) {

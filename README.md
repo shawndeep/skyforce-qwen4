@@ -12,7 +12,7 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 | Eingabe | Aktion |
 |---|---|
-| ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: absichtlich keine, damit nichts versehentlich gekauft wird) |
+| ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: die erste Zeile „Feuerkraft"; nach einem Kauf bleibt dieselbe Zeile markiert) |
 | Enter / Leertaste | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen) |
 | ← / → im Hauptmenü | Jet wechseln (mit Sound) |
 | Pfeiltasten / WASD / Maus / Touch | Schiff bewegen |
