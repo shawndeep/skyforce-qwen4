@@ -7,7 +7,7 @@
 
 /* ============================================================
    JetPreview — animierte Vorschau im Hauptmenü.
-   Stil wie jet-vorlagen.html: Sternenhimmel-Hintergrund, Jet
+   Stil wie jet-varianten.html: Sternenhimmel-Hintergrund, Jet
    schwebt sanft und neigt sich leicht, Flammen/Gluhen animieren.
    Läuft nur, solange das Hauptmenü sichtbar ist (start/stop
    über showScreen).
