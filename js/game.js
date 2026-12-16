@@ -310,6 +310,12 @@ class Game {
     const p = this.player;
     if (!p || p.dead || p.bombs <= 0) return;
     p.bombs--;
+    this._bombBlast();
+  }
+
+  // Bombe-Explosion ohne Abzug (wird auch bei Überfüllung durch Pickups genutzt)
+  _bombBlast() {
+    const p = this.player;
     SoundFX.bomb();
     this.shake(16);
     this.flashT = 0.35;
@@ -454,7 +460,13 @@ class Game {
     } else if (pk.type === 'health') {
       p.hp = clamp(p.hp + 4, 0, p.maxHp);
     } else if (pk.type === 'bomb') {
-      p.bombs = Math.min(p.bombCap, p.bombs + 1);
+      if (p.bombs >= p.bombCap) {
+        // Bomben-Leiste voll: die Bombe zündet direkt beim Überfliegen
+        this._bombBlast();
+        this.banner('BOMBE GEZÜNDET', '', 0.9);
+      } else {
+        p.bombs++;
+      }
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
   }
