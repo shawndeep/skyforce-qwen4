@@ -64,7 +64,7 @@ function checkFile(path) {
 }
 
 var files = [
-  'js/config.js', 'js/audio.js', 'js/input.js', 'js/particles.js',
+  'js/version.js', 'js/config.js', 'js/audio.js', 'js/input.js', 'js/particles.js',
   'js/background.js', 'js/entities.js', 'js/waves.js', 'js/upgrades.js',
   'js/ui.js', 'js/game.js', 'js/main.js'
 ];

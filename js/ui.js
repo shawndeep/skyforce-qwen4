@@ -112,6 +112,7 @@ class UI {
     this.el = {
       menuHiscore: document.getElementById('menu-hiscore'),
       menuCoins: document.getElementById('menu-coins'),
+      menuVersion: document.getElementById('menu-version'),
       goScore: document.getElementById('go-score'),
       goHiscore: document.getElementById('go-hiscore'),
       goWave: document.getElementById('go-wave'),
@@ -208,6 +209,7 @@ class UI {
     const s = this.game.save;
     if (this.el.menuHiscore) this.el.menuHiscore.textContent = formatScore(s.hiscore || 0);
     if (this.el.menuCoins) this.el.menuCoins.textContent = String(s.coins || 0);
+    if (this.el.menuVersion) this.el.menuVersion.textContent = gameVersionLabel();
   }
 
   showGameOver(result) {

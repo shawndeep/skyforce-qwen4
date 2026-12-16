@@ -1,0 +1,3 @@
+# Hook-Skripte muessen immer LF-Zeilenenden haben —
+# sh schlucken CRLF (z. B. "#!/bin/sh^M").
+.githooks/** text eol=lf

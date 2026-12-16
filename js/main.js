@@ -22,6 +22,7 @@
   // (Klassen/const sind KEINE window-Properties -> typeof-Check auf
   //  Bezeichner; typeof wirft nie, auch wenn etwas fehlt.)
   const missing = [];
+  if (typeof GAME_VERSION === 'undefined') missing.push('GAME_VERSION');
   if (typeof CONFIG === 'undefined') missing.push('CONFIG');
   if (typeof SoundFX === 'undefined') missing.push('SoundFX');
   if (typeof Input === 'undefined') missing.push('Input');
@@ -43,6 +44,8 @@
          '\nBitte sicherstellen, dass der komplette js/-Ordner neben index.html liegt.');
     return;
   }
+
+  console.log('[Sky Force] ' + gameVersionLabel());
 
   const canvas = document.getElementById('game');
   const stage = document.getElementById('stage');
