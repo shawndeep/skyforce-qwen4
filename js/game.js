@@ -13,6 +13,7 @@ class Game {
     this.save = this._loadSave();
     this.upgrades = new UpgradeSystem(this.save);
     if (this.save.muted) SoundFX.setMuted(true);
+    SoundFX.commsMode = this.save.commsMode;
 
     // Subsysteme
     this.input = new Input(canvas);
@@ -49,6 +50,7 @@ class Game {
     this.ui.refreshMenu();
     this.ui.setMuteLabel();
     this.ui.setMusicLabel();
+    this.ui.setCommsLabel();
     this.ui.setJetInfo();
 
     // Auto-Pause wenn Tab/App im Hintergrund
@@ -56,6 +58,7 @@ class Game {
       if (document.hidden) {
         if (this.state === 'playing') this.pause();
         SoundFX.setMusicDuck(0.35); // im Hintergrundtab leiser (Sync korrigiert beim Zurückkehren)
+        SoundFX.clearSpeech();      // keine Stimme aus dem versteckten Tab
       }
     });
 
@@ -79,6 +82,8 @@ class Game {
         ? s.musicTrack : 'actionA',
       // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
       jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'wildkatze',
+      // Funk-Ansagen: 'voice' (Standard) | 'funk' | 'both' | 'off'
+      commsMode: (typeof s.commsMode === 'string' && COMMS_MODES.indexOf(s.commsMode) >= 0) ? s.commsMode : 'voice',
     };
   }
 
@@ -141,6 +146,7 @@ class Game {
   /* ---------- Zustandswechsel ---------- */
   startRun() {
     SoundFX.unlock();
+    SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
     this.runCoins = 0;
@@ -179,6 +185,7 @@ class Game {
     this.pickups.length = 0;
     this.boss = null;
     this.bannerT = 0;
+    SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
     this.ui.showScreen('menu');
   }
@@ -232,6 +239,22 @@ class Game {
     this._musicPreview = next;
     this._musicPreviewT = 10;       // ~10 s Vorschau, dann zurück zum Menü-Track
     this.ui.setMusicLabel();
+  }
+
+  // Ansagen-Modus wechseln (Stimme -> Funk -> Beides -> aus) + kurzer Hörtest
+  cycleCommsMode() {
+    const i = COMMS_MODES.indexOf(SoundFX.commsMode);
+    SoundFX.commsMode = COMMS_MODES[(i + 1) % COMMS_MODES.length];
+    this.save.commsMode = SoundFX.commsMode;
+    Storage.set(CONFIG.SAVE_KEY, this.save);
+    SoundFX.clearSpeech();
+    SoundFX.unlock();
+    if (SoundFX.commsMode === 'funk' || SoundFX.commsMode === 'both') {
+      SoundFX.radioWave(0);  // kurzer Funk-Hörtest
+    } else if (SoundFX.commsMode === 'voice') {
+      SoundFX.speak('Funk auf Stimme gestellt.');
+    }
+    this.ui.setCommsLabel();
   }
 
   // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 5 Jets)
@@ -371,7 +394,7 @@ class Game {
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
     this.banner('LOS GEHT WEITER', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' übrig', 1.2);
-    SoundFX.radioHit();   // Funk-Meldung: Zelle beschaedigt, Respawn laeuft
+    SoundFX.announce('hit', { lives: this.lives });   // Funk/Stimme: Zelle beschaedigt
   }
 
   gameOver() {
@@ -379,9 +402,9 @@ class Game {
     const newRecord = this.score > (this.save.hiscore || 0);
     if (newRecord) this.save.hiscore = this.score;
     Storage.set(CONFIG.SAVE_KEY, this.save);
-    // Funk: "Mission gescheitert" — bei neuem Rekord danach die Fanfare
-    SoundFX.radioOver();
-    if (newRecord) SoundFX.radioRecord(1.35);
+    // Ansage "Mission gescheitert" — bei neuem Rekord danach die Fanfare
+    SoundFX.announce('over');
+    if (newRecord) SoundFX.announce('record');
     this.ui.showGameOver({
       score: this.score,
       wave: this.director.wave,
@@ -414,7 +437,7 @@ class Game {
       if (p.weaponLevel < 6) {
         p.weaponLevel++;
         this.banner('WAFFE LEVEL ' + p.weaponLevel, '', 0.9);
-        if (p.weaponLevel === 5) SoundFX.radioWeapon();   // Raketen-System freigeschaltet
+        if (p.weaponLevel === 5) SoundFX.announce('weapon');   // Raketen-System freigeschaltet
       } else {
         this.score += 250;
       }

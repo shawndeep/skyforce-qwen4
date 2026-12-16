@@ -122,6 +122,7 @@ class UI {
       shopList: document.getElementById('shop-list'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
+      btnComms: document.getElementById('btn-comms'),
       jetName: document.getElementById('jet-name'),
       jetDesc: document.getElementById('jet-desc'),
     };
@@ -174,6 +175,7 @@ class UI {
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
+    on('btn-comms', () => g.cycleCommsMode());
     on('jet-prev', () => g.cycleJet(-1), true);
     on('jet-next', () => g.cycleJet(1), true);
   }
@@ -235,6 +237,14 @@ class UI {
     this.el.btnMusic.textContent = '\u266B Musik: ' + name;
   }
 
+  // Label des Ansagen-Buttons (Stimme / Funk / Beides / aus)
+  setCommsLabel() {
+    if (!this.el.btnComms) return;
+    const mode = SoundFX.commsMode || 'off';
+    const name = COMMS_MODE_NAMES[mode] || mode;
+    this.el.btnComms.textContent = '\u260E Ansage: ' + name;
+  }
+
   // Jet-Anzeige im Hauptmenü: Name + Kurzbeschreibung des gewählten Jets
   // (die animierte Vorschau liest game.save.jet selbst — nur Text hier)
   setJetInfo() {
@@ -249,7 +259,7 @@ class UI {
   // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'jet-select'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'btn-comms', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
     let items;

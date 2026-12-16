@@ -30,9 +30,11 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Kadenz, Spread, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: ruhiges Menü, **3 wählbare Gameplay-Tracks** (Button „♫ Musik" im Hauptmenü: *Warm Flow*, *Höhenflug*, *Cinematic Pulse* — mit kurzen Hörproben beim Wechsel), Boss- und Game-Over-Tracks
-- **Retro-Funk-Ansagen** (komplett synthetisiert, keine Samples): eigene Funk-Motive bei **Boss-Warnung**, **Wellen-Start**, **Leben-Verlust**, **Game Over**, **neuem Rekord** und **Waffenlevel 5** (Raketen) — jede Uebertragung oeffnet mit Squelch, traegt eine Bandpass-Blipp-Sequenz und schliesst mit Squelch; die Information zeigt zusaetzlich das Banner
+- **Kommando-Ansagen — wählbar per Button „☎ Ansage" im Hauptmenü** (Stimme → Funk → Beides → aus, im Save gemerkt), mit Motiven bei **Boss-Warnung**, **Wellen-Start**, **Leben-Verlust**, **Game Over**, **neuem Rekord** und **Waffenlevel 5** (Raketen); die Information zeigt zusaetzlich das Banner
+  - **Stimme:** deutsche Browser-Stimme (Web-Speech-API, `de-DE` bevorzugt) liest kurze Saetze vor — „Warnung! Boss im Anflug!", „Welle 3 startet!", „Noch 2 Leben uebrig." usw.; ohne installierte deutsche Stimme entfaellt der Sprach-Teil still
+  - **Funk:** komplett synthetisiert (keine Samples) — jede Uebertragung oeffnet mit Squelch, traegt eine Bandpass-Blipp-Sequenz und schliesst mit Squelch
 - **5 wählbare Jets** mit animierter Vorschau im Hauptmenü: *Wildkatze* (Standard), *Falke*, *Nachtschatten*, *Medi*, *Donnerschlag*) — reine Optik, die Spielmechanik ist bei allen identisch
-- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik und Jet überleben Sitzungen (`localStorage`)
+- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik, Ansagen-Modus und Jet überleben Sitzungen (`localStorage`)
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
 ## Technik

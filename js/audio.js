@@ -234,6 +234,30 @@ const MUSIC_TRACKS = {
 // Reihenfolge = Wechsel-Reihenfolge im Menü (A -> B -> C -> A)
 const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
 
+/* ---------- Funk-Ansagen (Modes) ----------
+   commsMode: 'voice' (Web-Speech-API liest vor) | 'funk' (synthetisierte
+   Radiomotive) | 'both' (Motiv, danach Stimme) | 'off'. Die Umschaltung
+   liegt im Hauptmenü-Button „☎ Ansage"; Auswahl im Save (save.commsMode).
+   Texte bleiben kurz — Zahlen list die Stimme ohnehin vor ("Welle 5"). */
+const COMMS_MODES = ['voice', 'funk', 'both', 'off'];
+const COMMS_MODE_NAMES = { voice: 'Stimme', funk: 'Funk', both: 'Beides', off: 'aus' };
+
+// Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage)
+const VOICE_LINES = {
+  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.05, pitch: 1.15 },
+  wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: 1.0 },
+  hit:    { text: function (o) { return 'Zelle getroffen! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.05, pitch: 1.0 },
+  over:   { text: 'Mission gescheitert.', rate: 0.85, pitch: 0.85 },
+  record: { text: 'Neuer Rekord!', rate: 1.0, pitch: 1.25 },
+  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.05, pitch: 1.1 },
+};
+
+// Ereignis -> Radiomotiv-Methode (für die Modes 'funk' und 'both')
+const COMMS_RADIO_FN = {
+  boss: 'radioBoss', wave: 'radioWave', hit: 'radioHit',
+  over: 'radioOver', record: 'radioRecord', weapon: 'radioWeapon',
+};
+
 class Sound {
   constructor() {
     this.ctx = null;
@@ -249,6 +273,16 @@ class Sound {
     this._musicRunning = false;
     this._track = 'menu';   // aktueller Musik-Track (MUSIC_TRACKS)
     this._duck = 1;         // Ducking-Faktor 0..1 (Pause = leiser)
+    // Funk-Ansagen (Stimme): Modus + Sprech-Queue (Web-Speech-API)
+    this.commsMode = 'voice';
+    this._voices = null;
+    this._speechQueue = [];
+    this._speaking = false;
+    this._speechSeq = 0;
+    this._speechId = 0;
+    this._speechTimer = 0;
+    this._noVoiceWarned = false;
+    this.initVoice();
   }
 
   /* ---------- Setup ---------- */
@@ -323,6 +357,7 @@ class Sound {
 
   setMuted(m) {
     this.muted = m;
+    if (m) this.clearSpeech(); // bei Stumm darf keine Stimme reden
     if (this.master) {
       try { this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02); }
       catch (e) { this.master.gain.value = m ? 0 : 0.6; }
@@ -501,6 +536,157 @@ class Sound {
   radioWeapon(delay) {  // mechanisch: Doppel-Klick + aufsteigender Ton
     if (!this.ctx) return;
     this._radio(this.ctx.currentTime + (delay || 0), [1245, 1245, 880], 0.1, 0.08);
+  }
+
+  /* ---------- Sprachausgabe (Web-Speech-API) ----------
+     Mode 'voice'/'both' laesst eine deutsche Browser-Stimme die
+     Ansagen vorlesen; 'funk'/'both' spielen zusaetzlich/alternativ
+     die synthetisierten Radiomotive. Ist keine deutsche Stimme
+     installiert, entfaellt der Sprach-Teil still (das Banner zeigt
+     die Information weiterhin). Die Sprech-Queue stellt sicher,
+     dass nacheinander folgende Ansagen (z. B. Game Over ->
+     Rekord) nicht ineinander reden. */
+
+  // Stimmen-Cache laden: Chrome/Firefox liefern sie asynchron
+  initVoice() {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const self = this;
+      const load = function () {
+        try {
+          const vs = window.speechSynthesis.getVoices();
+          if (vs && vs.length) self._voices = vs;
+        } catch (e) {}
+      };
+      load();
+      try { window.speechSynthesis.onvoiceschanged = load; } catch (e) {}
+    } catch (e) {}
+  }
+
+  // Beste deutsche Stimme (de-DE > de-AT/CH > beliebig de-*); null = keine
+  _pickVoice() {
+    let vs = this._voices;
+    if (!vs) {
+      try { vs = window.speechSynthesis.getVoices(); } catch (e) { vs = null; }
+    }
+    if (!vs || !vs.length) return null;
+    let best = null, bestScore = 0;
+    for (let i = 0; i < vs.length; i++) {
+      const lang = String(vs[i].lang || '').toLowerCase().replace('_', '-');
+      if (lang.indexOf('de') !== 0) continue;
+      let s = (lang === 'de-de') ? 4 : ((lang === 'de-at' || lang === 'de-ch') ? 3 : 2);
+      const n = String(vs[i].name || '').toLowerCase();
+      if (n.indexOf('enhanced') >= 0 || n.indexOf('natural') >= 0 || n.indexOf('premium') >= 0) s += 1;
+      if (s > bestScore) { bestScore = s; best = vs[i]; }
+    }
+    return best;
+  }
+
+  _nowSec() {
+    return (window.performance && window.performance.now) ? window.performance.now() / 1000 : Date.now() / 1000;
+  }
+
+  // Text in die Sprech-Queue (opts.at = Startzeit in s, 0 = sofort)
+  speak(text, opts) {
+    if (this.muted) return;
+    try {
+      if (!('speechSynthesis' in window)) return;
+      if (!this._pickVoice()) {
+        // Stimmen koennten noch laden (async) — nur meckern, wenn die Liste
+        // sicher befuellt ist und wirklich keine deutsche Stimme dabei ist
+        let n = 0;
+        try { n = (window.speechSynthesis.getVoices() || []).length; } catch (e) {}
+        if (n > 0 && !this._noVoiceWarned) {
+          this._noVoiceWarned = true;
+          if (window.console && console.info) console.info('Keine deutsche Stimme gefunden — Sprach-Ansagen stumm (Modus "Funk" funktioniert weiter).');
+        }
+        return;
+      }
+      opts = opts || {};
+      this._speechQueue.push({ text: text, rate: opts.rate || 1, pitch: opts.pitch || 1, at: opts.at || 0 });
+      if (this._speechQueue.length > 4) this._speechQueue.shift(); // alte faellig
+      this._pumpSpeech();
+    } catch (e) {}
+  }
+
+  // Queue abarbeiten: ein Utterance nach dem anderen
+  _pumpSpeech() {
+    if (this._speaking || !this._speechQueue.length) return;
+    const item = this._speechQueue[0];
+    const now = this._nowSec();
+    if (item.at > now + 0.02) {
+      // Noch nicht so weit (z. B. 'both': Stimme erst nach dem Radiomotiv)
+      const self = this;
+      if (!this._speechTimer) {
+        this._speechTimer = setTimeout(function () {
+          self._speechTimer = 0;
+          self._pumpSpeech();
+        }, (item.at - now) * 1000 + 30);
+      }
+      return;
+    }
+    this._speechQueue.shift();
+    const self = this;
+    const id = ++this._speechSeq;
+    this._speechId = id;
+    const u = new SpeechSynthesisUtterance(item.text);
+    u.lang = 'de-DE';
+    const v = this._pickVoice();
+    if (v) u.voice = v;
+    u.rate = item.rate;
+    u.pitch = item.pitch;
+    const done = function () {
+      if (self._speechId !== id) return; // schon weiter (Safety-Timer/Cancel)
+      self._speaking = false;
+      if (self._speechTimer) { clearTimeout(self._speechTimer); self._speechTimer = 0; }
+      self._pumpSpeech();
+    };
+    u.onend = done;
+    u.onerror = done;
+    this._speaking = true;
+    // Sicherheitsnetz: manche Browser verschlucken onend — nach geschaetzter
+    // Dauer trotzdem zur naechsten Ansage weiterschalten
+    const est = 500 + item.text.length * 80 / item.rate;
+    this._speechTimer = setTimeout(function () { if (self._speechId === id) done(); }, est + 2500);
+    try { window.speechSynthesis.speak(u); } catch (e) { done(); }
+  }
+
+  // Alle Ansagen stoppen (Run-Start/Ende, Stumm, Modus aus, Hintergrund-Tab)
+  clearSpeech() {
+    this._speechQueue.length = 0;
+    this._speechSeq++;            // offene Callbacks unschoedlich machen
+    this._speaking = false;
+    if (this._speechTimer) { clearTimeout(this._speechTimer); this._speechTimer = 0; }
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  /* ---------- Ansagen (einheitlicher Einstieg) ----------
+     kind: 'boss' | 'wave' | 'hit' | 'over' | 'record' | 'weapon'
+     opts: { wave, lives, delay } — delay wirkt nur aufs Radiomotiv.
+     Je nach commsMode werden Radiomotiv und/oder Sprachausgabe
+     geloest; die Information zeigt zusaetzlich immer das Banner. */
+  announce(kind, opts) {
+    const mode = this.commsMode || 'off';
+    if (mode === 'off') return;
+    opts = opts || {};
+    if (mode === 'funk' || mode === 'both') {
+      const fn = COMMS_RADIO_FN[kind];
+      if (fn) {
+        let d = opts.delay || 0;
+        // 'both': beim Rekord wartet das Motiv, bis "Mission gescheitert"
+        // als Sprache durch ist
+        if (mode === 'both' && kind === 'record') d = Math.max(d, 3.2);
+        this[fn](d);
+      }
+    }
+    if (mode === 'voice' || mode === 'both') {
+      const line = VOICE_LINES[kind];
+      if (!line) return;
+      const text = (typeof line.text === 'function') ? line.text(opts) : line.text;
+      // 'both': Stimme beginnt nach dem Radiomotiv (~1,1 s)
+      const at = (mode === 'both') ? this._nowSec() + 1.15 : 0;
+      this.speak(text, { rate: line.rate, pitch: line.pitch, at: at });
+    }
   }
 
   /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
