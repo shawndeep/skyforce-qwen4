@@ -25,7 +25,8 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Kadenz, Spread, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: ruhiges Menü, **3 wählbare Gameplay-Tracks** (Button „♫ Musik" im Hauptmenü: *Warm Flow*, *Höhenflug*, *Cinematic Pulse* — mit kurzen Hörproben beim Wechsel), Boss- und Game-Over-Tracks
-- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung und gewählte Musik überleben Sitzungen (`localStorage`)
+- **4 wählbare Jets** (Button „✈ Jet" im Hauptmenü: *Falke*, *Nachtschatten*, *Medi*, *Donnerschlag*) — reine Optik, die Spielmechanik ist bei allen identisch
+- **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik und Jet überleben Sitzungen (`localStorage`)
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
 ## Technik

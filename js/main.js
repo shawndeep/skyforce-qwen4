@@ -29,6 +29,7 @@
   if (typeof Background === 'undefined') missing.push('Background');
   if (typeof Bullet === 'undefined') missing.push('Bullet');
   if (typeof Player === 'undefined') missing.push('Player');
+  if (typeof JET_SKINS === 'undefined') missing.push('JET_SKINS');
   if (typeof Enemy === 'undefined') missing.push('Enemy');
   if (typeof Boss === 'undefined') missing.push('Boss');
   if (typeof Pickup === 'undefined') missing.push('Pickup');

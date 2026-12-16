@@ -30,6 +30,7 @@ class UI {
       shopList: document.getElementById('shop-list'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
+      btnJet: document.getElementById('btn-jet'),
     };
 
     this._bindButtons();
@@ -52,6 +53,7 @@ class UI {
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
+    on('btn-jet', () => g.cycleJet());
   }
 
   /* ---------- Screens ---------- */
@@ -92,6 +94,12 @@ class UI {
     const def = MUSIC_TRACKS[key];
     const name = (def && def.name) ? def.name : key;
     this.el.btnMusic.textContent = '\u266B Musik: ' + name;
+  }
+
+  // Label des Jet-Wahl-Buttons (Name des gewählten Jets)
+  setJetLabel() {
+    if (!this.el.btnJet) return;
+    this.el.btnJet.textContent = '\u2708 Jet: ' + getJetSkin(this.game.save.jet).name;
   }
 
   /* ---------- Shop ---------- */
