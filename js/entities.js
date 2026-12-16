@@ -1327,10 +1327,24 @@ class Boss {
     this.spiralAng = 0;
     this.smoke = [];      // Rauch-Partikel der 4 Düsen (Weltkoordinaten)
     this.smokeAcc = 0;    // Spawn-Timer für Rauch
-    this.shield = 10;     // erste 10s hat der Boss immer seinen Schild aktiv
     this.shieldAge = 0;   // Sekunden seit Aktivierung (für Einblendung)
-    this.shieldCd = rand(1.5, 2.5);  // Countdown bis zur nächsten zufälligen Aktivierung
+    this._rollShieldCycle(); // naechste Pause + kuenftige Activierungszeit nach Waffenstufe
+    this.shield = 10;     // erste 10s hat der Boss immer seinen Schild aktiv
     this.shieldHitT = 0;  // Aufblitz-Zeit wenn der Schild beschossen wird
+  }
+
+  // Schild-Zyklus nach Waffenstufe wuerfeln: niedrige Stufen (unter 5 noch
+  // KEINE Raketen, koennen den Schild nicht durchbrechen) bekommen kuerzere
+  // Schilde mit laengerer Pause, damit der Kampf kein reines Warten wird;
+  // ab Stufe 5 (Raketen durchschlagen den Schild) wird der Rhythmus laenger
+  // und dichter — der Schild wird zum taktischen Element statt zur Mauer
+  _rollShieldCycle() {
+    const wl = (this.game && this.game.player) ? this.game.player.weaponLevel : 1;   // 1..6
+    // aktiv: Stufe 1 ~2,5–3,5s ... Stufe 5 ~4,5–5,5s ... Stufe 6 ~5,0–6,0s
+    this.shield = clamp(2.5 + wl * 0.5 + rand(-0.5, 0.5), 2.0, 6.5);
+    // Pause: Stufe 1 ~2,4–3,4s ... Stufe 5 ~1,4–2,4s ... Stufe 6 ~1,1–2,1s
+    this.shieldCd = clamp(3.1 - wl * 0.25 + rand(-0.5, 0.5), 1.0, 3.5);
+    this.shieldAge = 0;
   }
 
   // Lokale Positionen der 4 geschwenkten Düsen (Winkel a = Neigung)
@@ -1475,7 +1489,8 @@ class Boss {
     }
 
     // Zufällige Schild-Zyklen: kurze Zeit aktiv, laenger Pause — nur Raketen
-    // (kind 'missile') durchschlagen den Schild, alles andere wird abgewehrt
+    // (kind 'missile') durchschlagen den Schild, alles andere wird abgewehrt.
+    // Dauer + Pause skalieren mit der Waffenstufe (siehe _rollShieldCycle)
     if (this.shieldHitT > 0) this.shieldHitT -= dt;
     if (this.shield > 0) {
       this.shield -= dt;
@@ -1483,9 +1498,7 @@ class Boss {
     } else {
       this.shieldCd -= dt;
       if (this.shieldCd <= 0) {
-        this.shield = rand(4.5, 5.5);   // aktiv 4,5–5,5 s
-        this.shieldAge = 0;
-        this.shieldCd = rand(1.5, 2.5); // Pause bis zur nächsten Aktivierung
+        this._rollShieldCycle();
         SoundFX.shield();
       }
     }

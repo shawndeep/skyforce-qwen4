@@ -213,7 +213,8 @@ function drawBossSchattensplitter(ctx, r, t) {
   }
 
   /* --- Energieschild (deterministisch: ~2s Pause + ~5s aktiv = 7s-Zyklus,
-         wie im Spiel zufällig) — pulsierende Blase, wehrt alles ab ausser Raketen --- */
+         entspricht der Stufe-5-Balance; im Spiel skaliert Dauer + Pause mit
+         der Waffenstufe) — pulsierende Blase, wehrt alles ab ausser Raketen --- */
   const cyc = t % 7;
   if (cyc < 5) {
     const fadeIn = clamp(cyc * 3, 0, 1);
