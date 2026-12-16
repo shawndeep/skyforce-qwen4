@@ -33,7 +33,7 @@ const UPGRADE_DEFS = [
   },
   {
     id: 'bomb', name: 'Bomben', icon: '💣',
-    desc: '+1 Startbombe pro Stufe',
+    desc: '+1 Startbombe pro Stufe (max. 5 Bomben)',
     max: 3, baseCost: 90, costMul: 1.8,
   },
 ];

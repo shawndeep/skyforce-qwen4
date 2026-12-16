@@ -162,7 +162,7 @@ class Player {
     this.spreadLv = spread;
     this.magnetRadius = CONFIG.MAGNET_BASE + magnet * 30;
     this.bombStart = CONFIG.START_BOMBS + bomb;
-    this.bombCap = 4 + bomb * 2;
+    this.bombCap = 5;   // der Jet nimmt maximal 5 Bomben auf
     if (reset) {
       this.hp = this.maxHp;
       this.bombs = this.bombStart;
