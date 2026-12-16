@@ -12,7 +12,7 @@ const UPGRADE_DEFS = [
     max: 5, baseCost: 60, costMul: 1.7,
   },
   {
-    id: 'ratrate', name: 'Kadenz', icon: '⚡',
+    id: 'ratrate', name: 'Schnellfeuer', icon: '⚡',
     desc: '+12 % Feuerrate pro Stufe',
     max: 5, baseCost: 60, costMul: 1.7,
   },
