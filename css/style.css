@@ -206,8 +206,7 @@ html, body {
   width: 40px;
   /* Höhe richtet sich nach der Flex-Reihe = exakt die Höhe der Vorschau */
   align-self: stretch;
-  font-size: 9px;            /* Text-Label (ZURÜCK/WEITER) statt Pfeil-Symbol */
-  letter-spacing: 0;
+  font-size: 15px;
   color: var(--accent);
   background: linear-gradient(180deg, rgba(53, 224, 255, 0.12), rgba(53, 224, 255, 0.03));
   border: 1px solid rgba(53, 224, 255, 0.4);
@@ -217,9 +216,9 @@ html, body {
 }
 .jet-arrow:hover { background: rgba(53, 224, 255, 0.2); box-shadow: 0 0 14px rgba(53, 224, 255, 0.3); }
 .jet-arrow:active { transform: scale(0.93); }
-/* Markierter Jet-Bereich (↑/↓ im Hauptmenü): die beiden Jet-Buttons
-   bekommen denselben Auswahl-Stil wie die Buttons (Ring + Aufhellung,
-   keine Farbinversion), die Vorschau den Auswahl-Glow-Ring */
+/* Markierter Jet-Bereich (↑/↓ im Hauptmenü): Pfeile bekommen denselben
+   Auswahl-Stil wie die Buttons (Ring + Aufhellung, keine Farbinversion),
+   die Vorschau den Auswahl-Glow-Ring */
 .jet-select.kb-focus .jet-arrow {
   background: linear-gradient(180deg, rgba(53, 224, 255, 0.32), rgba(53, 224, 255, 0.14));
   border-color: #7deeff;
@@ -290,6 +289,7 @@ html, body {
   margin-bottom: 14px;
 }
 .shop-coins b { color: var(--accent-3); font-size: 18px; }
+.coin-ico { color: var(--accent-3); }
 
 .shop-list { text-align: left; margin-bottom: 8px; }
 
@@ -302,6 +302,15 @@ html, body {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 10px;
+}
+.upg-icon {
+  width: 40px; height: 40px;
+  flex: 0 0 40px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  border-radius: 8px;
+  background: rgba(53, 224, 255, 0.10);
+  border: 1px solid rgba(53, 224, 255, 0.25);
 }
 .upg-info { flex: 1; min-width: 0; }
 .upg-name { font-size: 14px; font-weight: 700; color: #fff; }

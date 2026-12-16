@@ -7,32 +7,32 @@
 
 const UPGRADE_DEFS = [
   {
-    id: 'firepower', name: 'Feuerkraft',
+    id: 'firepower', name: 'Feuerkraft', icon: '🔥',
     desc: '+30 % Schadenspotenz pro Stufe',
     max: 5, baseCost: 60, costMul: 1.7,
   },
   {
-    id: 'ratrate', name: 'Kadenz',
+    id: 'ratrate', name: 'Kadenz', icon: '⚡',
     desc: '+12 % Feuerrate pro Stufe',
     max: 5, baseCost: 60, costMul: 1.7,
   },
   {
-    id: 'spread', name: 'Spread',
+    id: 'spread', name: 'Spread', icon: '🔱',
     desc: '+1 Projektil-Bahn pro Stufe',
     max: 3, baseCost: 130, costMul: 2.0,
   },
   {
-    id: 'armor', name: 'Panzerung',
+    id: 'armor', name: 'Panzerung', icon: '🛡️',
     desc: '+3 max. HP pro Stufe',
     max: 5, baseCost: 50, costMul: 1.6,
   },
   {
-    id: 'magnet', name: 'Magnet',
+    id: 'magnet', name: 'Magnet', icon: '🧲',
     desc: '+30 px Sammleradius pro Stufe',
     max: 4, baseCost: 40, costMul: 1.6,
   },
   {
-    id: 'bomb', name: 'Bomben',
+    id: 'bomb', name: 'Bomben', icon: '💣',
     desc: '+1 Startbombe pro Stufe',
     max: 3, baseCost: 90, costMul: 1.8,
   },

@@ -354,6 +354,10 @@ class UI {
       const row = document.createElement('div');
       row.className = 'upg';
 
+      const icon = document.createElement('div');
+      icon.className = 'upg-icon';
+      icon.textContent = d.icon;
+
       const info = document.createElement('div');
       info.className = 'upg-info';
       const name = document.createElement('div');
@@ -380,7 +384,7 @@ class UI {
         buy.classList.add('maxed');
         buy.disabled = true;
       } else {
-        buy.textContent = String(cost);
+        buy.textContent = cost + ' ◉';
         buy.disabled = !affordable;
         buy.addEventListener('click', (e) => {
           e.preventDefault();
@@ -390,6 +394,7 @@ class UI {
         });
       }
 
+      row.appendChild(icon);
       row.appendChild(info);
       row.appendChild(buy);
       list.appendChild(row);

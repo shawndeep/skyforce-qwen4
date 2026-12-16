@@ -28,17 +28,17 @@
 
             <div class="jet-select" id="jet-select">
               <div class="jet-row">
-                <button class="jet-arrow" id="jet-prev" title="Vorheriger Jet" aria-label="Vorheriger Jet">ZUR&Uuml;CK</button>
+                <button class="jet-arrow" id="jet-prev" title="Vorheriger Jet" aria-label="Vorheriger Jet">&#9664;</button>
                 <canvas id="jet-preview" width="210" height="140" aria-label="Animierte Jet-Vorschau"></canvas>
-                <button class="jet-arrow" id="jet-next" title="Nächster Jet" aria-label="Nächster Jet">WEITER</button>
+                <button class="jet-arrow" id="jet-next" title="Nächster Jet" aria-label="Nächster Jet">&#9654;</button>
               </div>
               <div class="jet-name" id="jet-name">Wildkatze</div>
               <div class="jet-desc" id="jet-desc">Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.</div>
             </div>
 
             <div class="controls">
-              <div class="ctrl"><b>Menü</b><span>Pfeiltasten w&auml;hlen &middot; Enter/Leer best&auml;tigen<br>Links/Rechts: Jet bei markierter Wahl</span></div>
-              <div class="ctrl"><b>Bewegen</b><span>Pfeiltasten / WASD oder ziehen</span></div>
+              <div class="ctrl"><b>Menü</b><span>&uarr;&darr; w&auml;hlen &middot; Enter/Leer best&auml;tigen<br>&larr;&rarr; Jet bei markierter Wahl</span></div>
+              <div class="ctrl"><b>Bewegen</b><span>&larr;&rarr;&uarr;&darr; / WASD oder ziehen</span></div>
               <div class="ctrl"><b>Feuern</b><span>automatisch</span></div>
               <div class="ctrl"><b>Smart-Bombe</b><span>Leertaste</span></div>
               <div class="ctrl"><b>Fokus (langsam)</b><span>Shift</span></div>
@@ -65,7 +65,7 @@
             <button class="btn" id="btn-comms-pause" title="Kommando-Ansagen an/aus (AN = Stimme + Funk, AUS = aus)">Ansage: An</button>
             <button class="btn" id="btn-mute">Ton: an</button>
             <button class="btn danger" id="btn-quit">Zum Menu</button>
-            <p class="shop-hint">Pfeiltasten w&auml;hlen &middot; Enter/Leer best&auml;tigen &middot; P/Esc weiterspielen</p>
+            <p class="shop-hint">&uarr;/&darr; w&auml;hlen &middot; Enter/Leer best&auml;tigen &middot; P/Esc weiterspielen</p>
           </div>
         </div>
 
@@ -83,7 +83,7 @@
             <button class="btn primary" id="btn-retry">NOCHMAL</button>
             <button class="btn" id="btn-shop-go">UPGRADES</button>
             <button class="btn" id="btn-menu-go">Zum Menu</button>
-            <p class="shop-hint">Pfeiltasten w&auml;hlen &middot; Enter/Leer best&auml;tigen</p>
+            <p class="shop-hint">&uarr;/&darr; w&auml;hlen &middot; Enter/Leer best&auml;tigen</p>
           </div>
         </div>
 
@@ -91,10 +91,10 @@
         <div class="screen hidden" id="screen-shop">
           <div class="panel shop">
             <h2 class="title small">UPGRADES</h2>
-            <div class="shop-coins">Verf&uuml;gbar: <b id="shop-coins">0</b></div>
+            <div class="shop-coins">Verf&uuml;gbar: <b id="shop-coins">0</b> <span class="coin-ico">&#9673;</span></div>
             <div id="shop-list" class="shop-list"><!-- wird per JS gef&uuml;llt --></div>
             <button class="btn primary" id="btn-shop-close">ZUR&Uuml;CK</button>
-            <p class="shop-hint">Pfeiltasten w&auml;hlen &middot; Enter/Leer kaufen &middot; Esc zur&uuml;ck</p>
+            <p class="shop-hint">&uarr;/&darr; w&auml;hlen &middot; Enter/Leer kaufen &middot; Esc zur&uuml;ck</p>
             <p class="shop-hint">Upgrades &amp; Coins werden lokal gespeichert.</p>
           </div>
         </div>
