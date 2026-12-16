@@ -241,6 +241,7 @@ const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
    Texte bleiben kurz — Zahlen list die Stimme ohnehin vor ("Welle 5"). */
 const COMMS_MODES = ['voice', 'funk', 'both', 'off'];
 const COMMS_MODE_NAMES = { voice: 'Stimme', funk: 'Funk', both: 'Beides', off: 'aus' };
+const VOICE_VOLUME = 0.55;   // Sprechlautstaerke 0..1 (Browserspeech-Skalierung)
 
 // Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage)
 const VOICE_LINES = {
@@ -497,45 +498,47 @@ class Sound {
   // Generische Uebertragung: t0 = Startzeit, seq = Blipp-Frequenzen (Hz),
   // gap = Abstand der Blitze, gain = Blipp-Lautstaerke
   _radio(t0, seq, gap, gain) {
-    const g = gain == null ? 0.1 : gain;
+    const g = gain == null ? 0.14 : gain;
     // Funk-Oeffnen: Rausch-Peep + Klick
-    this._noise({ filterType: 'bandpass', filterFreq: 2100, dur: 0.06, gain: 0.09, time: t0 });
-    this._tone({ type: 'square', freq: 1500, dur: 0.025, gain: 0.04, time: t0 + 0.015 });
+    this._noise({ filterType: 'bandpass', filterFreq: 2100, dur: 0.06, gain: 0.13, time: t0 });
+    this._tone({ type: 'square', freq: 1500, dur: 0.025, gain: 0.06, time: t0 + 0.015 });
     const t1 = t0 + 0.13;
     const tEnd = t1 + seq.length * gap;
     // Kanalrauschen waehrend der Uebertragung (sehr zurueckgenommen)
     this._noise({ filterType: 'bandpass', filterFreq: 2400, dur: tEnd - t0 + 0.05, gain: 0.015, time: t0 });
-    // Blipp-Sequenz (Bandpass = Handfunk-Timbre)
+    // Blipp-Sequenz: Bandpass ZENTRIERT auf die jeweilige Blipp-Frequenz —
+    // ein Bandpass daempft nicht in seiner Mittenfrequenz, ein fixer Filter
+    // verschluckt aber die tiefen Motive (Welle/Treffer/Game Over)
     for (let i = 0; i < seq.length; i++) {
-      this._tone({ type: 'square', freq: seq[i], dur: 0.07, gain: g, filter: 1150, filterQ: 2.2, time: t1 + i * gap });
+      this._tone({ type: 'square', freq: seq[i], dur: 0.08, gain: g, filter: seq[i], filterQ: 1.6, time: t1 + i * gap });
     }
     // Funk-Schiessen
-    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.05, gain: 0.07, time: tEnd });
+    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.05, gain: 0.11, time: tEnd });
   }
 
   radioBoss(delay) {    // dringend: harte Alarm-Blitze, absteigend
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0) + 0.05, [988, 988, 740, 988, 740, 740], 0.11, 0.11);
+    this._radio(this.ctx.currentTime + (delay || 0) + 0.05, [988, 988, 740, 988, 740, 740], 0.11, 0.17);
   }
   radioWave(delay) {    // neutral: zwei aufsteigende Aufmerksamkeits-Toene
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0), [660, 880], 0.13, 0.09);
+    this._radio(this.ctx.currentTime + (delay || 0), [660, 880], 0.13, 0.15);
   }
   radioHit(delay) {     // Beschaedigung: kurz, absteigend
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0), [523, 392], 0.12, 0.09);
+    this._radio(this.ctx.currentTime + (delay || 0), [523, 392], 0.12, 0.15);
   }
   radioOver(delay) {    // langsam: absteigend, "Mission gescheitert"
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0), [440, 349, 262], 0.22, 0.09);
+    this._radio(this.ctx.currentTime + (delay || 0), [440, 349, 262], 0.22, 0.15);
   }
   radioRecord(delay) {  // hell: aufsteigende Fanfare — z. B. als Nachrigung
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0), [659, 784, 988, 1319], 0.09, 0.1);
+    this._radio(this.ctx.currentTime + (delay || 0), [659, 784, 988, 1319], 0.09, 0.16);
   }
   radioWeapon(delay) {  // mechanisch: Doppel-Klick + aufsteigender Ton
     if (!this.ctx) return;
-    this._radio(this.ctx.currentTime + (delay || 0), [1245, 1245, 880], 0.1, 0.08);
+    this._radio(this.ctx.currentTime + (delay || 0), [1245, 1245, 880], 0.1, 0.14);
   }
 
   /* ---------- Sprachausgabe (Web-Speech-API) ----------
@@ -633,6 +636,7 @@ class Sound {
     u.lang = 'de-DE';
     const v = this._pickVoice();
     if (v) u.voice = v;
+    u.volume = VOICE_VOLUME;   // bewusst leiser als die SFX-Musik
     u.rate = item.rate;
     u.pitch = item.pitch;
     const done = function () {
