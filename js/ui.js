@@ -121,9 +121,9 @@ class UI {
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       btnMute: document.getElementById('btn-mute'),
+      btnMuteMenu: document.getElementById('btn-mute-menu'),
       btnMusic: document.getElementById('btn-music'),
       btnComms: document.getElementById('btn-comms'),
-      btnMusicPause: document.getElementById('btn-music-pause'),
       btnCommsPause: document.getElementById('btn-comms-pause'),
       jetName: document.getElementById('jet-name'),
       jetDesc: document.getElementById('jet-desc'),
@@ -176,10 +176,10 @@ class UI {
     on('btn-quit', () => g.quitToMenu());
     on('btn-menu-go', () => g.quitToMenu());
     on('btn-mute', () => g.toggleMute());
+    on('btn-mute-menu', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
     on('btn-comms', () => g.toggleComms());
-    // Dieselben Schalter auch im Pause-Menü (gleiche Funktion, gleiche Labels)
-    on('btn-music-pause', () => g.cycleMusicTrack());
+    // Ansage-Schalter auch im Pause-Menü (der Musik-Wechsel lebt nur im Hauptmenü)
     on('btn-comms-pause', () => g.toggleComms());
     on('jet-prev', () => g.cycleJet(-1), true);
     on('jet-next', () => g.cycleJet(1), true);
@@ -229,18 +229,23 @@ class UI {
     this.showScreen('gameover');
   }
 
+  // Label der Ton-Buttons (Hauptmenü + Pause)
   setMuteLabel() {
-    if (this.el.btnMute) this.el.btnMute.textContent = SoundFX.muted ? 'Ton: aus' : 'Ton: an';
+    const text = SoundFX.muted ? 'Ton: aus' : 'Ton: an';
+    if (this.el.btnMute) this.el.btnMute.textContent = text;
+    if (this.el.btnMuteMenu) this.el.btnMuteMenu.textContent = text;
   }
 
-  // Label der Musik-Wechsel-Buttons (Hauptmenü + Pause zeigen denselben Namen)
+  // Label des Musik-Wechsel-Buttons (nur Hauptmenü — in der Pause entfällt er):
+  // zeigt den Track, der gerade läuft — „Intro" als Start-Track oder die
+  // kurze Vorschau nach einem Wechsel
   setMusicLabel() {
-    const key = this.game.save.musicTrack;
+    const g = this.game;
+    const key = (g._musicPreviewT > 0 && g._musicPreview) ? g._musicPreview : 'startintro';
     const def = MUSIC_TRACKS[key];
     const name = (def && def.name) ? def.name : key;
     const text = 'Musik: ' + name;
     if (this.el.btnMusic) this.el.btnMusic.textContent = text;
-    if (this.el.btnMusicPause) this.el.btnMusicPause.textContent = text;
   }
 
   // Label der Ansagen-Buttons (AN / AUS), Menü + Pause
@@ -264,8 +269,8 @@ class UI {
   // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'btn-comms', 'jet-select'];
-    else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-music-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
+    else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
     let items;
     if (ids.length) {

@@ -9,8 +9,9 @@
 
 /* ---------- Musik-Tracks ----------
    Jeder Track: bpm, div (Steps pro Schlag: 2=Achtel, 4=16tel),
-   len (Musterlänge in Steps) und play(self, step, t, spb). */
-const MUSIC_BASE_GAIN = 0.16;
+   len (Musterlänge in Steps), optional gain (relativer Lautstaerke-Faktor)
+   und play(self, step, t, spb). */
+const MUSIC_BASE_GAIN = 0.2;
 
 const MUSIC_TRACKS = {
   /* Menü & Shop: ruhig, schwebend (84 BPM, C-Dur: Cmaj7 Am7 Fmaj7 G) */
@@ -99,6 +100,129 @@ const MUSIC_TRACKS = {
       }
       if (step === 127) {
         self._tone({ type: 'sine', freq: self._freqFromMidi(86), dur: 0.8, gain: 0.035, attack: 0.01, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
+  /* Track „Intro": dunkler Bogen vom Stillfeld zum Groove
+     (82 BPM, D-Moll: Gm Bb Dm Dm) — Nachbau des hochgeladenen Start-Intros.
+     Zwei Takte Dunkelschritt (tiefe Gm-Drone + sparsame Motif-Anrisse A4/Bb/D5),
+     dann der Drop mit Tieffrequenz-Knall und einem standhaften D-Pedal-Bass
+     (wie im Original — der Bass bleibt fast durchgehend auf D2, waehrend die Akkorde
+     Gm/Bb/Dm darueberziehen). 16-Takt-Bogen (~47 s): Groove, halber Break
+     (Bass raus, Signatur-Motiv D4-Pedal + D5/C5/A4/Bb solo), Hook (zweite
+     Haelfte eine Oktav hoeher), Build mit Riser + A5-Stichen — und die
+     Schleife faellt zurueck ins Dunkle. */
+  startintro: {
+    name: 'Intro',
+    gain: 1.25, // +25 % Lautstaerke — der Start-Track soll praegnant sein
+    bpm: 82, div: 4, len: 256,
+    play(self, step, t, spb) {
+      const bar = (step / 16) | 0; // Takt 0..15
+      const inBar = step % 16;
+      const inBreak = bar === 6 || bar === 7;
+      const chords = [[55, 58, 62, 67], [58, 62, 65, 70], [62, 65, 69, 74], [62, 65, 69, 74]]; // Gm Bb Dm Dm
+      const ci = (((bar - 2) % 4) + 4) % 4; // Akkordindex — ab Takt 3 (Groove) zaehlen
+
+      /* Takt 1–2: Dunkler Einstieg — tiefe Gm-Voicing + D-Drone, dazu die
+         sparsamen Anrisse der spaeteren Motiv-Toene (A4 Bb4 D5) */
+      if (step === 0) {
+        const low = [43, 46, 50, 55]; // G2 Bb2 D3 G3
+        for (let i = 0; i < low.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(low[i]), dur: 6.4, gain: 0.038, attack: 1.3, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(38), dur: 6.6, gain: 0.13, attack: 1.0, dest: self.musicGain, time: t });
+      }
+      const tease = { 10: 69, 20: 70, 28: 74 };
+      if (tease[step] != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(tease[step]), dur: 1.0, gain: 0.05, attack: 0.02, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(tease[step]), dur: 0.8, gain: 0.02, attack: 0.02, dest: self.musicGain, time: t + spb * 4 });
+      }
+      // Riser, der genau auf den Drop (Takt 3) zeigt
+      if (step === 24) {
+        self._noise({ filterType: 'highpass', filterFreq: 200, filterTo: 5200, dur: spb * 8, gain: 0.05, dest: self.musicGain, time: t });
+      }
+
+      /* Takt 3: der Drop — Tiefboom + helle Splash-Schicht */
+      if (step === 32) {
+        self._tone({ type: 'sine', freq: 60, slideTo: 28, dur: 0.7, gain: 0.34, attack: 0.005, dest: self.musicGain, time: t });
+        self._noise({ filterType: 'highpass', filterFreq: 8500, dur: 0.45, gain: 0.055, dest: self.musicGain, time: t });
+      }
+
+      /* Pad + Bass ab Takt 3: Akkorde je Takt, Bass bleibt am D-Pedal */
+      if (inBar === 0 && bar >= 2) {
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 3.3, gain: 0.042, attack: 0.55, dest: self.musicGain, time: t });
+        }
+        if (!inBreak) { // im Break haelt der Bass eine Pause — das Motiv allein
+          self._tone({ type: 'sine', freq: self._freqFromMidi(38), dur: spb * 15, gain: 0.26, attack: 0.012, dest: self.musicGain, time: t });
+        }
+      }
+      // Oktav-Pickups (D3) als Leben: Groove-Enden + Hook-Mitte
+      if (inBar === 15 && (bar === 3 || bar === 5)) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(50), dur: spb * 2, gain: 0.075, attack: 0.008, dest: self.musicGain, time: t });
+      }
+      if (inBar === 12 && bar >= 8 && !inBreak && bar % 2 === 1) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(50), dur: spb * 1.5, gain: 0.09, attack: 0.008, dest: self.musicGain, time: t });
+      }
+
+      /* Trommeln: Four-on-the-floor, Snare auf 2 & 4, Achtel-Hats */
+      if (bar >= 2 && step % 4 === 0 && (!inBreak || inBar % 8 === 0)) {
+        self._tone({ type: 'sine', freq: 128, slideTo: 42, dur: 0.09, gain: inBreak ? 0.17 : 0.25, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if ((inBar === 4 || inBar === 12) && bar >= 2 && !inBreak) {
+        self._noise({ filterType: 'highpass', filterFreq: 2100, dur: 0.08, gain: 0.1, dest: self.musicGain, time: t });
+      }
+      // Snare-Lauf in den drei letzten 16teln vor dem Zurueckfallen
+      if (bar === 15 && inBar >= 13) {
+        self._noise({ filterType: 'highpass', filterFreq: 2300, dur: 0.05, gain: 0.04 + (inBar - 13) * 0.016, dest: self.musicGain, time: t });
+      }
+      if (bar >= 2 && step % 2 === 0 && !(bar === 15 && inBar >= 12)) {
+        if (inBreak) { // Break: zuruehaltende Achtel-Hats
+          self._noise({ filterType: 'highpass', filterFreq: 7200, dur: 0.02, gain: 0.035, dest: self.musicGain, time: t });
+        } else {
+          self._noise({ filterType: 'highpass', filterFreq: step % 4 === 2 ? 7600 : 6800, dur: 0.022, gain: step % 4 === 2 ? 0.05 : 0.036, dest: self.musicGain, time: t });
+        }
+      }
+
+      /* Motiv: D4-Pedal-Ton auf jeder Note + wandernde Toene auf den Off-Beats.
+         Takt 5–6: Anrisse (A4 Bb4 G4) — Takt 7–8: Signature solo im Break —
+         Takt 9–14: Hook, zweite Haelfte eine Oktav hoeher — Takt 15: Climb. */
+      if (bar >= 4) {
+        if (inBar % 4 === 0) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(62), dur: 0.42, gain: 0.05, attack: 0.008, dest: self.musicGain, time: t });
+        } else if (inBar % 4 === 2) {
+          const teaseMv = [69, 70, 67, 69];
+          const octaveUp = (bar === 12 || bar === 13) ? [86, 84, 81, 82] : null;
+          const climb = bar === 15 ? [74, 77, 81, 74] : null;
+          const mv = bar < 6 ? teaseMv[(inBar / 4) | 0] : (octaveUp || climb || [74, 72, 69, 70])[(inBar / 4) | 0];
+          const g = bar < 6 ? 0.065 : (octaveUp ? 0.06 : 0.09);
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(mv), dur: spb * 1.8, gain: g, attack: 0.01, dest: self.musicGain, time: t });
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(mv), dur: spb * 1.4, gain: g * 0.36, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+        }
+      }
+
+      /* Dunkles Schimmer-Glimmen (A5) auf den letzten 16teln der Takte 11/13 */
+      if (inBar === 15 && (bar === 10 || bar === 12)) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(81), dur: 0.55, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      /* Build (Takt 15–16): A5-Stiche auf jeder Note + zwei Riser-Schichten */
+      if (bar === 14 && inBar % 4 === 0) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(81), dur: 0.6, gain: 0.05, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      if (bar === 15 && inBar % 4 === 0 && inBar < 12) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(81), dur: 0.55, gain: 0.055, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      if (step === 224) {
+        self._noise({ filterType: 'highpass', filterFreq: 300, filterTo: 6000, dur: spb * 28, gain: 0.05, dest: self.musicGain, time: t });
+      }
+      if (step === 240) {
+        self._noise({ filterType: 'highpass', filterFreq: 400, filterTo: 8000, dur: spb * 14, gain: 0.045, dest: self.musicGain, time: t });
+      }
+      /* Sweep markiert den Einstieg in den Break */
+      if (step === 96) {
+        self._noise({ filterType: 'highpass', filterFreq: 250, filterTo: 5500, dur: 1.6, gain: 0.045, dest: self.musicGain, time: t });
       }
     },
   },
@@ -298,8 +422,9 @@ const MUSIC_TRACKS = {
   },
 };
 
-// Reihenfolge = Wechsel-Reihenfolge im Menü (A -> B -> C -> A)
-const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
+// Reihenfolge = Wechsel-Reihenfolge ueber den Musik-Button
+// (3 Gameplay-Tracks + Nachtfunk + Intro; im Hauptmenü bleibt „Intro" der Start-Track)
+const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC', 'menufunk', 'startintro'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
@@ -324,7 +449,7 @@ const COMMS_STATIC = 0.028;  // Statik-Bett unter der Stimme (sehr zurueckhalten
 const VOICE_LINES = {
   boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.12, pitch: 1.2 },
   wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: 1.0 },
-  hit:    { text: function (o) { return 'Zelle getroffen! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: 0.96 },
+  hit:    { text: function (o) { return 'Flugzeug zerstört! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: 0.96 },
   over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: 0.72 },
   record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 1.32 },
   weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.05 },
@@ -349,7 +474,7 @@ class Sound {
     this._nextNoteTime = 0;
     this._musicStep = 0;
     this._musicRunning = false;
-    this._track = 'menufunk'; // aktueller Musik-Track (MUSIC_TRACKS)
+    this._track = 'startintro'; // aktueller Musik-Track — Start: „Intro" im Hauptmenü
     this._duck = 1;         // wirksamer Ducking-Faktor 0..1 (Minimum aller Quellen)
     this._duckExt = 1;      // aeussere Quelle (z. B. Hintergrund-Tab)
     this._duckComms = 1;    // Ansagen-Quelle (Stimme duckt die Musik)
@@ -383,7 +508,7 @@ class Sound {
       this.sfxGain.connect(this.master);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = MUSIC_BASE_GAIN;
+      this.musicGain.gain.value = this._musicBaseGain();
       this.musicGain.connect(this.master);
 
       this._noiseBuf = this._makeNoise();
@@ -801,7 +926,7 @@ class Sound {
     u.volume = VOICE_VOLUME * (item.vol == null ? 1 : item.vol);   // bewusst leiser als die SFX-Musik
     u.rate = item.rate;
     // winziger Pitch-Jitter pro Wiederholung (+/-1,5 %) — mehrfach gleiche
-    // Ansagen (z. B. "Zelle getroffen!") sonst robotisch gleich klingen
+    // Ansagen (z. B. "Flugzeug zerstört!") sonst robotisch gleich klingen
     u.pitch = Math.min(2, item.pitch * (0.985 + Math.random() * 0.03));
     const done = function () {
       if (self._speechId !== id) return; // schon weiter (Safety-Timer/Cancel)
@@ -864,7 +989,7 @@ class Sound {
   startMusic(name) {
     if (!this.ctx || this._musicRunning) return;
     if (name && MUSIC_TRACKS[name]) this._track = name;
-    if (!MUSIC_TRACKS[this._track]) this._track = 'menufunk';
+    if (!MUSIC_TRACKS[this._track]) this._track = 'startintro';
     this._musicRunning = true;
     this._musicStep = 0;
     this._nextNoteTime = this.ctx.currentTime + 0.1;
@@ -875,6 +1000,13 @@ class Sound {
   stopMusic() {
     this._musicRunning = false;
     if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
+  }
+
+  // Effektive Basis-Lautstaerke: Grund-Gain * eigener Track-Faktor (def.gain)
+  // — wirkt bei unlock(), beim Track-Wechsel und bei allen Duck-Rampen
+  _musicBaseGain() {
+    const def = MUSIC_TRACKS[this._track] || MUSIC_TRACKS.menu;
+    return MUSIC_BASE_GAIN * (def.gain || 1);
   }
 
   // Track wechseln ('menu' | 'menufunk' | 'actionA/B/C' | 'boss' | 'gameover') — mit weichem Gain-Dip
@@ -890,7 +1022,7 @@ class Sound {
       g.cancelScheduledValues(now);
       g.setValueAtTime(Math.max(0.0001, g.value), now);
       g.linearRampToValueAtTime(0.0001, now + 0.06);
-      g.linearRampToValueAtTime(MUSIC_BASE_GAIN * this._duck, now + 0.5);
+      g.linearRampToValueAtTime(this._musicBaseGain() * this._duck, now + 0.5);
     } catch (e) {}
   }
 
@@ -922,7 +1054,7 @@ class Sound {
       const now = this.ctx.currentTime;
       g.cancelScheduledValues(now);
       g.setValueAtTime(Math.max(0.0001, g.value), now);
-      g.linearRampToValueAtTime(MUSIC_BASE_GAIN * d, now + 0.25);
+      g.linearRampToValueAtTime(this._musicBaseGain() * d, now + 0.25);
     } catch (e) {}
   }
 

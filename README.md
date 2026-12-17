@@ -39,7 +39,7 @@ Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
-- **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: gediegener **Nachtfunk** im Hauptmenü, **3 wählbare Gameplay-Tracks** 
+- **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: **Intro** im Hauptmenü, **Nachtfunk** in Pause + Shop, **5 wählbare Tracks** über den Musik-Button (3 Gameplay + Nachtfunk + Intro)
 - **Kommando-Ansagen** mit Motiven und Ansagen bei **Boss-Warnung**, **Leben-Verlust**, **Game Over**, **neuem Rekord** und **Waffenlevel** 
   - **Stimme:** deutsche Browser-Stimme (Web-Speech-API, `de-DE` bevorzugt)
   - **Funk:** komplett synthetisiert (keine Samples), handfunk-typisch: PTT-Klick, Squelch-Tails, hoehrbares Kanalrauschen, enge nasale Blips mit Pitch-Wackeln

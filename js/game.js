@@ -45,6 +45,7 @@ class Game {
     // Musik-Vorschau nach einem Wechsel im Menü (Sekunden Restlaufzeit)
     this._musicPreview = null;
     this._musicPreviewT = 0;
+    this._musicShownTrack = null; // zuletzt am Musik-Button angezeigter Track
 
     this._bindInput();
     this.ui.refreshMenu();
@@ -77,7 +78,8 @@ class Game {
       hiscore: typeof s.hiscore === 'number' && s.hiscore >= 0 ? Math.floor(s.hiscore) : 0,
       levels: (s.levels && typeof s.levels === 'object') ? s.levels : {},
       muted: !!s.muted,
-      // Gameplay-Musik: 'actionA' (Standard) | 'actionB' | 'actionC'
+      // Musik-Track (Zyklus ueber den Musik-Button): 3 Gameplay-Tracks
+      // + 'menufunk' + 'startintro'; 'actionA' ist der Standard
       musicTrack: (typeof s.musicTrack === 'string' && MUSIC_VARIANTS.indexOf(s.musicTrack) >= 0)
         ? s.musicTrack : 'actionA',
       // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
@@ -216,9 +218,8 @@ class Game {
 
   /* ---------- Musik-Steuerung ---------- */
   _syncMusic() {
-    // Ducking nur im Hintergrund-Tab; im Pause-Menü läuft die Menü-Musik
-    // in normaler Lautstärke weiter
-    SoundFX.setMusicDuck(document.hidden ? 0.35 : 1);
+    // Ducking: Hintergrund-Tab stark (0.35); im Pause-Menü nur leicht (0.8 = 20 % leiser)
+    SoundFX.setMusicDuck(document.hidden ? 0.35 : (this.state === 'paused' ? 0.8 : 1));
     let track;
     if (this.state === 'playing') {
       track = (this.boss && !this.boss.dead) ? 'boss' : this.save.musicTrack;
@@ -226,15 +227,25 @@ class Game {
       track = 'gameover';
     } else if (this.state === 'menu' && this._musicPreviewT > 0 && this._musicPreview) {
       track = this._musicPreview; // kurze Vorschau direkt nach dem Wechsel im Hauptmenü
+    } else if (this.state === 'paused' || this.state === 'shop') {
+      track = 'menufunk'; // Pause + Shop: gediegener Nachtfunk-Groove
     } else {
-      track = 'menufunk'; // Hauptmenü, Shop, Pause: gediegener Nachtfunk-Groove
+      track = 'startintro'; // Hauptmenü: „Intro" als Start-Track
     }
     SoundFX.setTrack(track);
+    // Label des Musik-Buttons mitziehen — er zeigt den Track, der gerade läuft
+    if (track !== this._musicShownTrack) {
+      this._musicShownTrack = track;
+      this.ui.setMusicLabel();
+    }
   }
 
-  // Gameplay-Musik wechseln (A -> B -> C -> A) + gewählten Track kurz vorhören
+  // Musik-Track wechseln (3 Gameplay + Nachtfunk + Intro) + gewählten Track kurz vorhören
   cycleMusicTrack() {
-    const i = MUSIC_VARIANTS.indexOf(this.save.musicTrack);
+    // Weiter vom Track, der gerade hörbar ist (im Menü: „Intro" oder die
+    // laufende Vorschau) — der Button springt nie vom Angezeigten weg
+    const cur = (this._musicPreviewT > 0 && this._musicPreview) ? this._musicPreview : 'startintro';
+    const i = MUSIC_VARIANTS.indexOf(cur);
     const next = MUSIC_VARIANTS[(i + 1) % MUSIC_VARIANTS.length];
     this.save.musicTrack = next;
     Storage.set(CONFIG.SAVE_KEY, this.save);
@@ -410,7 +421,7 @@ class Game {
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
     this.banner('LOS GEHT WEITER', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' übrig', 1.2);
-    SoundFX.announce('hit', { lives: this.lives });   // Funk/Stimme: Zelle beschaedigt
+    SoundFX.announce('hit', { lives: this.lives });   // Funk/Stimme: Flugzeug zerstoert
   }
 
   gameOver() {
