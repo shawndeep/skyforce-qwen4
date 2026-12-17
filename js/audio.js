@@ -36,6 +36,73 @@ const MUSIC_TRACKS = {
     },
   },
 
+  /* Menü-Variante „Nachtfunk": gediegener Groove über standhaftem D-Pedal
+     (82 BPM, D-Moll: Gm Bb Dm Dm) — Nachbau des hochgeladenen Menu-Tracks.
+     Four-on-the-floor-Kick, Achtel-Hats mit Ghost-16teln, Motif D4·D5 /
+     D4·C5 / D4·A4 / D4·Bb mit punktiertem Achtel-Echo. 8-Takt-Schleife
+     (~23 s, wie das Original) mit Noise-Sweep je Loop-Hälfte, Glitzer
+     alle zwei Takte und einem helleren letzten Takt als Übergang. */
+  menufunk: {
+    name: 'Nachtfunk',
+    bpm: 82, div: 4, len: 128,
+    play(self, step, t, spb) {
+      const ci = ((step / 16) | 0) % 4; // Akkordindex — 1 Takt = 16 Steps
+      const chords = [[55, 58, 62, 67], [58, 62, 65, 70], [62, 65, 69, 74], [62, 65, 69, 74]];
+      const roots = [43, 46, 38, 38]; // G2 Bb2 D2 D2
+      const inBar = step % 16;
+      if (inBar === 0) { // Pad-Schleier + Grundton pro Takt
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 3.3, gain: 0.042, attack: 0.55, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: spb * 5, gain: 0.24, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      if (inBar === 14) { // Quint-Pickup in den nächsten Takt (Bass bleibt in der Mitte eine Weile weg)
+        self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci] + 7), dur: spb * 1.5, gain: 0.12, attack: 0.008, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 0) { // Kick (Four-on-the-floor)
+        self._tone({ type: 'sine', freq: 128, slideTo: 42, dur: 0.09, gain: 0.25, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (inBar === 4 || inBar === 12) { // weiche Snare auf Schlag 2 & 4
+        self._noise({ filterType: 'highpass', filterFreq: 1900, dur: 0.08, gain: 0.085, dest: self.musicGain, time: t });
+      }
+      if (step % 2 === 0) { // Achtel-Hats, Off-Beat etwas betont
+        self._noise({ filterType: 'highpass', filterFreq: step % 4 === 2 ? 7600 : 6800, dur: 0.022, gain: step % 4 === 2 ? 0.05 : 0.036, dest: self.musicGain, time: t });
+      }
+      if (inBar % 4 === 3) { // Ghost-16tel als Drive
+        self._noise({ filterType: 'highpass', filterFreq: 8500, dur: 0.015, gain: 0.018, dest: self.musicGain, time: t });
+      }
+      // Melodie-Motiv: standhafter D4-Pedal-Ton auf jeder Note + wandernde
+      // Oberton (D5 C5 A4 Bb) auf den Achtel-Offbeats — dasselbe Rif je Takt,
+      // mit punktiertem Achtel-Echo auf den wandernden Tönen
+      const movers = [74, 72, 69, 70];
+      if (inBar % 4 === 0) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(62), dur: 0.42, gain: 0.05, attack: 0.008, dest: self.musicGain, time: t });
+      } else if (inBar % 4 === 2 && step !== 114) { // letzter Takt „atmet": kein D5 zum Anfang
+        const note = movers[(inBar / 4) | 0];
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.8, gain: 0.085, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.4, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      }
+      // Hochglitzer alle zwei Takte (letztes 16tel vor dem Taktwechsel, A5/D6 im Wechsel)
+      const spark = { 15: 81, 47: 81, 79: 86, 111: 86 };
+      if (spark[step] != null) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(spark[step]), dur: 0.55, gain: 0.032, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      // Cineastischer Sweep teilt die ~23-s-Schleife in zwei fühlbare Hälften
+      if (step === 0 || step === 64) {
+        self._noise({ filterType: 'highpass', filterFreq: 250, filterTo: 5500, dur: 1.6, gain: 0.042, dest: self.musicGain, time: t });
+      }
+      // Letzter Takt heller wie das Original-Schwänzchen: A5-Schimmer im Pad
+      // + D6-Glimmen als Übergang zur Loop-Schleife
+      if (step === 112) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(81), dur: 3.0, gain: 0.03, attack: 0.4, dest: self.musicGain, time: t });
+      }
+      if (step === 127) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(86), dur: 0.8, gain: 0.035, attack: 0.01, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
   /* ---------- Gameplay-Tracks (wählbar im Hauptmenü) ----------
      Wechsel per "Musik"-Button; Auswahl liegt im Save
      (save.musicTrack), Standard: actionA. Namen siehe name-Feld. */
@@ -282,7 +349,7 @@ class Sound {
     this._nextNoteTime = 0;
     this._musicStep = 0;
     this._musicRunning = false;
-    this._track = 'menu';   // aktueller Musik-Track (MUSIC_TRACKS)
+    this._track = 'menufunk'; // aktueller Musik-Track (MUSIC_TRACKS)
     this._duck = 1;         // wirksamer Ducking-Faktor 0..1 (Minimum aller Quellen)
     this._duckExt = 1;      // aeussere Quelle (z. B. Hintergrund-Tab)
     this._duckComms = 1;    // Ansagen-Quelle (Stimme duckt die Musik)
@@ -793,11 +860,11 @@ class Sound {
     this.speak(text, { rate: line.rate, pitch: line.pitch, at: at, fx: opts.fx });
   }
 
-  /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
+  /* ---------- Musik (stimmungsbasierte Tracks) ---------- */
   startMusic(name) {
     if (!this.ctx || this._musicRunning) return;
     if (name && MUSIC_TRACKS[name]) this._track = name;
-    if (!MUSIC_TRACKS[this._track]) this._track = 'menu';
+    if (!MUSIC_TRACKS[this._track]) this._track = 'menufunk';
     this._musicRunning = true;
     this._musicStep = 0;
     this._nextNoteTime = this.ctx.currentTime + 0.1;
@@ -810,7 +877,7 @@ class Sound {
     if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
   }
 
-  // Track wechseln ('menu' | 'actionA/B/C' | 'boss' | 'gameover') — mit weichem Gain-Dip
+  // Track wechseln ('menu' | 'menufunk' | 'actionA/B/C' | 'boss' | 'gameover') — mit weichem Gain-Dip
   setTrack(name) {
     if (!MUSIC_TRACKS[name] || name === this._track) return;
     this._track = name;

@@ -216,8 +216,8 @@ class Game {
 
   /* ---------- Musik-Steuerung ---------- */
   _syncMusic() {
-    // Ducking nur im Hintergrund-Tab; im Pause-Menü läuft der ruhige
-    // Menü-Track in normaler Lautstärke weiter
+    // Ducking nur im Hintergrund-Tab; im Pause-Menü läuft die Menü-Musik
+    // in normaler Lautstärke weiter
     SoundFX.setMusicDuck(document.hidden ? 0.35 : 1);
     let track;
     if (this.state === 'playing') {
@@ -227,7 +227,7 @@ class Game {
     } else if (this.state === 'menu' && this._musicPreviewT > 0 && this._musicPreview) {
       track = this._musicPreview; // kurze Vorschau direkt nach dem Wechsel im Hauptmenü
     } else {
-      track = 'menu'; // Shop, Pause: ruhig & schwebend
+      track = 'menufunk'; // Hauptmenü, Shop, Pause: gediegener Nachtfunk-Groove
     }
     SoundFX.setTrack(track);
   }
