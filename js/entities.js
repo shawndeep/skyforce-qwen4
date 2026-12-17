@@ -1411,18 +1411,67 @@ class Enemy {
       ctx.fillStyle = 'rgba(255,240,200,0.95)';
       ctx.beginPath(); ctx.arc(0, r * 0.3, r * (0.24 + rage * 0.06), 0, TAU); ctx.fill();
     } else { // heavy
-      ctx.fillStyle = col;
+      // Schwerer Jäger: violetter Panzerblock mit Reaktor-Kern, zwei
+      // Bordkanonen mit Salven-Lade-Glühen, Mündungsblitz + Rückstoß
+      // und Stabilisierungs-Jets an den Flanken
+      const charge = this.fireCd > 0 ? clamp(1 - this.fireTimer / (this.fireCd * 0.4), 0, 1) : 0;
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * 3 + this.phase);
+
+      // Stampfen: der Brocken „atmet" in seiner langsamen Fahrt + Rückstoß
+      // beim Salven-Schuss (Schuss geht nach unten -> Stoß nach oben)
+      ctx.translate(0, Math.sin(this.t * 2.2 + this.phase) * r * 0.03 - this.muzzle * r * 0.1);
+      ctx.rotate(Math.sin(this.t * 1.3 + this.phase) * 0.04);
+
+      // Stabilisierungs-Jets: seitliche Thruster-Schimmer an den Flanken
+      const jet = 0.3 + 0.25 * (0.5 + 0.5 * Math.sin(this.t * 17 + this.phase * 2));
+      glowCircle(ctx, -r * 0.95, -r * 0.3, r * 0.3, 'rgba(199,125,255,0.55)', jet);
+      glowCircle(ctx, r * 0.95, -r * 0.3, r * 0.3, 'rgba(199,125,255,0.55)', jet);
+
+      // Rumpf mit Gradient (oben hell → unten dunkel) + Outline
+      const hg = ctx.createLinearGradient(0, -r, 0, r);
+      hg.addColorStop(0, this.flash > 0 ? '#ffffff' : '#e2baff');
+      hg.addColorStop(1, this.flash > 0 ? '#dfe6ee' : '#6d2fa8');
+      ctx.fillStyle = hg;
       ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2.5;
       poly(ctx, [[r, -r * 0.3], [r * 0.6, r * 0.8], [-r * 0.6, r * 0.8], [-r, -r * 0.3], [-r * 0.5, -r * 0.9], [r * 0.5, -r * 0.9]]);
       ctx.fill(); ctx.stroke();
+
+      // Panzer-Lagen: innere Platte + dunkles Brustband + Kantenlicht
+      ctx.fillStyle = this.flash > 0 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.14)';
+      poly(ctx, [[r * 0.72, -r * 0.2], [r * 0.45, r * 0.62], [-r * 0.45, r * 0.62], [-r * 0.72, -r * 0.2], [-r * 0.38, -r * 0.68], [r * 0.38, -r * 0.68]]);
+      ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(-r * 0.6, -r * 0.2, r * 1.2, r * 0.35);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.22, 0, TAU); ctx.fill();
-      // Kanonen
-      ctx.fillStyle = 'rgba(20,20,30,0.9)';
-      ctx.fillRect(-r * 0.7, r * 0.5, 5, r * 0.5);
-      ctx.fillRect(r * 0.7 - 5, r * 0.5, 5, r * 0.5);
+      ctx.strokeStyle = 'rgba(226,186,255,0.4)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -r * 0.86); ctx.lineTo(r * 0.5, -r * 0.86);
+      ctx.stroke();
+
+      // Reaktor-Kern: dunkle Fassung, violetter Puls, cyaner Innenkern
+      glowCircle(ctx, 0, r * 0.1, r * (0.4 + pulse * 0.12), 'rgba(199,125,255,0.9)', 0.35 + pulse * 0.3);
+      ctx.fillStyle = 'rgba(24,14,34,0.9)';
+      ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.24, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(157,78,221,0.9)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(122,240,255,' + (0.6 + pulse * 0.4).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.11, 0, TAU); ctx.fill();
+
+      // Bordkanonen: massive Läufe mit Mündungsbremsen
+      ctx.fillStyle = this.flash > 0 ? '#eef2f6' : '#2a1a3e';
+      ctx.fillRect(-r * 0.76, r * 0.45, r * 0.18, r * 0.6);
+      ctx.fillRect(r * 0.58, r * 0.45, r * 0.18, r * 0.6);
+      ctx.fillStyle = 'rgba(84,52,120,0.95)';
+      ctx.fillRect(-r * 0.82, r * 0.92, r * 0.3, r * 0.16);
+      ctx.fillRect(r * 0.52, r * 0.92, r * 0.3, r * 0.16);
+      // Salven-Lade-Glühen: Mündungen glühen additive, bevor die Salve kommt
+      if (charge > 0) {
+        glowCircle(ctx, -r * 0.67, r * 1.06, r * 0.3, 'rgba(216,143,255,0.9)', charge * 0.6);
+        glowCircle(ctx, r * 0.67, r * 1.06, r * 0.3, 'rgba(216,143,255,0.9)', charge * 0.6);
+      }
+      // Mündungsblitz: heller Schlag an beiden Läufen nach dem Schuss
+      if (this.muzzle > 0) {
+        glowCircle(ctx, -r * 0.67, r * 1.14, r * (0.28 + this.muzzle * 0.25), 'rgba(245,235,255,0.95)', this.muzzle * 0.85);
+        glowCircle(ctx, r * 0.67, r * 1.14, r * (0.28 + this.muzzle * 0.25), 'rgba(245,235,255,0.95)', this.muzzle * 0.85);
+      }
     }
     ctx.restore();
 
