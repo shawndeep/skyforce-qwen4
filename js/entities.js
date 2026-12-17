@@ -1355,14 +1355,61 @@ class Enemy {
       }
       ctx.restore();
     } else if (this.type === 'kamikaze') {
-      // Nase zeigt in Flugrichtung (Nase zeichnen nach +y -> Rotation um -90°)
+      // Sturmvogel: Nase zeigt in Flugrichtung (Nase gezeichnet nach +y ->
+      // Rotation um -90°); der Rage-Kern glüht so heiß wie die tatsächliche
+      // Beschleunigung (Speed-Faktor clamp(1+t*0.15, 1, 2.2))
       ctx.rotate(this.faceAng - Math.PI / 2);
-      ctx.fillStyle = col;
+      const rage = clamp(this.t * 0.125, 0, 1);
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * (6 + rage * 14) + this.phase);
+
+      // Speed-Streaks: dünne additive Linien hinter den Flügelspitzen
+      // (erst bei hoher Wut — Swarm-Performance)
+      if (rage > 0.45) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,150,110,' + (0.25 + rage * 0.35).toFixed(2) + ')';
+        ctx.lineWidth = 1.5;
+        const sl = r * (0.7 + rage * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.88, -r * 0.62); ctx.lineTo(-r * 0.95, -r * 0.62 - sl);
+        ctx.moveTo(r * 0.88, -r * 0.62); ctx.lineTo(r * 0.95, -r * 0.62 - sl);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Triebwerks-Flamme am Heck — Länge wächst mit der Beschleunigung
+      // (ionFlame zeichnet die Flamme in -y, hier also hinter dem Heck)
+      ionFlame(ctx, 0, -r * 0.6, r * (0.45 + rage * 0.55), r * 0.22, '#ffe9d0', 'rgba(255,107,107,0.8)');
+
+      // Rumpf mit Gradient (Heck dunkel → Nase hell) + Outline
+      const hg = ctx.createLinearGradient(0, -r * 0.6, 0, r * 1.3);
+      hg.addColorStop(0, this.flash > 0 ? '#dfe6ee' : '#9c2436');
+      hg.addColorStop(1, this.flash > 0 ? '#ffffff' : '#ff9d8a');
+      ctx.fillStyle = hg;
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
       poly(ctx, [[0, r * 1.3], [r * 0.9, -r * 0.6], [0, -r * 0.2], [-r * 0.9, -r * 0.6]]);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,240,200,0.9)';
-      ctx.beginPath(); ctx.arc(0, r * 0.3, r * 0.3, 0, TAU); ctx.fill();
+
+      // Flügel-Panels (dunklere Lage) + helle Vorderkanten
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      poly(ctx, [[0, -r * 0.2], [-r * 0.9, -r * 0.6], [-r * 0.32, r * 0.12]]);
+      ctx.fill();
+      poly(ctx, [[0, -r * 0.2], [r * 0.9, -r * 0.6], [r * 0.32, r * 0.12]]);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,200,180,0.5)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, r * 1.12); ctx.lineTo(-r * 0.78, -r * 0.52);
+      ctx.moveTo(0, r * 1.12); ctx.lineTo(r * 0.78, -r * 0.52);
+      ctx.stroke();
+
+      // Rage-Kern: ruhiges Rot-Glühen, wird mit der Beschleunigung weiß-hot
+      // und pulsiert schneller (gleiche Beschleunigung wie das echte Tempo)
+      glowCircle(ctx, 0, r * 0.3, r * (0.5 + rage * 0.25), 'rgba(255,90,60,0.9)', (0.3 + pulse * 0.2) * (0.45 + rage * 0.55));
+      if (rage > 0.05) {
+        glowCircle(ctx, 0, r * 0.3, r * (0.28 + rage * 0.3), 'rgba(255,230,180,0.95)', rage * (0.3 + pulse * 0.4));
+      }
+      ctx.fillStyle = 'rgba(255,240,200,0.95)';
+      ctx.beginPath(); ctx.arc(0, r * 0.3, r * (0.24 + rage * 0.06), 0, TAU); ctx.fill();
     } else { // heavy
       ctx.fillStyle = col;
       ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2.5;

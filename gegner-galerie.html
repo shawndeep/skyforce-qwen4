@@ -180,16 +180,62 @@ function drawSchuetze(ctx, r, t) {
 /* ============================================================
    C — „Kamikaze“
    Blutroter Sturmvogel: verfolgt den Spieler mit zunehmender
-   Beschleunigung, Nase zeigt in die Flugrichtung
+   Beschleunigung. Der Rage-Kern glüht mit dem Tempo weiß-hot,
+   die Triebwerksflamme wächst, ab hoher Wut ziehen Speed-Streaks
    ============================================================ */
 function drawKamikaze(ctx, r, t) {
-  ctx.rotate(Math.sin(t * 1.7) * 0.1);   // leichtes Steuern
-  ctx.fillStyle = '#ff6b6b';
+  // Wut-Zyklus deterministisch: alle 9s von ruhig auf Volljag-Tempo
+  const rage = 0.5 - 0.5 * Math.cos(t * 0.7);
+  const pulse = 0.5 + 0.5 * Math.sin(t * (6 + rage * 14));
+  ctx.rotate(Math.sin(t * 1.7) * 0.1 + rage * 0.06);   // leichtes Steuern
+
+  // Speed-Streaks: dünne additive Linien hinter den Flügelspitzen
+  // (erst bei hoher Wut — wie im Spiel)
+  if (rage > 0.45) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,150,110,' + (0.25 + rage * 0.35).toFixed(2) + ')';
+    ctx.lineWidth = 1.5;
+    const sl = r * (0.7 + rage * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.88, -r * 0.62); ctx.lineTo(-r * 0.95, -r * 0.62 - sl);
+    ctx.moveTo(r * 0.88, -r * 0.62); ctx.lineTo(r * 0.95, -r * 0.62 - sl);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Triebwerks-Flamme am Heck — Länge wächst mit der Beschleunigung
+  // (ionFlame zeichnet die Flamme in -y, hier also hinter dem Heck)
+  ionFlame(ctx, 0, -r * 0.6, r * (0.45 + rage * 0.55), r * 0.22, '#ffe9d0', 'rgba(255,107,107,0.8)', t, 3);
+
+  // Rumpf mit Gradient (Heck dunkel → Nase hell) + Outline
+  const hg = ctx.createLinearGradient(0, -r * 0.6, 0, r * 1.3);
+  hg.addColorStop(0, '#9c2436');
+  hg.addColorStop(1, '#ff9d8a');
+  ctx.fillStyle = hg;
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
   poly(ctx, [[0, r * 1.3], [r * 0.9, -r * 0.6], [0, -r * 0.2], [-r * 0.9, -r * 0.6]]);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,240,200,0.9)';
-  ctx.beginPath(); ctx.arc(0, r * 0.3, r * 0.3, 0, TAU); ctx.fill();
+
+  // Flügel-Panels (dunklere Lage) + helle Vorderkanten
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  poly(ctx, [[0, -r * 0.2], [-r * 0.9, -r * 0.6], [-r * 0.32, r * 0.12]]);
+  ctx.fill();
+  poly(ctx, [[0, -r * 0.2], [r * 0.9, -r * 0.6], [r * 0.32, r * 0.12]]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,180,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 1.12); ctx.lineTo(-r * 0.78, -r * 0.52);
+  ctx.moveTo(0, r * 1.12); ctx.lineTo(r * 0.78, -r * 0.52);
+  ctx.stroke();
+
+  // Rage-Kern: ruhiges Rot-Glühen, wird mit der Beschleunigung weiß-hot
+  glowCircle(ctx, 0, r * 0.3, r * (0.5 + rage * 0.25), 'rgba(255,90,60,0.9)', (0.3 + pulse * 0.2) * (0.45 + rage * 0.55));
+  if (rage > 0.05) {
+    glowCircle(ctx, 0, r * 0.3, r * (0.28 + rage * 0.3), 'rgba(255,230,180,0.95)', rage * (0.3 + pulse * 0.4));
+  }
+  ctx.fillStyle = 'rgba(255,240,200,0.95)';
+  ctx.beginPath(); ctx.arc(0, r * 0.3, r * (0.24 + rage * 0.06), 0, TAU); ctx.fill();
 }
 
 /* ============================================================
@@ -334,7 +380,7 @@ const GEGNER = [
   { id: 'B', name: 'Schütze', fn: drawSchuetze, r: 40,
     desc: 'Goldgepanzerter Hexagon-Jäger: der Doppellauf-Canon folgt dem Spieler, Lade-Glühen kündigt jeden Schuss an — dazwischen pendelt er seitlich in zufälliger Höhe. Mit Scan-Visier und Hover-Jets.' },
   { id: 'C', name: 'Kamikaze', fn: drawKamikaze, r: 36,
-    desc: 'Blutroter Kamikaze-Jäger: verfolgt den Spieler mit zunehmender Beschleunigung und dreht die Nase in die Flugrichtung. Ohne Waffe — gefährlich allein durch den Aufprall.' },
+    desc: 'Blutroter Sturmvogel: verfolgt den Spieler mit zunehmender Beschleunigung — der Rage-Kern glüht dabei immer heißer und pulsiert schneller, die Triebwerksflamme wächst, ab Volljag-Tempo ziehen Speed-Streaks hinter den Flügeln. Ohne Waffe — gefährlich allein durch den Aufprall.' },
   { id: 'D', name: 'Schwerer Jäger', fn: drawSchwerer, r: 50,
     desc: 'Violetter Brocken mit zwei Bordkanonen: fährt langsam geradeaus herab und feuert alle zwei Sekunden eine 5er-Salve auf den Spieler. Massig, zäh — und 300 Punkte wert.' },
   { id: 'E', name: 'Schattensplitter', fn: drawBossSchattensplitter, r: 56,
