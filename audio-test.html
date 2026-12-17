@@ -25,6 +25,16 @@
   .btn:active { transform: translateY(1px); }
   .btn.stop { color: #ff8f8f; border-color: #6e2c2c; background: #2a1616; }
   .btn.stop:hover { background: #3a1d1d; border-color: #9e3f3f; }
+  .music-panel { background: #111827; border: 1px solid #223048; border-radius: 14px; max-width: 760px;
+                 margin: 0 auto 24px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px;
+                 align-items: center; font-size: 13.5px; }
+  .music-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  .btn.track { padding: 6px 12px; line-height: 1.3; }
+  .btn.track small { display: block; font-size: 10.5px; font-weight: 400; color: #8fa2bf; }
+  .btn.track.active { border-color: #7df9ff; background: #1d3152; color: #ffffff; }
+  .btn.track.active small { color: #b9d4e8; }
+  .music-info { color: #9fb0c8; font-size: 12.5px; }
+  .music-info b { color: #7df9ff; }
   .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; max-width: 900px; margin: 0 auto; }
   .card { background: #111827; border: 1px solid #223048; border-radius: 14px; padding: 14px; width: 260px;
           text-align: center; display: flex; flex-direction: column; gap: 8px; }
@@ -42,9 +52,9 @@
 <body>
 <h1>📢 Audio-Test</h1>
 <p class="hint">
-  Testet saemtliche Kommando-Funk-Ansagen des Spiels — mit den <b>echten Spieldaten</b> aus
-  <code>js/audio.js</code> (Texte, Stimm-Parameter und Radiomotive). Der erste Klick schaltet
-  zusaetzlich den Audio-Speicher frei (Browser-Autoplay-Policy). Hintergrundmusik ist hier bewusst stumm.
+  Testet saemtliche Kommando-Funk-Ansagen und Musik-Tracks des Spiels — mit den <b>echten Spieldaten</b> aus
+  <code>js/audio.js</code> (Texte, Stimm-Parameter, Radiomotive und Musik-Loops). Der erste Klick schaltet
+  zusaetzlich den Audio-Speicher frei (Browser-Autoplay-Policy).
 </p>
 
 <div class="voice-info" id="voiceInfo">Stimmen werden geprueft…</div>
@@ -70,23 +80,27 @@
   </div>
 </div>
 
+<div class="music-panel">
+  <div class="music-row" id="trackRow"><strong>Musik-Tracks:</strong></div>
+  <div class="music-row">
+    <button class="btn stop" id="musicStopBtn">⏹ Musik stumm</button>
+    <span class="music-info" id="musicInfo">Musik laeuft noch nicht — Track per Klick waehlen</span>
+  </div>
+</div>
+
 <div class="grid" id="grid"></div>
 
 <p class="footer">
   „Wie im Spiel” entspricht exakt dem In-Game-Ablauf: Radiomotiv, danach ~1,15 s die Sprachausgabe.<br>
   Die Stimme bekommt einen Funk-Rahmen (PTT-Klicks + Statik-Bett, per Checkbox abschaltbar) — im Spiel wird
-  dabei zusaetzlich die Musik waehrend des Sprechens leiser geduckt; auf dieser Seite ist sie bewusst stumm.<br>
+  dabei die Musik leiser geduckt; auf dieser Seite laeuft die Musik (sobald ein Track gestartet wurde)
+  beim Abspielen einer Ansage ebenfalls mit.<br>
   Ohne installierte deutsche Browser-Stimme bleibt der Sprach-Teil stumm — der Funk-Modus funktioniert trotzdem.
 </p>
 
 <script src="js/audio.js"></script>
 <script>
 'use strict';
-
-/* ---------- Testumgebung vorbereiten ---------- */
-// Keine Hintergrundmusik auf dieser Seite — nur die Ansagen interessieren.
-// (ensure()/unlock() versucht sonst beim Freischalten den Musik-Start.)
-SoundFX.startMusic = function () {};
 
 /* ---------- Die 6 Ansagen (Reihenfolge = game-Ablauf) ---------- */
 var KINDS = [
@@ -122,7 +136,7 @@ function currentMode() {
 
 /* ---------- Abspielen ---------- */
 function playKind(kind) {
-  SoundFX.unlock();   // AudioContext bei erster Geste anlegen/freischalten
+  ensureAudio();   // AudioContext bei erster Geste anlegen/freischalten; Musik nur wenn gewuenscht
   var mode = currentMode();
   var opts = currentOpts();
   if (mode === 'voice') {
@@ -143,7 +157,7 @@ function playKind(kind) {
 var seqTimers = [];
 function playAll() {
   stopAll();
-  SoundFX.unlock();
+  ensureAudio();
   // Abstaende mit genug Zeit pro Ansage waehlen (record-Motiv wartet mind. 3,2 s)
   var gaps = [0, 4200, 8400, 12600, 17500, 23500];
   for (var i = 0; i < KINDS.length; i++) {
@@ -157,6 +171,72 @@ function stopAll() {
   for (var i = 0; i < seqTimers.length; i++) clearTimeout(seqTimers[i]);
   seqTimers.length = 0;
   SoundFX.clearSpeech();   // Sprech-Queue leeren + laufende Ansage abbrechen
+}
+
+/* ---------- Musik-Tracks (echte Spieldaten aus MUSIC_TRACKS) ----------
+   Steuerung wie im Spiel: setTrack() wechselt mit weichem Gain-Dip,
+   startMusic()/unlock() startet den Loop. Standardmaessig laeuft die Musik
+   wie im Spiel mit; „Musik stumm" stoppt sie und haelt sie auch bei den
+   Ansagen aus (ensureAudio). */
+var musicWanted = true;
+var TRACK_ORDER = ['actionA', 'actionB', 'actionC', 'boss', 'menu', 'gameover'];
+var TRACK_FALLBACK = { menu: 'Menue', boss: 'Boss-Fight', gameover: 'Game Over' };
+
+// Track-Name: aus den Spieldaten (name-Feld) oder deutsche Ersatz-Labels
+function trackTitle(name) {
+  var def = MUSIC_TRACKS[name];
+  return (def && def.name) ? def.name : (TRACK_FALLBACK[name] || name);
+}
+
+function chooseTrack(name) {
+  musicWanted = true;
+  SoundFX.setTrack(name);   // laufende Musik: weicher Wechsel; sonst nur Track vorgaenzen
+  SoundFX.unlock();         // startet die Musik ggf. — dann mit dem gewaehlten Track
+  if (!SoundFX._musicRunning) SoundFX.startMusic(name);
+  refreshMusicInfo();
+}
+
+function stopMusicPage() {
+  musicWanted = false;
+  SoundFX.stopMusic();
+  refreshMusicInfo();
+}
+
+// Freischaltung fuer die Ansagen: AudioContext anlegen, aber erzwungene
+// Musik-Starts (unlock()/onstatechange) bei „Musik stumm" sofort wieder kappen
+function ensureAudio() {
+  SoundFX.unlock();
+  if (!musicWanted && SoundFX._musicRunning) SoundFX.stopMusic();
+}
+
+function buildTrackRow() {
+  var row = $('trackRow');
+  for (var i = 0; i < TRACK_ORDER.length; i++) {
+    (function (name) {
+      var def = MUSIC_TRACKS[name] || {};
+      var btn = document.createElement('button');
+      btn.className = 'btn track';
+      btn.id = 'trk_' + name;
+      btn.innerHTML = esc(trackTitle(name)) + '<small>' + (def.bpm || '?') + ' BPM</small>';
+      btn.onclick = function () { chooseTrack(name); };
+      row.appendChild(btn);
+    })(TRACK_ORDER[i]);
+  }
+}
+
+// Aktiven Track hervorheben + Statuszeile (aendert sich nur bei Bedarf)
+var lastMusicInfo = null;
+function refreshMusicInfo() {
+  var running = !!SoundFX._musicRunning;
+  var active = running ? SoundFX._track : null;
+  for (var i = 0; i < TRACK_ORDER.length; i++) {
+    var btn = $('trk_' + TRACK_ORDER[i]);
+    if (btn) btn.classList.toggle('active', TRACK_ORDER[i] === active);
+  }
+  var s = running
+    ? 'Musik laeuft — Track: <b>' + esc(trackTitle(SoundFX._track)) + '</b>'
+    : 'Musik ist stumm — per Klick auf einen Track starten';
+  if (s !== lastMusicInfo) { $('musicInfo').innerHTML = s; lastMusicInfo = s; }
 }
 
 /* ---------- Karten bauen ---------- */
@@ -245,10 +325,20 @@ function refreshVoiceInfo() {
 
 /* ---------- Start ---------- */
 buildGrid();
+buildTrackRow();
 $('waveIn').addEventListener('input', refreshLines);
 $('livesIn').addEventListener('input', refreshLines);
 $('allBtn').addEventListener('click', playAll);
 $('stopBtn').addEventListener('click', stopAll);
+$('musicStopBtn').addEventListener('click', stopMusicPage);
+
+// Sicherheitsnetz: Status aktualisieren und unerwuenschte Musik-Starts
+// kappen (z. B. auto-startueber onstatechange, wenn der Browser den Kontext
+// spaeter doch freischaltet)
+setInterval(function () {
+  if (!musicWanted && SoundFX._musicRunning) SoundFX.stopMusic();
+  refreshMusicInfo();
+}, 400);
 
 // Stimmen-Liste kommt in vielen Browsern asynchron — beide Handler ketten,
 // damit der Cache in audio.js (initVoice) weiterhin gefuellt wird

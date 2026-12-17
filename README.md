@@ -16,7 +16,7 @@ Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 - [**Jet-Varianten**](https://shawndeep.github.io/skyforce-qwen4/jet-varianten.html) —  alle Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
 - [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss, jeweils mit Beschreibung
-- [**Audio-Test**](https://shawndeep.github.io/skyforce-qwen4/audio-test.html) — alle Kommando-Funk-Ansagen des Spiels: Stimme + synthetisiertes Funk-Motiv, einzeln und als Sequenz testbar
+- [**Audio-Test**](https://shawndeep.github.io/skyforce-qwen4/audio-test.html) — alle Kommando-Funk-Ansagen und Musik-Tracks des Spiels — mit den echten Spieldaten aus js/audio.js (Texte, Stimm-Parameter, Radiomotive und Musik-Loops)
 
 ## Steuerung
 
