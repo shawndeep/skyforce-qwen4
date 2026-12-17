@@ -241,17 +241,26 @@ const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC'];
    (save.commsOn). Alte Saves kannten commsMode ('voice'|'funk'|'both'|
    'off') — Migration in _loadSave: alles ausser 'off' zaehlt als AN. Die
    Wellen-Ansage ist bewusst deaktiviert (zu staendig); 'wave' bleibt als
-   Datensatz erhalten. */
+   Datensatz erhalten.
+   Die Stimme bekommt einen Funk-Rahmen (Oeffnen-/Schiessen-Klicks +
+   Statik-Bett), die Musik wird waehrend des Sprechens auf COMMS_DUCK
+   geduckt. */
 const VOICE_VOLUME = 0.55;   // Sprechlautstaerke 0..1 (Browserspeech-Skalierung)
+const COMMS_DUCK = 0.45;     // Musik-Faktor 0..1, waehrend eine Ansage spricht
+const COMMS_STATIC = 0.028;  // Statik-Bett unter der Stimme (sehr zurueckhaltend)
 
-// Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage)
+// Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage,
+// zertaenelt: boss dringend/hoch, over tief und gravitaetlich, record
+// hell, weapon sachlich-mechanisch). Zusaetzlich gibt _pumpSpeech() jeder
+// Wiederholung einen winzigen Pitch-Jitter (+/-1,5 %) gegen den
+// Roboter-Effekt bei mehrfachen gleichen Ansagen.
 const VOICE_LINES = {
-  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.05, pitch: 1.15 },
+  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.12, pitch: 1.2 },
   wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: 1.0 },
-  hit:    { text: function (o) { return 'Zelle getroffen! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.05, pitch: 1.0 },
-  over:   { text: 'Mission gescheitert.', rate: 0.85, pitch: 0.85 },
-  record: { text: 'Neuer Rekord!', rate: 1.0, pitch: 1.25 },
-  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.05, pitch: 1.1 },
+  hit:    { text: function (o) { return 'Zelle getroffen! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: 0.96 },
+  over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: 0.72 },
+  record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 1.32 },
+  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.05 },
 };
 
 // Ereignis -> Radiomotiv-Methode (wird bei Ansagen AN gespielt)
@@ -274,7 +283,9 @@ class Sound {
     this._musicStep = 0;
     this._musicRunning = false;
     this._track = 'menu';   // aktueller Musik-Track (MUSIC_TRACKS)
-    this._duck = 1;         // Ducking-Faktor 0..1 (Pause = leiser)
+    this._duck = 1;         // wirksamer Ducking-Faktor 0..1 (Minimum aller Quellen)
+    this._duckExt = 1;      // aeussere Quelle (z. B. Hintergrund-Tab)
+    this._duckComms = 1;    // Ansagen-Quelle (Stimme duckt die Musik)
     // Funk-Ansagen: AN/AUS + Sprech-Queue (Web-Speech-API)
     this.commsOn = true;
     this._voices = null;
@@ -284,6 +295,8 @@ class Sound {
     this._speechId = 0;
     this._speechTimer = 0;
     this._noVoiceWarned = false;
+    this._bedSrc = null;    // Statik-Bett unter der Stimme (loopendes Rauschen)
+    this._bedGain = null;
     this.initVoice();
   }
 
@@ -540,6 +553,61 @@ class Sound {
     this._tone({ type: 'square', freq: 1400, dur: 0.02, gain: 0.05, time: tEnd + 0.06 });
   }
 
+  /* ---- Funk-Rahmen um die Stimme ----
+     Die Browser-Stimme laesst sich nicht filtern (Web-Speech-Blackbox),
+     darum sitzt der Funk-Rahmen um sie herum: Oeffnen-Klick vor dem
+     Satz, Statik-Bett darunter, Squelch-Klick danach — das laesst den
+     Voice wie eine Funkuebertragung klingen. opts.fx = false schaltet
+     den Rahmen ab (reine Stimme). */
+  _commsOpen() {   // PTT-Oeffnen direkt vor dem Satz
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._noise({ filterType: 'bandpass', filterFreq: 1900, dur: 0.06, gain: 0.11, time: t0 });
+    this._tone({ type: 'square', freq: 1500, dur: 0.02, gain: 0.045, time: t0 + 0.012 });
+  }
+
+  _commsClose() {  // Squelch-Schiessen nach dem Satz (doppelte Antwort wie _radio)
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._noise({ filterType: 'bandpass', filterFreq: 1700, dur: 0.04, gain: 0.09, time: t0 });
+    this._noise({ filterType: 'bandpass', filterFreq: 2400, dur: 0.06, gain: 0.12, time: t0 + 0.05 });
+  }
+
+  _commsBedOn() {  // Statik-Bett unter der Stimme: loopendes Kanalrauschen
+    if (!this.ctx || !this._noiseBuf || this._bedSrc) return;
+    try {
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._noiseBuf;
+      src.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 2100;
+      f.Q.value = 0.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(COMMS_STATIC, t + 0.12);
+      src.connect(f); f.connect(g); g.connect(this.sfxGain);
+      src.start(t);
+      this._bedSrc = src;
+      this._bedGain = g;
+    } catch (e) {}
+  }
+
+  _commsBedOff() { // Statik-Bett schnell ausblenden und stoppen
+    const src = this._bedSrc, g = this._bedGain;
+    this._bedSrc = null;
+    this._bedGain = null;
+    if (!src || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.12);
+      src.stop(t + 0.2);
+    } catch (e) {}
+  }
+
   radioBoss(delay) {    // dringend: harte Alarm-Blitze, absteigend
     if (!this.ctx) return;
     this._radio(this.ctx.currentTime + (delay || 0) + 0.05, [988, 988, 740, 988, 740, 740], 0.11, 0.17);
@@ -614,7 +682,8 @@ class Sound {
   }
 
   // Text in die Sprech-Queue (opts.at = Startzeit in s, 0 = sofort;
-  // opts.vol = Lautstaerke-Faktor, 1 = normal, z. B. 0.6 fuer Hoerteste)
+  // opts.vol = Lautstaerke-Faktor, 1 = normal, z. B. 0.6 fuer Hoerteste;
+  // opts.fx = false schaltet den Funk-Rahmen um die Stimme ab)
   speak(text, opts) {
     if (this.muted) return;
     try {
@@ -631,7 +700,7 @@ class Sound {
         return;
       }
       opts = opts || {};
-      this._speechQueue.push({ text: text, rate: opts.rate || 1, pitch: opts.pitch || 1, at: opts.at || 0, vol: (typeof opts.vol === 'number') ? opts.vol : 1 });
+      this._speechQueue.push({ text: text, rate: opts.rate || 1, pitch: opts.pitch || 1, at: opts.at || 0, vol: (typeof opts.vol === 'number') ? opts.vol : 1, fx: opts.fx !== false });
       if (this._speechQueue.length > 4) this._speechQueue.shift(); // alte faellig
       this._pumpSpeech();
     } catch (e) {}
@@ -655,6 +724,7 @@ class Sound {
     }
     this._speechQueue.shift();
     const self = this;
+    const fx = item.fx !== false;   // Funk-Rahmen (Klicks + Statik) um die Stimme
     const id = ++this._speechSeq;
     this._speechId = id;
     const u = new SpeechSynthesisUtterance(item.text);
@@ -663,16 +733,23 @@ class Sound {
     if (v) u.voice = v;
     u.volume = VOICE_VOLUME * (item.vol == null ? 1 : item.vol);   // bewusst leiser als die SFX-Musik
     u.rate = item.rate;
-    u.pitch = item.pitch;
+    // winziger Pitch-Jitter pro Wiederholung (+/-1,5 %) — mehrfach gleiche
+    // Ansagen (z. B. "Zelle getroffen!") sonst robotisch gleich klingen
+    u.pitch = Math.min(2, item.pitch * (0.985 + Math.random() * 0.03));
     const done = function () {
       if (self._speechId !== id) return; // schon weiter (Safety-Timer/Cancel)
       self._speaking = false;
       if (self._speechTimer) { clearTimeout(self._speechTimer); self._speechTimer = 0; }
+      if (fx) { self._commsBedOff(); self._commsClose(); }
       self._pumpSpeech();
+      // Musik-Duck erst zuruecknehmen, wenn keine weitere Ansage folgt
+      if (!self._speechQueue.length && !self._speaking) self._commsDuck(false);
     };
     u.onend = done;
     u.onerror = done;
     this._speaking = true;
+    if (fx) { this._commsOpen(); this._commsBedOn(); }
+    this._commsDuck(true);   // Musik waehrend der Stimme leiser drehen
     // Sicherheitsnetz: manche Browser verschlucken onend — nach geschaetzter
     // Dauer trotzdem zur naechsten Ansage weiterschalten
     const est = 500 + item.text.length * 80 / item.rate;
@@ -686,12 +763,15 @@ class Sound {
     this._speechSeq++;            // offene Callbacks unschoedlich machen
     this._speaking = false;
     if (this._speechTimer) { clearTimeout(this._speechTimer); this._speechTimer = 0; }
+    this._commsBedOff();          // Statik-Bett sofort stoppen (kein Schuss-Klick)
+    this._commsDuck(false);       // Musik-Duck zuruecknehmen
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
 
   /* ---------- Ansagen (einheitlicher Einstieg) ----------
      kind: 'boss' | 'wave' | 'hit' | 'over' | 'record' | 'weapon'
-     opts: { wave, lives, delay } — delay wirkt nur aufs Radiomotiv.
+     opts: { wave, lives, delay, fx } — delay wirkt nur aufs Radiomotiv;
+     fx = false schaltet den Funk-Rahmen um die Stimme ab.
      Bei commsOn (AN): Radiomotiv, danach ~1,15 s die Sprachausgabe.
      Die Information zeigt zusaetzlich immer das Banner. */
   announce(kind, opts) {
@@ -710,7 +790,7 @@ class Sound {
     const text = (typeof line.text === 'function') ? line.text(opts) : line.text;
     // Stimme beginnt nach dem Radiomotiv (~1,15 s), ohne Motiv sofort
     const at = fn ? this._nowSec() + 1.15 : 0;
-    this.speak(text, { rate: line.rate, pitch: line.pitch, at: at });
+    this.speak(text, { rate: line.rate, pitch: line.pitch, at: at, fx: opts.fx });
   }
 
   /* ---------- Musik (4 stimmungsbasierte Tracks) ---------- */
@@ -747,9 +827,26 @@ class Sound {
     } catch (e) {}
   }
 
-  // Ducking-Faktor 0..1 (z. B. 0.35 in der Pause) — wirkt nur auf die Musik
+  // Aeussere Ducking-Quelle 0..1 (z. B. 0.35 im Hintergrund-Tab) — wirkt
+  // nur auf die Musik; die Ansagen-Dueckung kommt dazu via _commsDuck()
   setMusicDuck(duck) {
     const d = clamp(duck == null ? 1 : duck, 0, 1);
+    if (d === this._duckExt) return;
+    this._duckExt = d;
+    this._applyDuck();
+  }
+
+  // Ansagen-Duck: waehrend eine Stimme spricht, laeuft die Musik leiser
+  _commsDuck(on) {
+    const d = on ? COMMS_DUCK : 1;
+    if (d === this._duckComms) return;
+    this._duckComms = d;
+    this._applyDuck();
+  }
+
+  // Wirksamer Faktor = Minimum aller Quellen; weiche Rampe auf musicGain
+  _applyDuck() {
+    const d = Math.min(this._duckExt, this._duckComms);
     if (d === this._duck) return;
     this._duck = d;
     if (!this.ctx || !this.musicGain) return;

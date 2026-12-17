@@ -52,12 +52,13 @@
 <div class="controls">
   <div class="group">
     <strong>Modus:</strong>
-    <label><input type="radio" name="mode" value="both" checked> Wie im Spiel (Funk + Stimme)</label>
-    <label><input type="radio" name="mode" value="voice"> Nur Stimme</label>
+    <label><input type="radio" name="mode" value="both" checked> Wie im Spiel (Motiv + Stimme)</label>
+    <label><input type="radio" name="mode" value="voice"> Nur Stimme (ohne Motiv)</label>
     <label><input type="radio" name="mode" value="radio"> Nur Funk</label>
   </div>
   <div class="group">
     <label><input type="checkbox" id="commsChk" checked> Kommando-Funk AN</label>
+    <label><input type="checkbox" id="fxChk" checked> Funk-Rahmen um Stimme</label>
   </div>
   <div class="group">
     <label>Welle <input type="number" id="waveIn" min="1" max="99" value="3"></label>
@@ -73,6 +74,8 @@
 
 <p class="footer">
   „Wie im Spiel” entspricht exakt dem In-Game-Ablauf: Radiomotiv, danach ~1,15 s die Sprachausgabe.<br>
+  Die Stimme bekommt einen Funk-Rahmen (PTT-Klicks + Statik-Bett, per Checkbox abschaltbar) — im Spiel wird
+  dabei zusaetzlich die Musik waehrend des Sprechens leiser geduckt; auf dieser Seite ist sie bewusst stumm.<br>
   Ohne installierte deutsche Browser-Stimme bleibt der Sprach-Teil stumm — der Funk-Modus funktioniert trotzdem.
 </p>
 
@@ -124,12 +127,13 @@ function playKind(kind) {
   var opts = currentOpts();
   if (mode === 'voice') {
     var line = VOICE_LINES[kind];
-    if (line) SoundFX.speak(lineText(kind, opts), { rate: line.rate, pitch: line.pitch });
+    if (line) SoundFX.speak(lineText(kind, opts), { rate: line.rate, pitch: line.pitch, fx: $('fxChk').checked });
   } else if (mode === 'radio') {
     var fn = COMMS_RADIO_FN[kind];
     if (fn) SoundFX[fn](0);
   } else {
     SoundFX.commsOn = $('commsChk').checked;   // AN/AUS wie im Spiel
+    opts.fx = $('fxChk').checked;              // Funk-Rahmen um die Stimme
     SoundFX.announce(kind, opts);
   }
   refreshVoiceInfo();
