@@ -420,11 +420,248 @@ const MUSIC_TRACKS = {
       }
     },
   },
+
+  /* ---------- Track-Nachbauten der hochgeladenen MP3s (Stil reinterpretiert)
+     Hörbar auf audio-test.html und per Musik-Button im Spiel — sie stehen
+     im Wechsel-Zyklus (MUSIC_VARIANTS). ---------- */
+
+  /* Nachbau „my grill1" → „Grillmeister": dunkler Bass-Groove mit F#-Pedal
+     (98 BPM, A-Moll, Bass wandert G2 A2 A#2 D3 F2), Dm-Arpeggio-Melodie.
+     Zwei Takte dunklesIntro, dann Groove; ab Takt 11 bricht der Sound auf
+     (wie im Original: Mitten hell, hohes Glimmern), der letzte Takt fährt
+     zurück ins Dunkle. 16 Takte = 64 Steps. */
+  grillmeister: {
+    name: 'Grillmeister',
+    bpm: 98, div: 4, len: 64,
+    play(self, step, t, spb) {
+      const bar = (step / 4) | 0;
+      const inBar = step % 4;
+      const bright = bar >= 11; // helle 2. Haelfte wie im Original
+      // Bass: G2 A2 A#2 D3 F2 je Takt (wie im Original), dunkler 2-Takt-Einstieg
+      const bassNotes = [43, 45, 46, 50, 41, 46, 45, 43];
+      const bass = bar < 2 ? 43 : bassNotes[bar - 2];
+      const roots = [45, 41, 46, 43]; // A2 F2 A#2 G2 — harmony roots
+      if (bar >= 2) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(bass), dur: spb * 3.4, gain: 0.22, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      if (bar < 2) { // dunklesIntro: tiefe Drone + kalter Pad
+        if (step === 0) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(33), dur: 4.5, gain: 0.12, attack: 1.2, dest: self.musicGain, time: t });
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(57), dur: 4.3, gain: 0.035, attack: 1.0, dest: self.musicGain, time: t });
+        }
+      } else if (inBar === 0) { // Pad-Schleier pro Takt (dunkel bzw. hell)
+        const ch = roots[(bar - 2) % 4];
+        const vo = bright ? [ch + 12, ch + 15, ch + 19] : [ch, ch + 3, ch + 7];
+        for (let i = 0; i < vo.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(vo[i]), dur: 2.3, gain: bright ? 0.03 : 0.04, attack: 0.5, dest: self.musicGain, time: t });
+        }
+      }
+      // Trommeln: Kick 1 & 3, Snare 2 & 4, Achtel-Hats ab dem Groove
+      if (bar >= 2 && (inBar === 0 || inBar === 2)) {
+        self._tone({ type: 'sine', freq: 128, slideTo: 42, dur: 0.09, gain: 0.24, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (bar >= 2 && (inBar === 1 || inBar === 3)) {
+        self._noise({ filterType: 'highpass', filterFreq: 1900, dur: 0.08, gain: 0.085, dest: self.musicGain, time: t });
+      }
+      if (bar >= 2 && step % 2 === 0) {
+        self._noise({ filterType: 'highpass', filterFreq: bright ? 7800 : 6800, dur: 0.022, gain: bright ? 0.042 : 0.036, dest: self.musicGain, time: t });
+      }
+      // Dm-Arpeggio-Melodie (A4 D5 F5 A5) mit F#-Pedal — je Takt eine Note
+      const arp = [69, 74, 77, 81];
+      if (bar >= 2 && inBar === 1) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(66), dur: 0.4, gain: 0.045, attack: 0.008, dest: self.musicGain, time: t });
+      }
+      if (bar >= 2 && inBar === 2) {
+        const note = bright ? arp[((bar - 11) % 4 + 4) % 4] : (bar % 2 === 0 ? 77 : 69);
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.7, gain: 0.075, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.3, gain: 0.028, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      }
+      // Helle 2. Haelfte: A#-Schimmer + hohes Glimmern (wie das Original-„Aufbluhen")
+      if (bright && inBar === 3) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(79), dur: 0.5, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      if (bright && bar % 2 === 1 && inBar === 3) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(88), dur: 0.45, gain: 0.026, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      // Letzter Takt: Ausklang ins Dunkle — Sweep + A5-Glow
+      if (bar === 15) {
+        if (inBar === 0) {
+          self._noise({ filterType: 'highpass', filterFreq: 250, filterTo: 5200, dur: 1.5, gain: 0.04, dest: self.musicGain, time: t });
+        }
+        if (inBar === 2) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(81), dur: 0.7, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t });
+        }
+      }
+    },
+  },
+
+  /* Nachbau „my grill2" → „Grillparty": Four-on-the-floor-Aufbau in D-Moll
+     (94 BPM, Dm Gm C F Am) — F4-Pedal-Riff ueber 4 Takte, dann Groove mit
+     Achtel-Bass, Melodie klettert von A4 bis D6/A5, laenger Build mit
+     Riser + D6-Stichen, letzter Takt faellt zurueck. 8 Takte = 32 Steps. */
+  grillparty: {
+    name: 'Grillparty',
+    bpm: 94, div: 4, len: 32,
+    play(self, step, t, spb) {
+      const bar = (step / 4) | 0;
+      const inBar = step % 4;
+      const ci = (bar + 1) % 4;
+      const chords = [[55, 58, 62, 67], [60, 65, 69, 72], [55, 60, 64, 67], [57, 60, 64, 69]]; // Dm Gm C F
+      const roots = [38, 43, 36, 41]; // D2 G2 C2 F2
+      // F4-Pedal-Riff: Note auf jeder Note der ersten 4 Takte (wie im Original)
+      if (bar < 4) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(65), dur: 0.4, gain: 0.06, attack: 0.008, dest: self.musicGain, time: t });
+      }
+      if (inBar === 0) {
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 2.5, gain: 0.04, attack: 0.5, dest: self.musicGain, time: t });
+        }
+        if (bar >= 4) { // Bass ab dem Groove: Achtel, Oktav-Sprung am Taktende
+          self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci]), dur: spb * 3.2, gain: 0.22, attack: 0.012, dest: self.musicGain, time: t });
+          self._tone({ type: 'sine', freq: self._freqFromMidi(roots[ci] + 12), dur: spb * 1.4, gain: 0.12, attack: 0.008, dest: self.musicGain, time: t + spb * 2 });
+        }
+      }
+      if (bar >= 4 && step % 4 === 0) { // Four-on-the-floor-Kick
+        self._tone({ type: 'sine', freq: 128, slideTo: 42, dur: 0.09, gain: 0.25, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (bar >= 4 && (inBar === 1 || inBar === 3)) { // weiche Snare
+        self._noise({ filterType: 'highpass', filterFreq: 1900, dur: 0.08, gain: 0.085, dest: self.musicGain, time: t });
+      }
+      if (bar >= 4 && step % 2 === 0) { // Achtel-Hats
+        self._noise({ filterType: 'highpass', filterFreq: step % 4 === 2 ? 7600 : 6800, dur: 0.022, gain: step % 4 === 2 ? 0.05 : 0.036, dest: self.musicGain, time: t });
+      }
+      // Melodie: kletternde Achtel-Figur (A4 D5 F5 A5 → D6/A5-Hoehepunkt)
+      const climb = [69, 74, 77, 81];
+      if (bar >= 4 && step % 2 === 0) {
+        const e = (step / 2) | 0; // Achtel-Index im 4-Takt-Muster
+        const hi = e >= 12;
+        const note = hi ? (e % 2 === 0 ? 81 : 86) : climb[e % 4];
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.4, gain: hi ? 0.07 : 0.06, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(note), dur: spb * 1.1, gain: 0.026, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      }
+      // Build im letzten Takt: D6-Stiche + Riser Richtung Loop-Schleife
+      if (bar === 7) {
+        if (inBar % 2 === 0) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(86), dur: 0.5, gain: 0.045, attack: 0.01, dest: self.musicGain, time: t });
+        }
+        if (step === 28) {
+          self._noise({ filterType: 'highpass', filterFreq: 300, filterTo: 6200, dur: spb * 4, gain: 0.045, dest: self.musicGain, time: t });
+        }
+      }
+    },
+  },
+
+  /* Nachbau „Amour Sur Les Rails" → „Amour Sur Les Rails": Ballade in G-Moll
+     (82 BPM, Gm Eb Bb Cm) — erste Haelfte hell (Glöckchen D5/A5/D6), ab
+     Takt 5 dunkler (tiefe Pads, G4-Figur), G2-C2-A1-Wanderbass. 8 Takte =
+     32 Steps; der letzte Takt laesst die Bahn ausklingen. */
+  amour: {
+    name: 'Amour Sur Les Rails',
+    bpm: 82, div: 4, len: 32,
+    play(self, step, t, spb) {
+      const bar = (step / 4) | 0;
+      const inBar = step % 4;
+      const ci = bar % 4;
+      const dark = bar >= 4; // zweite Haelfte dunkler (wie im Original)
+      const chords = [[55, 58, 62, 67], [51, 55, 58, 63], [58, 62, 65, 70], [51, 55, 58, 63]]; // Gm Eb Bb Eb
+      const roots = [43, 39, 34, 34]; // G2 Eb2 Bb1 Bb1
+      const walk = [43, 36, 33, 38, 43, 36, 33, 29]; // G2 C2 A1 F1 (Wanderbass)
+      if (bar === 0 && step === 0) { // Fade-in wie im Original: weicher Einstieg
+        self._tone({ type: 'sine', freq: self._freqFromMidi(31), dur: 3.5, gain: 0.10, attack: 1.5, dest: self.musicGain, time: t });
+      }
+      if (inBar === 0) {
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 2.9, gain: dark ? 0.032 : 0.042, attack: 0.6, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(dark ? roots[ci] - 12 : roots[ci]), dur: spb * 6, gain: 0.16, attack: 0.2, dest: self.musicGain, time: t });
+      }
+      if (inBar === 2) { // Wanderbass: G2 C2 A1 F1 ueber 2 Takte
+        self._tone({ type: 'sine', freq: self._freqFromMidi(walk[(bar % 8)]), dur: spb * 2.2, gain: 0.13, attack: 0.02, dest: self.musicGain, time: t });
+      }
+      if (step % 8 === 0) { // weicher Kick auf den Haeften
+        self._tone({ type: 'sine', freq: 110, slideTo: 38, dur: 0.11, gain: 0.16, attack: 0.004, dest: self.musicGain, time: t });
+      }
+      if (step % 8 === 4) { // zartes Schwingen
+        self._noise({ filterType: 'highpass', filterFreq: 7200, dur: 0.05, gain: 0.028, dest: self.musicGain, time: t });
+      }
+      // Glöckchen-Melodie: hell (D5 A5 D6) bzw. dunkel (G4-Figur)
+      if (!dark) {
+        const bell = { 3: 74, 7: 81, 11: 86, 15: 70, 19: 81, 23: 86, 27: 70 };
+        if (bell[step] != null) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(bell[step]), dur: 0.9, gain: 0.075, attack: 0.01, dest: self.musicGain, time: t });
+          self._tone({ type: 'sine', freq: self._freqFromMidi(bell[step]), dur: 0.7, gain: 0.026, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+        }
+      } else {
+        const fig = { 17: 67, 20: 70, 23: 67, 26: 65, 29: 62 };
+        if (fig[step] != null) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(fig[step]), dur: spb * 2.2, gain: 0.06, attack: 0.02, dest: self.musicGain, time: t });
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(fig[step]), dur: spb * 1.8, gain: 0.022, attack: 0.02, dest: self.musicGain, time: t + spb * 3 });
+        }
+      }
+      // Letzter Takt: Ausklang — D5-Glow + langer Pad-Schwanz
+      if (bar === 7 && inBar === 1) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(74), dur: 1.2, gain: 0.05, attack: 0.02, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(55), dur: 2.6, gain: 0.035, attack: 0.8, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
+  /* Nachbau „Doin it Right" → „Doin It Right": treibender Rock-Groove in
+     F#-Moll/F#-Dur (88.5 BPM, F#m D#m C# B) — der Original-Bass bleibt auf
+     A1 (4 Schlaege) → C2 (2) → F1 (4) → C2 (2), dazu dunkler Sawtooth-Bass,
+     getragene Moll-Pads, sparse Hoehen-Sprenkel (E6/F#6/C#6). 8 Takte =
+     32 Steps; der letzte Takt ist der Build Richtung Schleife. */
+  right: {
+    name: 'Doin It Right',
+    bpm: 88.5, div: 4, len: 32,
+    play(self, step, t, spb) {
+      const bar = (step / 4) | 0;
+      const inBar = step % 4;
+      const ci = bar % 4;
+      const chords = [[54, 57, 61, 66], [51, 54, 58, 63], [49, 53, 56, 61], [50, 54, 57, 62]]; // F#m D#m C#m B
+      // Original-Bass: A1 auf Schlag 1-4, C2 auf 5-6, F1 auf 7-10, C2 auf 11-12
+      const bassN = (inBar <= 1) ? 33 : (inBar === 2) ? 36 : (inBar <= 3) ? 29 : 36;
+      self._tone({ type: 'sawtooth', freq: self._freqFromMidi(bassN), dur: spb * 0.9, gain: 0.24, attack: 0.008, dest: self.musicGain, time: t });
+      if (inBar === 0) { // getragener Pad + dunkler Sub
+        const ch = chords[ci];
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: 2.6, gain: 0.032, attack: 0.55, dest: self.musicGain, time: t });
+        }
+        self._tone({ type: 'sine', freq: self._freqFromMidi(30), dur: spb * 7, gain: 0.14, attack: 0.1, dest: self.musicGain, time: t }); // F#1-Dark-Drone
+      }
+      if (inBar === 0 || inBar === 2) { // Kick auf Schlag 1 & 3
+        self._tone({ type: 'sine', freq: 128, slideTo: 42, dur: 0.09, gain: 0.26, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (inBar === 1 || inBar === 3) { // Snare auf Schlag 2 & 4
+        self._noise({ filterType: 'highpass', filterFreq: 1900, dur: 0.08, gain: 0.09, dest: self.musicGain, time: t });
+      }
+      // 16tel-Hats (das Original hat dichte Hats), Off-Beat betont
+      self._noise({ filterType: 'highpass', filterFreq: step % 2 === 0 ? 6800 : 7800, dur: 0.018, gain: step % 4 === 2 ? 0.034 : 0.026, dest: self.musicGain, time: t });
+      // Sparse Hoehen-Sprenkel (E6/F#6/C#6) — nur gegen Ende des Musters
+      const spark = { 28: 88, 30: 90 };
+      if (spark[step] != null) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(spark[step]), dur: 0.5, gain: 0.03, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      // Build im letzten Takt: Snare-16tel-Lauf + Riser
+      if (bar === 7) {
+        if (inBar >= 2) {
+          self._noise({ filterType: 'highpass', filterFreq: 2300, dur: 0.05, gain: 0.04 + (inBar - 2) * 0.015, dest: self.musicGain, time: t });
+        }
+        if (step === 30) {
+          self._noise({ filterType: 'highpass', filterFreq: 350, filterTo: 5800, dur: spb * 2, gain: 0.04, dest: self.musicGain, time: t });
+        }
+      }
+    },
+  },
 };
 
 // Reihenfolge = Wechsel-Reihenfolge ueber den Musik-Button
-// (3 Gameplay-Tracks + Nachtfunk + Intro; im Hauptmenü bleibt „Intro" der Start-Track)
-const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC', 'menufunk', 'startintro'];
+// (3 Gameplay-Tracks + Nachtfunk + Intro + die 4 MP3-Nachbauten; im
+// Hauptmenü bleibt „Intro" der Start-Track)
+const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC', 'menufunk', 'startintro',
+  'grillmeister', 'grillparty', 'amour', 'right'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
@@ -447,12 +684,12 @@ const COMMS_STATIC = 0.028;  // Statik-Bett unter der Stimme (sehr zurueckhalten
 // Wiederholung einen winzigen Pitch-Jitter (+/-1,5 %) gegen den
 // Roboter-Effekt bei mehrfachen gleichen Ansagen.
 const VOICE_LINES = {
-  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.12, pitch: 1.2 },
-  wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: 1.0 },
-  hit:    { text: function (o) { return 'Flugzeug zerstört! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: 0.96 },
-  over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: 0.72 },
-  record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 1.32 },
-  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.05 },
+  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.12, pitch: -5.0 },
+  wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: -5.0 },
+  hit:    { text: function (o) { return 'Flugzeug kaputt! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: -5.0 },
+  over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: -5.0 },
+  record: { text: 'Neuer Rekord!', rate: 1.06, pitch: -5.0 },
+  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: -5.0 },
 };
 
 // Ereignis -> Radiomotiv-Methode (wird bei Ansagen AN gespielt)
