@@ -1189,6 +1189,8 @@ class Enemy {
     this.hoverY = rand(70, 230);
     this.flash = 0;
     this.faceAng = Math.PI / 2;  // Blickrichtung (für Kamikaze-Nase)
+    this.aimAng = Math.PI / 2;   // Rohr-Zielwinkel (Schütze: Canon folgt Spieler)
+    this.muzzle = 0;             // Mündungsblitz (1 = frisch gefeuert, läuft ab)
     this.dead = false;
   }
 
@@ -1209,6 +1211,7 @@ class Enemy {
   update(dt, game) {
     this.t += dt;
     if (this.flash > 0) this.flash -= dt * 5;
+    if (this.muzzle > 0) this.muzzle -= dt * 5;
     const p = game.player;
 
     switch (this.pattern) {
@@ -1222,6 +1225,8 @@ class Enemy {
       case 'hover':
         if (this.y < this.hoverY) this.y += this.speed * dt;
         else this.x += Math.sin(this.t * 1.5 + this.phase) * this.speed * 0.7 * dt;
+        // Doppellauf folgt optisch dem Spieler (entspricht fireAt-Verhalten)
+        if (p && !p.dead) this.aimAng = angleTo(this.x, this.y + this.r * 0.4, p.x, p.y);
         break;
       case 'home': {
         const sp = this.speed * clamp(1 + this.t * 0.15, 1, 2.2);
@@ -1240,6 +1245,7 @@ class Enemy {
       this.fireTimer -= dt;
       if (this.fireTimer <= 0 && this.y > 10 && this.y < CONFIG.H - 120 && p && !p.dead) {
         this.fireTimer = this.fireCd * rand(0.8, 1.2);
+        this.muzzle = 1;
         if (this.type === 'heavy') this.fireSpread(game, p);
         else this.fireAt(game, p.x, p.y, 220);
       }
@@ -1289,14 +1295,65 @@ class Enemy {
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.beginPath(); ctx.arc(0, r * 0.25, r * 0.2, 0, TAU); ctx.fill();
     } else if (this.type === 'shooter') {
-      ctx.fillStyle = col;
+      // Artillerie-Schütze: goldgepanzerter Rumpf, Doppellauf folgt dem
+      // Spieler, Lade-Glühen vor dem Schuss, Mündungsblitz danach,
+      // Scan-Visier + Hover-Jets an den hinteren Ecken
+      const charge = this.fireCd > 0 ? clamp(1 - this.fireTimer / (this.fireCd * 0.4), 0, 1) : 0;
+
+      // Hover-Jets: zwei kleine additive Schimmer-Pulse an den hinteren Ecken
+      const jet = 0.3 + 0.25 * (0.5 + 0.5 * Math.sin(this.t * 21 + this.phase));
+      glowCircle(ctx, -r * 0.62, -r * 0.62, r * 0.28, 'rgba(255,209,102,0.55)', jet);
+      glowCircle(ctx, r * 0.62, -r * 0.62, r * 0.28, 'rgba(255,209,102,0.55)', jet);
+
+      // Rumpf mit Vertical-Gradient (oben hell → unten dunkel) + Outline
+      const hg = ctx.createLinearGradient(0, -r, 0, r);
+      hg.addColorStop(0, this.flash > 0 ? '#ffffff' : '#ffedb0');
+      hg.addColorStop(1, this.flash > 0 ? '#dfe6ee' : '#c8862a');
+      ctx.fillStyle = hg;
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
       poly(ctx, [[r, 0], [r * 0.5, r * 0.85], [-r * 0.5, r * 0.85], [-r, 0], [-r * 0.5, -r * 0.85], [r * 0.5, -r * 0.85]]);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(20,20,30,0.9)';
-      ctx.fillRect(-3, r * 0.4, 6, r * 0.7); // Rohr
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, TAU); ctx.fill();
+
+      // Panzerung: kleinere innere Facette in dunklerem Ton (Lagen-Look)
+      ctx.fillStyle = this.flash > 0 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.10)';
+      poly(ctx, [[r * 0.7, 0], [r * 0.35, r * 0.6], [-r * 0.35, r * 0.6], [-r * 0.7, 0], [-r * 0.35, -r * 0.6], [r * 0.35, -r * 0.6]]);
+      ctx.fill();
+
+      // Scan-Visier: dunkler Schlitz mit orangem Schimmer + wanderndem Punkt
+      ctx.fillStyle = 'rgba(24,18,10,0.9)';
+      ctx.fillRect(-r * 0.5, -r * 0.52, r, r * 0.3);
+      ctx.fillStyle = 'rgba(255,140,60,0.5)';
+      ctx.fillRect(-r * 0.42, -r * 0.44, r * 0.84, r * 0.14);
+      const scanX = Math.sin(this.t * 2.2 + this.phase) * r * 0.32;
+      glowCircle(ctx, scanX, -r * 0.37, r * 0.26, 'rgba(255,160,70,0.9)', 0.5);
+      ctx.fillStyle = '#fff3e0';
+      ctx.beginPath(); ctx.arc(scanX, -r * 0.37, r * 0.11, 0, TAU); ctx.fill();
+
+      // Doppellauf-Canon: Rotation folgt dem Zielwinkel, Rückstoß beim Schuss
+      ctx.save();
+      ctx.rotate(this.aimAng - Math.PI / 2);
+      ctx.translate(0, -this.muzzle * r * 0.12);
+      ctx.fillStyle = this.flash > 0 ? '#eef2f6' : '#8a5f1d';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,237,176,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(26,21,14,0.95)';
+      ctx.fillRect(-r * 0.32, r * 0.05, r * 0.22, r * 0.72);
+      ctx.fillRect(r * 0.1, r * 0.05, r * 0.22, r * 0.72);
+      // Mündungsbremsen
+      ctx.fillStyle = 'rgba(70,56,30,0.95)';
+      ctx.fillRect(-r * 0.38, r * 0.62, r * 0.34, r * 0.2);
+      ctx.fillRect(r * 0.04, r * 0.62, r * 0.34, r * 0.2);
+      // Lade-Glühen: Spitzen glühen additive, bevor gefeuert wird
+      if (charge > 0) {
+        glowCircle(ctx, -r * 0.21, r * 0.8, r * 0.28, 'rgba(255,170,80,0.9)', charge * 0.6);
+        glowCircle(ctx, r * 0.21, r * 0.8, r * 0.28, 'rgba(255,170,80,0.9)', charge * 0.6);
+      }
+      // Mündungsblitz: kurzer heller Schlag auf beiden Läufen
+      if (this.muzzle > 0) {
+        glowCircle(ctx, -r * 0.21, r * 0.88, r * (0.28 + this.muzzle * 0.25), 'rgba(255,240,200,0.95)', this.muzzle * 0.85);
+        glowCircle(ctx, r * 0.21, r * 0.88, r * (0.28 + this.muzzle * 0.25), 'rgba(255,240,200,0.95)', this.muzzle * 0.85);
+      }
+      ctx.restore();
     } else if (this.type === 'kamikaze') {
       // Nase zeigt in Flugrichtung (Nase zeichnen nach +y -> Rotation um -90°)
       ctx.rotate(this.faceAng - Math.PI / 2);

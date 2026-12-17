@@ -108,18 +108,73 @@ function drawDrohne(ctx, r, t) {
 
 /* ============================================================
    B — „Schütze“ (shooter)
-   Goldgelber Hexagon-Jäger mit Unterlaufrohr: pendelt in
-   zufälliger Höhe und feuert gezielte Energie-Kugeln
+   Goldgepanzerter Hexagon-Jäger: Doppellauf-Canon mit
+   Scan-Visier, Lade-Glühen und Mündungsblitz, Hover-Jets
+   an den hinteren Ecken; pendelt in zufälliger Höhe
    ============================================================ */
 function drawSchuetze(ctx, r, t) {
-  ctx.fillStyle = '#ffd166';
+  // Feuer-Zyklus deterministisch nachstellen: alle 1.7s ein Schuss —
+  // Lade-Glühen schwillt in den letzten 35% an, Mündungsblitz klingt ab
+  const ph = (t % 1.7) / 1.7;
+  const charge = ph > 0.65 ? (ph - 0.65) / 0.35 : 0;
+  const muzzle = ph < 0.12 ? 1 - ph / 0.12 : 0;
+  // Turm streift langsam seitlich (als folgte er einem unsichtbaren Ziel)
+  const aim = Math.PI / 2 + Math.sin(t * 0.9) * 0.35;
+
+  // Hover-Jets: zwei kleine additive Schimmer-Pulse an den hinteren Ecken
+  const jet = 0.3 + 0.25 * (0.5 + 0.5 * Math.sin(t * 21));
+  glowCircle(ctx, -r * 0.62, -r * 0.62, r * 0.28, 'rgba(255,209,102,0.55)', jet);
+  glowCircle(ctx, r * 0.62, -r * 0.62, r * 0.28, 'rgba(255,209,102,0.55)', jet);
+
+  // Rumpf mit Vertical-Gradient (oben hell → unten dunkel) + Outline
+  const hg = ctx.createLinearGradient(0, -r, 0, r);
+  hg.addColorStop(0, '#ffedb0');
+  hg.addColorStop(1, '#c8862a');
+  ctx.fillStyle = hg;
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
   poly(ctx, [[r, 0], [r * 0.5, r * 0.85], [-r * 0.5, r * 0.85], [-r, 0], [-r * 0.5, -r * 0.85], [r * 0.5, -r * 0.85]]);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(20,20,30,0.9)';
-  ctx.fillRect(-r * 0.075, r * 0.4, r * 0.15, r * 0.7);   // Rohr
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, TAU); ctx.fill();
+
+  // Panzerung: kleinere innere Facette in dunklerem Ton (Lagen-Look)
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  poly(ctx, [[r * 0.7, 0], [r * 0.35, r * 0.6], [-r * 0.35, r * 0.6], [-r * 0.7, 0], [-r * 0.35, -r * 0.6], [r * 0.35, -r * 0.6]]);
+  ctx.fill();
+
+  // Scan-Visier: dunkler Schlitz mit orangem Schimmer + wanderndem Punkt
+  ctx.fillStyle = 'rgba(24,18,10,0.9)';
+  ctx.fillRect(-r * 0.5, -r * 0.52, r, r * 0.3);
+  ctx.fillStyle = 'rgba(255,140,60,0.5)';
+  ctx.fillRect(-r * 0.42, -r * 0.44, r * 0.84, r * 0.14);
+  const scanX = Math.sin(t * 2.2) * r * 0.32;
+  glowCircle(ctx, scanX, -r * 0.37, r * 0.26, 'rgba(255,160,70,0.9)', 0.5);
+  ctx.fillStyle = '#fff3e0';
+  ctx.beginPath(); ctx.arc(scanX, -r * 0.37, r * 0.11, 0, TAU); ctx.fill();
+
+  // Doppellauf-Canon: streift langsam, Rückstoß + Blitz beim Zyklus-Anfang
+  ctx.save();
+  ctx.rotate(aim - Math.PI / 2);
+  ctx.translate(0, -muzzle * r * 0.12);
+  ctx.fillStyle = '#8a5f1d';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,237,176,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(26,21,14,0.95)';
+  ctx.fillRect(-r * 0.32, r * 0.05, r * 0.22, r * 0.72);
+  ctx.fillRect(r * 0.1, r * 0.05, r * 0.22, r * 0.72);
+  // Mündungsbremsen
+  ctx.fillStyle = 'rgba(70,56,30,0.95)';
+  ctx.fillRect(-r * 0.38, r * 0.62, r * 0.34, r * 0.2);
+  ctx.fillRect(r * 0.04, r * 0.62, r * 0.34, r * 0.2);
+  // Lade-Glühen: Spitzen glühen additive, bevor gefeuert wird
+  if (charge > 0) {
+    glowCircle(ctx, -r * 0.21, r * 0.8, r * 0.28, 'rgba(255,170,80,0.9)', charge * 0.6);
+    glowCircle(ctx, r * 0.21, r * 0.8, r * 0.28, 'rgba(255,170,80,0.9)', charge * 0.6);
+  }
+  // Mündungsblitz: kurzer heller Schlag auf beiden Läufen
+  if (muzzle > 0) {
+    glowCircle(ctx, -r * 0.21, r * 0.88, r * (0.28 + muzzle * 0.25), 'rgba(255,240,200,0.95)', muzzle * 0.85);
+    glowCircle(ctx, r * 0.21, r * 0.88, r * (0.28 + muzzle * 0.25), 'rgba(255,240,200,0.95)', muzzle * 0.85);
+  }
+  ctx.restore();
 }
 
 /* ============================================================
@@ -277,7 +332,7 @@ const GEGNER = [
   { id: 'A', name: 'Drohne', fn: drawDrohne, r: 38,
     desc: 'Smaragdgrüne Aufklärungs-Drohne mit geschlossener Pfeil-Silhouette, Gradienten-Rumpf, pulsierendem Sensorauge und Ionen-Schimmer am Heck: bankt in die Schlangenlinie hinein und fällt ohne Waffe herab. Schnell und zahlreich — mit nur 2 HP schnell erledigt.' },
   { id: 'B', name: 'Schütze', fn: drawSchuetze, r: 40,
-    desc: 'Goldgelber Hexagon-Jäger mit Unterlaufrohr: pendelt in zufälliger Höhe seitlich und feuert in regelmäßigen Abständen gezielte Energie-Kugeln auf den Spieler.' },
+    desc: 'Goldgepanzerter Hexagon-Jäger: der Doppellauf-Canon folgt dem Spieler, Lade-Glühen kündigt jeden Schuss an — dazwischen pendelt er seitlich in zufälliger Höhe. Mit Scan-Visier und Hover-Jets.' },
   { id: 'C', name: 'Kamikaze', fn: drawKamikaze, r: 36,
     desc: 'Blutroter Kamikaze-Jäger: verfolgt den Spieler mit zunehmender Beschleunigung und dreht die Nase in die Flugrichtung. Ohne Waffe — gefährlich allein durch den Aufprall.' },
   { id: 'D', name: 'Schwerer Jäger', fn: drawSchwerer, r: 50,
