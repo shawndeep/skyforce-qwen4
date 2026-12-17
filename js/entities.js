@@ -1254,12 +1254,40 @@ class Enemy {
     ctx.translate(this.x, this.y);
 
     if (this.type === 'drone') {
-      ctx.fillStyle = col;
+      // Aufklärungs-Drohne: geschlossener Pfeil-Rumpf mit gepfeilten Flügeln;
+      // bankt in die Sinus-Kurve hinein (Nase zeigt in Richtung der
+      // horizontalen Bewegung — vx ∝ cos(t*2+phase))
+      ctx.rotate(-Math.cos(this.t * 2 + this.phase) * 0.3);
+
+      // Triebwerksschimmer am Heck — ionFlame wächst vom Anker aus nach -y,
+      // exakt in die Schweifrichtung hinter der abwärts fliegenden Drohne
+      ionFlame(ctx, 0, -r * 0.7, r * 0.55, r * 0.26, '#eaffff', 'rgba(138,255,193,0.8)');
+
+      // Rumpf-Silhouette (eine zusammenhängende Form): Nase unten, seitliche
+      // Pfeilflügel, Heck-Flossen mit Ausschnitt — Vertical-Gradient füllt
+      const hg = ctx.createLinearGradient(0, -r, 0, r);
+      hg.addColorStop(0, this.flash > 0 ? '#ffffff' : '#c9ffe6');
+      hg.addColorStop(1, this.flash > 0 ? '#dfe6ee' : '#3aa776');
+      ctx.fillStyle = hg;
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
-      poly(ctx, [[0, r], [r * 0.85, 0], [0, -r], [-r * 0.85, 0]]);
+      poly(ctx, [
+        [0, r * 1.05], [r * 0.5, r * 0.3], [r * 1.15, -r * 0.3], [r * 0.5, -r * 0.45],
+        [r * 0.35, -r * 0.9], [0, -r * 0.6],
+        [-r * 0.35, -r * 0.9], [-r * 0.5, -r * 0.45], [-r * 1.15, -r * 0.3], [-r * 0.5, r * 0.3],
+      ]);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill();
+
+      // Facetten: helle Centrallinie + dunkles Chevron über die Flügel
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.95); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.moveTo(-r * 1.05, -r * 0.28); ctx.lineTo(0, r * 0.15); ctx.lineTo(r * 1.05, -r * 0.28); ctx.stroke();
+
+      // Pulsierendes Sensorauge (additiv glühend, „atmet“ Richtung Nase)
+      const pulse = 0.6 + 0.4 * Math.sin(this.t * 5 + this.phase);
+      glowCircle(ctx, 0, r * 0.25, r * (0.4 + pulse * 0.15), 'rgba(138,255,193,0.9)', 0.35 + pulse * 0.3);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath(); ctx.arc(0, r * 0.25, r * 0.2, 0, TAU); ctx.fill();
     } else if (this.type === 'shooter') {
       ctx.fillStyle = col;
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;

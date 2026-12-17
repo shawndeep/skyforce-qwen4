@@ -66,16 +66,44 @@ function ionFlame(ctx, x, y, len, w, core, outer, t, seed) {
 
 /* ============================================================
    A — „Drohne“ (drone)
-   Smaragdgrüner Kleinjäger in Rautenform, fällt ohne Waffe
-   in Schlangenlinien herab
+   Smaragdgrüne Aufklärungs-Drohne: geschlossener Pfeil-
+   Rumpf mit Vertical-Gradient, pulsierendem Sensorauge und
+   Ionen-Schimmer am Heck; bankt in die Schlangenlinie
+   hinein. Fällt ohne Waffe herab
    ============================================================ */
 function drawDrohne(ctx, r, t) {
-  ctx.fillStyle = '#8affc1';
+  // Banking in die Sinus-Kurve (wie im Spiel, hier deterministisch)
+  ctx.rotate(Math.sin(t * 2) * 0.3);
+
+  // Triebwerksschimmer am Heck — ionFlame wächst vom Anker aus nach -y,
+  // exakt in die Schweifrichtung hinter der abwärts fliegenden Drohne
+  ionFlame(ctx, 0, -r * 0.7, r * 0.55, r * 0.26, '#eaffff', 'rgba(138,255,193,0.8)', t, 1);
+
+  // Rumpf-Silhouette (eine zusammenhängende Form): Nase unten, seitliche
+  // Pfeilflügel, Heck-Flossen mit Ausschnitt — Vertical-Gradient füllt
+  const hg = ctx.createLinearGradient(0, -r, 0, r);
+  hg.addColorStop(0, '#c9ffe6');
+  hg.addColorStop(1, '#3aa776');
+  ctx.fillStyle = hg;
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
-  poly(ctx, [[0, r], [r * 0.85, 0], [0, -r], [-r * 0.85, 0]]);
+  poly(ctx, [
+    [0, r * 1.05], [r * 0.5, r * 0.3], [r * 1.15, -r * 0.3], [r * 0.5, -r * 0.45],
+    [r * 0.35, -r * 0.9], [0, -r * 0.6],
+    [-r * 0.35, -r * 0.9], [-r * 0.5, -r * 0.45], [-r * 1.15, -r * 0.3], [-r * 0.5, r * 0.3],
+  ]);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill();
+
+  // Facetten: helle Centrallinie + dunkles Chevron über die Flügel
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.95); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath(); ctx.moveTo(-r * 1.05, -r * 0.28); ctx.lineTo(0, r * 0.15); ctx.lineTo(r * 1.05, -r * 0.28); ctx.stroke();
+
+  // Pulsierendes Sensorauge (additiv glühend, „atmet“ Richtung Nase)
+  const pulse = 0.6 + 0.4 * Math.sin(t * 5);
+  glowCircle(ctx, 0, r * 0.25, r * (0.4 + pulse * 0.15), 'rgba(138,255,193,0.9)', 0.35 + pulse * 0.3);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(0, r * 0.25, r * 0.2, 0, TAU); ctx.fill();
 }
 
 /* ============================================================
@@ -247,7 +275,7 @@ function drawBossSchattensplitter(ctx, r, t) {
    ============================================================ */
 const GEGNER = [
   { id: 'A', name: 'Drohne', fn: drawDrohne, r: 38,
-    desc: 'Smaragdgrüner Kleinjäger in Rautenform: fällt ohne Waffe in Schlangenlinien herab. Schnell und zahlreich — mit nur 2 HP schnell erledigt.' },
+    desc: 'Smaragdgrüne Aufklärungs-Drohne mit geschlossener Pfeil-Silhouette, Gradienten-Rumpf, pulsierendem Sensorauge und Ionen-Schimmer am Heck: bankt in die Schlangenlinie hinein und fällt ohne Waffe herab. Schnell und zahlreich — mit nur 2 HP schnell erledigt.' },
   { id: 'B', name: 'Schütze', fn: drawSchuetze, r: 40,
     desc: 'Goldgelber Hexagon-Jäger mit Unterlaufrohr: pendelt in zufälliger Höhe seitlich und feuert in regelmäßigen Abständen gezielte Energie-Kugeln auf den Spieler.' },
   { id: 'C', name: 'Kamikaze', fn: drawKamikaze, r: 36,
