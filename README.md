@@ -1,6 +1,6 @@
 # Sky Force — Browser Remake
 
-Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScript + HTML5 Canvas. Kein Build, keine Abhängigkeiten, keine Assets — Grafik und Sound werden vollständig prozedural zur Laufzeit generiert.
+Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScript + HTML5 Canvas. Kein Build, keine Abhängigkeiten — Grafik und Sound werden vollständig prozedural zur Laufzeit generiert. Einzige Ausnahme: das Boss-Nebel-Bild (`assets/boss-nebula.webp`, NASA Roman-Weltraumteleskop, gemeinfrei).
 
 ## Spielen
 
@@ -37,6 +37,7 @@ Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 ## Aktuelle Features
 
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
+- **Boss-Nebel-Himmel:** Sobald die Boss-Warnung ertönt, blendet ein roter Emissionsnebel (Foto der NASA Roman-Raumteleskop-Aufnahme, gemeinfrei) weich in den Hintergrund — nach dem Bosssieg fährt der normale Nachthimmel wieder ein; der Nebel driftet langsam mit, die Sterne parallaxen darüber weiter
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: **Intro** im Hauptmenü, **Nachtfunk** in Pause + Shop, **5 wählbare Tracks** über den Musik-Button (3 Gameplay + Nachtfunk + Intro)
@@ -54,6 +55,7 @@ Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 - `js/waves.js` — Wellen-Direktor (Scheduling, Schwierigkeitskurve)
 - `js/upgrades.js` — persistente Meta-Upgrades
 - `js/audio.js` — Web-Audio-Synth (SFX + Musik); startet direkt beim Laden, sofern der Browser Autoplay erlaubt
+- `assets/boss-nebula.webp` — einziger Bild-Asset des Spiels: NASA-Bild (Roman-Weltraumteleskop, gemeinfrei); erscheint als Boss-Himmel mit weichem Cross-Fade und gespiegelter Kachel-Drift; lädt das Bild nicht, bleibt der prozedurale Himmel
 
 ## Versionierung
 
