@@ -10,12 +10,13 @@ Oder direkt online spielen: [**START**](https://shawndeep.github.io/skyforce-qwe
 
 Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
-## Galerien
+## Galerie + Audio Test 
 
-Zwei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
+Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
 
 - [**Jet-Varianten**](https://shawndeep.github.io/skyforce-qwen4/jet-varianten.html) —  alle Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
-- [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss „Schattensplitter", animiert mit Rauch- und Ionenflammen-Effekten
+- [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss, jeweils mit Beschreibung
+- [**Audio-Test**](https://shawndeep.github.io/skyforce-qwen4/audio-test.html) — alle Kommando-Funk-Ansagen des Spiels: Stimme + synthetisiertes Funk-Motiv, einzeln und als Sequenz testbar
 
 ## Steuerung
 
@@ -52,7 +53,7 @@ Zwei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 - `js/entities.js` — Bullet, Player, Enemy, Boss, Pickup
 - `js/waves.js` — Wellen-Direktor (Scheduling, Schwierigkeitskurve)
 - `js/upgrades.js` — persistente Meta-Upgrades
-- `js/audio.js` — Web-Audio-Synth (SFX + Musik); startet direkt beim Laden, sofern der Browser Autoplay erlaubt 
+- `js/audio.js` — Web-Audio-Synth (SFX + Musik); startet direkt beim Laden, sofern der Browser Autoplay erlaubt
 
 ## Versionierung
 

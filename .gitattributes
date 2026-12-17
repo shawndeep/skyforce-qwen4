@@ -1,3 +1,7 @@
 # Hook-Skripte muessen immer LF-Zeilenenden haben —
 # sh schlucken CRLF (z. B. "#!/bin/sh^M").
 .githooks/** text eol=lf
+
+# Gesamtes Repo einheitlich auf LF (Index + Working-Tree) —
+# unterdrueckt die "LF will be replaced by CRLF"-Warnung bei core.autocrlf=true.
+* text=auto eol=lf
