@@ -240,7 +240,7 @@ class Game {
     }
   }
 
-  // Musik-Track wechseln (Gameplay + Nachtfunk + Intro + MP3-Nachbauten) + gewählten Track kurz vorhören
+  // Musik-Track wechseln (3 Gameplay + Nachtfunk + Intro) + gewählten Track kurz vorhören
   cycleMusicTrack() {
     // Weiter vom Track, der gerade hörbar ist (im Menü: „Intro" oder die
     // laufende Vorschau) — der Button springt nie vom Angezeigten weg
