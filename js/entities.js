@@ -1499,6 +1499,7 @@ class Boss {
     this.maxHp = Math.round(CONFIG.BOSS_BASE_HP * (1 + (tier - 1) * 0.7));
     this.hp = this.maxHp;
     this.phase = 0;
+    this.rage = 0;         // visuelle Phasen-Eskalation (0..1, folgt phase geglättet)
     this.entering = true;
     this.attackTimer = 1.6;
     this.moveT = 0;
@@ -1650,6 +1651,8 @@ class Boss {
     this._smokeStep(dt);
     const f = this.hp / this.maxHp;
     this.phase = f > 0.66 ? 0 : (f > 0.33 ? 1 : 2);
+    // Visuelle Eskalation folgt der HP-Phase geglättet (0 = cyan, 1 = rotglühend)
+    this.rage += (this.phase * 0.5 - this.rage) * Math.min(1, dt * 1.5);
 
     if (this.entering) {
       this.y += 130 * dt;
@@ -1693,36 +1696,93 @@ class Boss {
     ctx.save();
     ctx.translate(this.x, this.y);
     const r = this.r;
-    const pulse = 0.6 + 0.4 * Math.sin(this.t * 6);
 
-    // Stealth-Flügel (eckig, fast schwarz, Cyan-Kantenlicht)
+    // Phasen-Eskalation: heat folgt der HP-Phase geglättet — die Akzente
+    // kippen von ruhigem Cyan über Orange zu rotglühend (Ziele 0/0.5/1)
+    const heat = this.rage;
+    let ar, ag, ab;
+    if (heat < 0.5) {                                  // Cyan -> Orange
+      const k = heat * 2;
+      ar = 53 + 202 * k; ag = 224 - 67 * k; ab = 255 - 162 * k;
+    } else {                                           // Orange -> Rotglut
+      const k = (heat - 0.5) * 2;
+      ar = 255; ag = 157 - 93 * k; ab = 93 - 45 * k;
+    }
+    const ACC = (a) => 'rgba(' + (ar | 0) + ',' + (ag | 0) + ',' + (ab | 0) + ',' + a + ')';
+    const ACCS = 'rgb(' + (ar | 0) + ',' + (ag | 0) + ',' + (ab | 0) + ')';
+
+    // Angriffs-Telegraph: in den letzten ~0,5s vor einer Salve flackern
+    // Kern + Düsenmäuler als einzige Vorwarnung
+    const tele = (!this.entering && this.attackTimer < 0.5) ? clamp(1 - this.attackTimer / 0.5, 0, 1) : 0;
+    const flick = tele > 0 ? (0.65 + 0.35 * Math.sin(this.t * 42)) : 1;
+
+    // Kern-Puls wird in höheren Phasen schneller + unruhige Turbulenz
+    const pulse = 0.6 + 0.4 * Math.sin(this.t * (6 + heat * 5));
+    const turb = heat * 0.18 * Math.sin(this.t * 23 + 1.7) * Math.sin(this.t * 11);
+
+    // Stealth-Flügel (eckig, fast schwarz, Akzent-Kantenlicht)
     const wg = ctx.createLinearGradient(0, -r, 0, r);
     wg.addColorStop(0, '#232b38');
     wg.addColorStop(1, '#101319');
     ctx.fillStyle = col || wg;
-    ctx.strokeStyle = 'rgba(53,224,255,0.4)'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ACC(0.4); ctx.lineWidth = 1.5;
     poly(ctx, [
       [0, -r * 0.95], [r * 1.5, r * 0.15], [r * 0.55, r * 0.35], [r * 0.3, r * 0.9],
       [0, r * 0.6], [-r * 0.3, r * 0.9], [-r * 0.55, r * 0.35], [-r * 1.5, r * 0.15],
     ]);
     ctx.fill(); ctx.stroke();
 
-    // Facetten-Linien
-    ctx.strokeStyle = 'rgba(53,224,255,0.18)'; ctx.lineWidth = 1;
+    // Kantenlicht-Schimmer: additive Strichel, die über die Vorderkanten laufen
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = ACC((0.1 + 0.07 * pulse).toFixed(3));
+    ctx.lineWidth = 2;
+    ctx.setLineDash([9, 26]);
+    ctx.lineDashOffset = -this.t * 60;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.93); ctx.lineTo(r * 1.46, r * 0.15);
+    ctx.moveTo(0, -r * 0.93); ctx.lineTo(-r * 1.46, r * 0.15);
+    ctx.stroke();
+    ctx.restore();
+
+    // Innere Panzer-Platte (dunklere Mittel-Fazette für den Lagen-Look)
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    poly(ctx, [
+      [0, -r * 0.6], [r * 0.6, r * 0.05], [r * 0.22, r * 0.26],
+      [0, r * 0.48], [-r * 0.22, r * 0.26], [-r * 0.6, r * 0.05],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = ACC(0.15); ctx.lineWidth = 1; ctx.stroke();
+
+    // Panel-Linien: Kiellinie, Flügel-Grat + zusätzliche Panzer-Nähte
+    ctx.strokeStyle = ACC(0.18); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.lineTo(0, r * 0.55); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-r * 1.35, r * 0.12); ctx.lineTo(0, -r * 0.35); ctx.lineTo(r * 1.35, r * 0.12); ctx.stroke();
+    ctx.strokeStyle = ACC(0.12);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.6, r * 0.05); ctx.lineTo(-r * 1.28, r * 0.14);
+    ctx.moveTo(r * 0.6, r * 0.05); ctx.lineTo(r * 1.28, r * 0.14);
+    ctx.moveTo(-r * 0.3, r * 0.27); ctx.lineTo(-r * 0.2, r * 0.7);
+    ctx.moveTo(r * 0.3, r * 0.27); ctx.lineTo(r * 0.2, r * 0.7);
+    ctx.stroke();
 
-    // Rücken-Wirbelfaden (Cyan-Glühen, pulsierend)
-    glowCircle(ctx, 0, -r * 0.1, r * 0.28 * (0.8 + pulse * 0.4), 'rgba(53,224,255,0.8)', 0.7);
-    ctx.strokeStyle = 'rgba(160,240,255,' + (0.5 + pulse * 0.4).toFixed(2) + ')';
+    // Rücken-Wirbelfaden (glüht, pulsiert — heißer + unruhiger mit der Phase,
+    // schwillt beim Angriff an und flackert)
+    const coreR = r * (0.28 + tele * 0.16) * (0.8 + pulse * 0.4 + turb);
+    glowCircle(ctx, 0, -r * 0.1, coreR, ACC(0.8), 0.7 + tele * 0.25 * flick);
+    ctx.strokeStyle = ACC((0.5 + pulse * 0.4).toFixed(2));
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.3); ctx.stroke();
 
-    // Sensor-Schlitz (rot, dezent)
+    // Sensor-Schlitz (rot) + Scan-Visier mit wanderndem Punkt (schneller mit Phase)
     ctx.fillStyle = 'rgba(255,80,80,' + (0.5 + pulse * 0.5).toFixed(2) + ')';
     ctx.fillRect(-r * 0.16, r * 0.42, r * 0.32, 4);
+    const scanX = Math.sin(this.t * (2.3 + heat * 1.8)) * r * 0.12;
+    glowCircle(ctx, scanX, r * 0.44, r * 0.13, 'rgba(255,150,120,0.9)', 0.55);
+    ctx.fillStyle = '#ffd9c9';
+    ctx.beginPath(); ctx.arc(scanX, r * 0.44, 1.7, 0, TAU); ctx.fill();
 
-    // 4 geschwenkte Düsen + Ionen-Flammen
+    // 4 geschwenkte Düsen + Ionen-Flammen (Mäuler glühen beim Angriff auf)
     for (const nz of this._nozzles()) {
       ctx.save();
       ctx.translate(nz.x, nz.y);
@@ -1734,12 +1794,14 @@ class Boss {
       ctx.fillStyle = '#0d1015';
       ctx.beginPath(); ctx.ellipse(0, -10, 10, 4.5, 0, 0, TAU); ctx.fill();
       ionFlame(ctx, 0, -11, r * 0.3, r * 0.16, '#eaffff', 'rgba(120,210,255,0.8)');
+      if (tele > 0) glowCircle(ctx, 0, -12, 9 + tele * 7, ACC(0.85), tele * 0.55 * flick);
       ctx.restore();
     }
 
-    // Cyan-Navi-Lichter an den Flügelspitzen (blinkend)
-    if (Math.sin(this.t * 4) > 0) {
-      ctx.fillStyle = '#35e0ff';
+    // Navi-Lichter an den Flügelspitzen (blinkend — Farbe folgt dem Akzent,
+    // Tempo steigt mit der Phase)
+    if (Math.sin(this.t * (4 + heat * 3)) > 0) {
+      ctx.fillStyle = ACCS;
       ctx.beginPath(); ctx.arc(-r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.arc(r * 1.45, r * 0.13, 3, 0, TAU); ctx.fill();
     }
