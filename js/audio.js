@@ -227,9 +227,8 @@ const MUSIC_TRACKS = {
     },
   },
 
-  /* ---------- Gameplay-Tracks (wählbar im Hauptmenü) ----------
-     Wechsel per "Musik"-Button; Auswahl liegt im Save
-     (save.musicTrack), Standard: actionA. Namen siehe name-Feld. */
+  /* ---------- Gameplay-Tracks (Teil der kontinuierlichen Playlist) ----------
+     Reihenfolge + Auto-Weiterschaltung: siehe MUSIC_PLAYLIST. Namen siehe name-Feld. */
 
   /* A — "Warm Flow": warmer Synthwave-Groove (104 BPM, Am7 Fmaj7 Cmaj7 G).
      Weicher Triangle-Bass, lange Pads, sparsame Melodie statt Dauer-Arpeggio.
@@ -434,6 +433,7 @@ const MUSIC_TRACKS = {
   fredagain: {
     name: 'Fred Again',
     bpm: 116, div: 4, len: 256,
+    gain: 1.3, // +30 % Lautstaerke — soll sich gegen die Playlist-Tracks durchsetzen
     play(self, step, t, spb) {
       const bar = (step / 16) | 0;     // Takt 0..15 — 16 Takte ~ 33 s
       const inBar = step % 16;
@@ -516,9 +516,13 @@ const MUSIC_TRACKS = {
   },
 };
 
-// Reihenfolge = Wechsel-Reihenfolge ueber den Musik-Button
-// (3 Gameplay-Tracks + Nachtfunk + Intro; im Hauptmenü bleibt „Intro" der Start-Track)
-const MUSIC_VARIANTS = ['actionA', 'actionB', 'actionC', 'menufunk', 'startintro'];
+/* Kontinuierliche Playlist: jeder Track läuft EINMAL durch, dann geht
+   automatisch der nächste weiter — nach dem letzten wieder von vorn.
+   „Intro" startet, „Fred Again" folgt auf Position 2. Boss- und
+   Game-Over-Tracks unterbrechen die Playlist; danach setzt sie am
+   unterbrochenen Punkt fort (siehe Sound.setMusicMode). Der Musik-Button
+   springt mit „skipToNext" sofort zum nächsten Track. */
+const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
@@ -569,6 +573,9 @@ class Sound {
     this._musicStep = 0;
     this._musicRunning = false;
     this._track = 'startintro'; // aktueller Musik-Track — Start: „Intro" im Hauptmenü
+    this._mode = 'playlist';  // 'playlist' = kontinuierlicher Flow (Track einmal, dann automatisch weiter)
+                              // 'single'   = ein Track wiederholt sich (Boss/Game-Over/Testseite)
+    this._playlistPos = 0;    // Index des aktuellen Tracks in MUSIC_PLAYLIST — fuer Fortsetzung nach Unterbrechung
     this._duck = 1;         // wirksamer Ducking-Faktor 0..1 (Minimum aller Quellen)
     this._duckExt = 1;      // aeussere Quelle (z. B. Hintergrund-Tab)
     this._duckComms = 1;    // Ansagen-Quelle (Stimme duckt die Musik)
@@ -1103,13 +1110,53 @@ class Sound {
     return MUSIC_BASE_GAIN * (def.gain || 1);
   }
 
-  // Track wechseln ('menu' | 'menufunk' | 'actionA/B/C' | 'boss' | 'gameover') — mit weichem Gain-Dip
+  // Einzelnen Track festlegen und wiederholen lassen (Modus 'single'). Wird von
+  // der Testseite genutzt; das Spiel steuert die Musik ueber setMusicMode().
   setTrack(name) {
-    if (!MUSIC_TRACKS[name] || name === this._track) return;
+    if (!MUSIC_TRACKS[name]) return;
+    this._mode = 'single'; // auch bei schon laufendem Track: Einzel-Modus erzwingen
+    if (name === this._track) return;
     this._track = name;
     if (!this.ctx || !this._musicRunning) return; // noch nicht entsperrt: startet bei unlock()
     this._musicStep = 0;
     this._nextNoteTime = this.ctx.currentTime + 0.08;
+    this._dipGain();
+  }
+
+  // Musik-Modus: 'playlist' = kontinuierlicher Flow ueber MUSIC_PLAYLIST (jeder
+  // Track einmal, dann automatisch der nächste). 'boss'/'gameover' = Unterbrechung
+  // — dieser Track wiederholt sich, bis zur Playlist zurückgewechselt wird (die
+  // setzt dann am unterbrochenen Punkt, also dem selben Playlist-Index, fort).
+  // Vom Spiel jeden Frame aufgerufen; ist idempotent.
+  setMusicMode(mode) {
+    if (mode === this._mode) return;
+    this._mode = (mode === 'playlist') ? 'playlist' : 'single';
+    const track = (mode === 'playlist')
+      ? (MUSIC_PLAYLIST[this._playlistPos] || 'startintro')
+      : mode; // 'boss' | 'gameover' sind zugleich Track-Namen
+    if (track === this._track) return;
+    this._track = track;
+    if (!this.ctx || !this._musicRunning) return; // noch nicht entsperrt: startet bei unlock()
+    this._musicStep = 0;
+    this._nextNoteTime = this.ctx.currentTime + 0.08;
+    this._dipGain();
+  }
+
+  // Musik-Button: sofort zum nächsten Track der Playlist springen
+  skipToNext() {
+    if (!MUSIC_PLAYLIST.length) return;
+    this._playlistPos = (this._playlistPos + 1) % MUSIC_PLAYLIST.length;
+    this._mode = 'playlist';
+    this._track = MUSIC_PLAYLIST[this._playlistPos];
+    if (!this.ctx || !this._musicRunning) return; // Track wird bei unlock() übernommen
+    this._musicStep = 0;
+    this._nextNoteTime = this.ctx.currentTime + 0.08;
+    this._dipGain();
+  }
+
+  // Weicher Gain-Dip für Track-Übergänge: kurz fast stumm, dann hochblenden
+  _dipGain() {
+    if (!this.ctx || !this.musicGain) return;
     try {
       const g = this.musicGain.gain;
       const now = this.ctx.currentTime;
@@ -1154,8 +1201,8 @@ class Sound {
 
   _scheduleMusic() {
     if (!this.ctx || !this._musicRunning) return;
-    const def = MUSIC_TRACKS[this._track] || MUSIC_TRACKS.menu;
-    const spb = 60 / def.bpm / def.div; // Länge eines Steps in Sekunden
+    let def = MUSIC_TRACKS[this._track] || MUSIC_TRACKS.menu;
+    let spb = 60 / def.bpm / def.div; // Länge eines Steps in Sekunden
     while (this._nextNoteTime < this.ctx.currentTime + 0.15) {
       const step = this._musicStep;
       // Sicherheitsnetz: ein kaputter Schritt darf den Loop niemals stoppen —
@@ -1164,7 +1211,21 @@ class Sound {
         def.play(this, step, this._nextNoteTime, spb);
       } catch (e) {}
       this._nextNoteTime += spb;
-      this._musicStep = (step + 1) % def.len;
+      const next = step + 1;
+      if (next < def.len) {
+        this._musicStep = next;
+      } else if (this._mode === 'playlist') {
+        // Track einmal durchgelaufen -> automatisch zum nächsten der Playlist
+        this._playlistPos = (this._playlistPos + 1) % MUSIC_PLAYLIST.length;
+        this._track = MUSIC_PLAYLIST[this._playlistPos];
+        this._musicStep = 0;
+        def = MUSIC_TRACKS[this._track] || MUSIC_TRACKS.menu;
+        spb = 60 / def.bpm / def.div;
+        this._dipGain(); // weicher Übergang zum nächsten Track
+      } else {
+        // Einzel-Track (Modus 'single'): Boss/Game-Over/Testseite wiederholen sich
+        this._musicStep = next % def.len;
+      }
     }
   }
 }

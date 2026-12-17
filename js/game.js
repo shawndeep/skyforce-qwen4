@@ -42,9 +42,6 @@ class Game {
     this.bannerDur = 1;
     this.shopFrom = 'menu';
 
-    // Musik-Vorschau nach einem Wechsel im Menü (Sekunden Restlaufzeit)
-    this._musicPreview = null;
-    this._musicPreviewT = 0;
     this._musicShownTrack = null; // zuletzt am Musik-Button angezeigter Track
 
     this._bindInput();
@@ -78,10 +75,10 @@ class Game {
       hiscore: typeof s.hiscore === 'number' && s.hiscore >= 0 ? Math.floor(s.hiscore) : 0,
       levels: (s.levels && typeof s.levels === 'object') ? s.levels : {},
       muted: !!s.muted,
-      // Musik-Track (Zyklus ueber den Musik-Button): 3 Gameplay-Tracks
-      // + 'menufunk' + 'startintro'; 'actionA' ist der Standard
-      musicTrack: (typeof s.musicTrack === 'string' && MUSIC_VARIANTS.indexOf(s.musicTrack) >= 0)
-        ? s.musicTrack : 'actionA',
+      // Hinweis: Der Musik-Track selbst liegt nicht mehr im Save — die Musik
+      // läuft als kontinuierliche Playlist (MUSIC_PLAYLIST in audio.js);
+      // der Musik-Button springt nur zum nächsten Track. Alte Saves mit
+      // musicTrack werden einfach ignoriert.
       // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
       jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'wildkatze',
       // Kommando-Ansagen: AN (Stimme + Funk) / AUS. Alte Saves kannten
@@ -220,38 +217,26 @@ class Game {
   _syncMusic() {
     // Ducking: Hintergrund-Tab stark (0.35); im Pause-Menü nur leicht (0.8 = 20 % leiser)
     SoundFX.setMusicDuck(document.hidden ? 0.35 : (this.state === 'paused' ? 0.8 : 1));
-    let track;
-    if (this.state === 'playing') {
-      track = (this.boss && !this.boss.dead) ? 'boss' : this.save.musicTrack;
-    } else if (this.state === 'gameover') {
-      track = 'gameover';
-    } else if (this.state === 'menu' && this._musicPreviewT > 0 && this._musicPreview) {
-      track = this._musicPreview; // kurze Vorschau direkt nach dem Wechsel im Hauptmenü
-    } else if (this.state === 'paused' || this.state === 'shop') {
-      track = 'menufunk'; // Pause + Shop: gediegener Nachtfunk-Groove
-    } else {
-      track = 'startintro'; // Hauptmenü: „Intro" als Start-Track
-    }
-    SoundFX.setTrack(track);
+    // Kontinuierliche Playlist: jeder Track läuft einmal, dann geht automatisch
+    // der nächste weiter (MUSIC_PLAYLIST in audio.js). Boss-Kampf und
+    // Game-Over unterbrechen die Playlist; danach setzt sie am unterbrochenen
+    // Punkt fort — setMusicMode('playlist') fährt mit SoundFX._playlistPos fort.
+    let mode = 'playlist';
+    if (this.state === 'playing' && this.boss && !this.boss.dead) mode = 'boss';
+    else if (this.state === 'gameover') mode = 'gameover';
+    SoundFX.setMusicMode(mode);
     // Label des Musik-Buttons mitziehen — er zeigt den Track, der gerade läuft
-    if (track !== this._musicShownTrack) {
-      this._musicShownTrack = track;
+    if (SoundFX._track !== this._musicShownTrack) {
+      this._musicShownTrack = SoundFX._track;
       this.ui.setMusicLabel();
     }
   }
 
-  // Musik-Track wechseln (3 Gameplay + Nachtfunk + Intro) + gewählten Track kurz vorhören
+  // Musik-Button: sofort zum nächsten Track der Playlist springen
   cycleMusicTrack() {
-    // Weiter vom Track, der gerade hörbar ist (im Menü: „Intro" oder die
-    // laufende Vorschau) — der Button springt nie vom Angezeigten weg
-    const cur = (this._musicPreviewT > 0 && this._musicPreview) ? this._musicPreview : 'startintro';
-    const i = MUSIC_VARIANTS.indexOf(cur);
-    const next = MUSIC_VARIANTS[(i + 1) % MUSIC_VARIANTS.length];
-    this.save.musicTrack = next;
-    Storage.set(CONFIG.SAVE_KEY, this.save);
     SoundFX.unlock();
-    this._musicPreview = next;
-    this._musicPreviewT = 10;       // ~10 s Vorschau, dann zurück zum Menü-Track
+    SoundFX.skipToNext();
+    this._musicShownTrack = SoundFX._track;
     this.ui.setMusicLabel();
   }
 
@@ -491,8 +476,7 @@ class Game {
     if (dt < 0) dt = 0;
 
     this.input.update();
-    this._syncMusic();   // Musik-Track + Ducking an den State koppeln
-    if (this._musicPreviewT > 0) this._musicPreviewT -= dt;
+    this._syncMusic();   // Musik-Modus + Ducking an den State koppeln
 
     // Hintergrund + Partikel laufen in allen States (Ambiente)
     const bgSpeed = this.state === 'playing' ? 1 : 0.45;

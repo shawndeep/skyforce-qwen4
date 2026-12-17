@@ -236,12 +236,10 @@ class UI {
     if (this.el.btnMuteMenu) this.el.btnMuteMenu.textContent = text;
   }
 
-  // Label des Musik-Wechsel-Buttons (nur Hauptmenü — in der Pause entfällt er):
-  // zeigt den Track, der gerade läuft — „Intro" als Start-Track oder die
-  // kurze Vorschau nach einem Wechsel
+  // Label des Musik-Buttons (nur Hauptmenü — in der Pause entfällt er):
+  // zeigt den Track, der gerade läuft (Playlist-Position oder Unterbrechung)
   setMusicLabel() {
-    const g = this.game;
-    const key = (g._musicPreviewT > 0 && g._musicPreview) ? g._musicPreview : 'startintro';
+    const key = SoundFX._track || 'startintro';
     const def = MUSIC_TRACKS[key];
     const name = (def && def.name) ? def.name : key;
     const text = 'Musik: ' + name;
