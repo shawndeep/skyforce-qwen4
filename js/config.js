@@ -41,7 +41,7 @@ const CONFIG = {
   // Wingman-Pickup: eigener Wurf, ausserhalb der Crate-Tabelle —
   // ein begleitender JPEG fliegt WINGMAN_DURATION Sekunden mit
   WINGMAN_CHANCE: 0.03,        // 3 % pro besiegtem Gegner
-  WINGMAN_DURATION: 120,       // s Flugzeit
+  WINGMAN_DURATION: 60,        // s Flugzeit (1 Minute)
   WINGMAN_FIRE_INTERVAL: 0.24, // s zwischen Salven
 
   // Punkte

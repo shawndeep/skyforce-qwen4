@@ -39,7 +39,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
 - **Boss-Nebel-Himmel:** Sobald die Boss-Warnung ertönt, dunkelt der Nachthimmel zuerst vollständig ins Schwarze („Dip to Black"), danach gleitet ein roter Emissionsnebel (Foto der NASA Roman-Raumteleskop-Aufnahme, gemeinfrei) in ~3 s langsam daraus hervor — nach dem Bosssieg versinkt er wieder im Schwarzen und der Nachthimmel kommt zurück; der Nebel driftet langsam mit, die Sterne parallaxen darüber weiter
-- **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet — plus der seltene **Wingman-Jet** (3 % Drop-Chance pro Gegner): ein zufälliger Freundes-Jet schließt sich für 2 Minuten der Formation an und feuert mit fester Stärke mit
+- **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet — plus der seltene **Wingman-Jet** (3 % Drop-Chance pro Gegner): ein zufälliger Freundes-Jet schließt sich für 1 Minute der Formation an und feuert mit fester Stärke mit — ein aktiver Schild macht seine Unverwundbarkeit sichtbar
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: **Intro** im Hauptmenü, **Nachtfunk** in Pause + Shop, **5 wählbare Tracks** über den Musik-Button (3 Gameplay + Nachtfunk + Intro)
 - **Kommando-Ansagen** mit Motiven und Ansagen bei **Boss-Warnung**, **Leben-Verlust**, **Game Over**, **neuem Rekord**, **Waffenlevel** und **Wingman-Deployment** 

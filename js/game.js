@@ -81,8 +81,9 @@ class Game {
       // läuft als kontinuierliche Playlist (MUSIC_PLAYLIST in audio.js);
       // der Musik-Button springt nur zum nächsten Track. Alte Saves mit
       // musicTrack werden einfach ignoriert.
-      // Spieler-Jet: 'wildkatze' (Standard) | 'falke' | 'nachtschatten' | 'medi' | 'donnerschlag'
-      jet: (typeof s.jet === 'string' && JET_ORDER.indexOf(s.jet) >= 0) ? s.jet : 'wildkatze',
+      // Spieler-Jet: Aktuell spielbar ist nur 'wildkatze' — alle übrigen
+      // sind gesperrt („noch nicht verfügbar“) und fallen auf Wildkatze zurück
+      jet: (typeof s.jet === 'string' && isJetUnlocked(s.jet)) ? s.jet : 'wildkatze',
       // Kommando-Ansagen: AN (Stimme + Funk) / AUS. Alte Saves kannten
       // commsMode ('voice'|'funk'|'both'|'off') — Migration: alles ausser
       // 'off' zaehlt als AN; frische Saves starten mit AN.
@@ -267,7 +268,9 @@ class Game {
     this.ui.setCommsLabel();
   }
 
-  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 5 Jets)
+  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 5 Jets).
+  // Gesperrte Jets sind nur Vorschau („noch nicht verfügbar“) —
+  // gespielt wird ausschließlich ein freigeschalteter Jet (s. getPlayableJet)
   cycleJet(dir) {
     const d = (dir < 0) ? -1 : 1;
     const i = JET_ORDER.indexOf(this.save.jet);
@@ -489,6 +492,8 @@ class Game {
   // Wingman-Pickup: zufälliger Freundes-Jet — ein bestehender Wingman
   // wird aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein
   _spawnWingman() {
+    // Bewusst alle 5 Jets: der Spieler fliegt nur Wildkatze, aber der
+    // Wingman-Pickup darf auch gesperrte Jets zufällig zeigen
     const id = pick(JET_ORDER);
     const skin = getJetSkin(id);
     if (this.wingman && !this.wingman.dead) {
@@ -499,7 +504,7 @@ class Game {
     } else {
       this.wingman = new Wingman(this, id);
     }
-    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 2 Minuten', 1.5);
+    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 1 Minute', 1.5);
     SoundFX.announce('wingman');
   }
 

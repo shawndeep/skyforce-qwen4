@@ -131,7 +131,9 @@ class Bullet {
 class Player {
   constructor(game) {
     this.game = game;
-    this.skin = getJetSkin(game.save && game.save.jet);
+    // Gesperrte Jets sind nur Menü-Vorschau — der Spieler fliegt immer einen
+    // freigeschalteten Jet (aktuell: nur Wildkatze)
+    this.skin = getJetSkin(getPlayableJet(game.save && game.save.jet));
     this.x = CONFIG.W / 2;
     this.y = CONFIG.H - 130;
     this.r = CONFIG.PLAYER_RADIUS;
@@ -1125,45 +1127,64 @@ function drawJetWildkatze(ctx, r, t, wing) {
 
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
    spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r,
-   nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe). */
+   nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe).
+   unlocked = spielbar; gesperrte Jets (unlocked: false) sind nur Vorschau
+   im Menü („noch nicht verfügbar“, s. auch jet-varianten.html). */
 const JET_SKINS = {
   falke: {
     name: 'Falke',
     desc: 'Silberner Interceptor mit Deltaflügeln — der ausgewogene Allrounder.',
     trail: '#39d3ff', spark: '#7df9ff', dx: 0.2, ty: 1.55, nose: -1.85,
     draw: drawJetFalke,
+    unlocked: false,
   },
   nachtschatten: {
     name: 'Nachtschatten',
     desc: 'Tarnkappen-Jäger mit Graphit-Facetten und Neon-Kanten.',
     trail: '#45e0ff', spark: '#7df9ff', dx: 0.22, ty: 1.45, nose: -1.72,
     draw: drawJetNachtschatten,
+    unlocked: false,
   },
   medi: {
     name: 'Medi',
     desc: 'Rennsport-Leichtbau: weiße Zelle, rote Streifen, warme Flammen.',
     trail: '#ff8a3d', spark: '#ffb37a', dx: 0.18, ty: 1.5, nose: -1.88,
     draw: drawJetMedi,
+    unlocked: false,
   },
   donnerschlag: {
     name: 'Donnerschlag',
     desc: 'Twin-Boom-Schwergewicht mit vier Düsen und goldenen Akzenten.',
     trail: '#ffd166', spark: '#ffd23f', dx: 0.8, ty: 1.3, nose: -1.55,
     draw: drawJetDonnerschlag,
+    unlocked: false,
   },
   wildkatze: {
     name: 'Wildkatze',
     desc: 'Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.',
     trail: '#ff7a3a', spark: '#ffb37a', dx: 0.22, ty: 1.35, nose: -65 / 37,
     draw: drawJetWildkatze,
+    unlocked: true,
   },
 };
 
-// Wechsel-Reihenfolge (Zyklus im Hauptmenü)
+// Wechsel-Reihenfolge (Zyklus im Hauptmenü; enthält auch gesperrte Jets —
+// die sind dort nur zur Vorschau da, spielbar ist nur Wildkatze)
 const JET_ORDER = ['wildkatze', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {
   return JET_SKINS[id] || JET_SKINS.wildkatze;
+}
+
+// Ist der Jet freigeschaltet (spielbar)? Unbekannte IDs: nein.
+function isJetUnlocked(id) {
+  return !!(JET_SKINS[id] && JET_SKINS[id].unlocked);
+}
+
+// Spielbare Jet-ID: die gewählte nur wenn freigeschaltet, sonst Wildkatze.
+// Erzwingt die Sperre auch für alte Saves / manipulierte Speicherwerte.
+function getPlayableJet(id) {
+  return isJetUnlocked(id) ? id : 'wildkatze';
 }
 
 /* ============================================================
@@ -2126,7 +2147,8 @@ class Pickup {
    Fliegt CONFIG.WINGMAN_DURATION Sekunden in der Formation
    neben dem Spieler und feuert mit fester Stärke (2 Salven,
    Basis-Schaden — unabhängig von allen Upgrades). Der Wingman
-   ist unverwundbar: Gegner und feindliches Feuer ignorieren ihn.
+   ist unverwundbar: Gegner und feindliches Feuer ignorieren ihn —
+   ein aktiver Schild (sichtbare Puls-Blase) macht das kenntlich.
    Läuft die Zeit ab, steigt er senkrecht aus dem Bild.
    ============================================================ */
 class Wingman {
@@ -2196,8 +2218,12 @@ class Wingman {
   shoot(game) {
     const spd = CONFIG.PLAYER_BULLET_SPEED;
     const ny = this.skin.nose * this.r;
-    const mx = this.x + ny * Math.sin(this.tilt);
-    const my = this.y - ny * Math.cos(this.tilt);
+    // Mündung exakt wie Player.shoot: die skin.nose-Werte sind negativ und
+    // liegen damit vor der Bugspitze — beide Vorzeichen müssen wie beim
+    // Spieler sein, sonst spawnen die Kugeln hinter dem Heck / rotieren
+    // bei Tilt gegenläufig
+    const mx = this.x - ny * Math.sin(this.tilt);
+    const my = this.y + ny * Math.cos(this.tilt);
     for (let i = 0; i < 2; i++) {
       const off = i === 0 ? -5 : 5;
       game.bullets.push(new Bullet(
@@ -2216,6 +2242,29 @@ class Wingman {
     // dezenter Freund-Lichtschimmer, damit der Wingman im Getümmel sichtbar bleibt
     glowCircle(ctx, 0, 0, this.r * 2, this.skin.trail, 0.16);
     this.skin.draw(ctx, this.r, this.t, 0);
+    // Aktiver Schild — der Wingman ist unverwundbar; die pulsierende Blase
+    // macht das sichtbar (stilgleich zum Boss-Schild, nur rund)
+    const sa = 0.5 + 0.22 * Math.sin(this.t * 9);
+    const sr = this.r * 1.8;
+    const sg = ctx.createRadialGradient(0, 0, this.r * 0.3, 0, 0, sr);
+    sg.addColorStop(0, 'rgba(53,224,255,0)');
+    sg.addColorStop(0.78, 'rgba(53,224,255,' + (sa * 0.06).toFixed(3) + ')');
+    sg.addColorStop(1, 'rgba(53,224,255,' + (sa * 0.25).toFixed(3) + ')');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(0, 0, sr, 0, TAU); ctx.fill();
+    // zwei gegenläufig rotierende gestrichelte Ringe
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140,240,255,' + clamp(sa, 0, 1).toFixed(3) + ')';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -this.t * 60;
+    ctx.beginPath(); ctx.arc(0, 0, sr, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(53,224,255,' + clamp(sa * 0.55, 0, 1).toFixed(3) + ')';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 10]);
+    ctx.lineDashOffset = this.t * 45;
+    ctx.beginPath(); ctx.arc(0, 0, sr * 0.85, 0, TAU); ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 }
