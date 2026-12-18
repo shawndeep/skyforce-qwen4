@@ -37,7 +37,7 @@ Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 ## Aktuelle Features
 
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
-- **Boss-Nebel-Himmel:** Sobald die Boss-Warnung ertönt, blendet ein roter Emissionsnebel (Foto der NASA Roman-Raumteleskop-Aufnahme, gemeinfrei) weich in den Hintergrund — nach dem Bosssieg fährt der normale Nachthimmel wieder ein; der Nebel driftet langsam mit, die Sterne parallaxen darüber weiter
+- **Boss-Nebel-Himmel:** Sobald die Boss-Warnung ertönt, dunkelt der Nachthimmel zuerst vollständig ins Schwarze („Dip to Black"), danach gleitet ein roter Emissionsnebel (Foto der NASA Roman-Raumteleskop-Aufnahme, gemeinfrei) in ~3 s langsam daraus hervor — nach dem Bosssieg versinkt er wieder im Schwarzen und der Nachthimmel kommt zurück; der Nebel driftet langsam mit, die Sterne parallaxen darüber weiter
 - **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: **Intro** im Hauptmenü, **Nachtfunk** in Pause + Shop, **5 wählbare Tracks** über den Musik-Button (3 Gameplay + Nachtfunk + Intro)

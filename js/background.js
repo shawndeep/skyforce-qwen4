@@ -5,8 +5,10 @@
    - weiche Nebel-Blobs (vorgerendert -> schnell)
    - dezentes, scrollendes Grid für Speed-Gefühl
    - Boss-Himmel: NASA-Nebelbild (einziger Asset des Spiels)
-     blendet bei Boss-Warnung/Kampf weich ein und nach dem
-     Bosssieg wieder aus (Cross-Fade + gespiegelte Kachel-Drift)
+     Bei Boss-Warnung/Kampf dunkelt der Nachthimmel zuerst ins
+     Schwarze ("Dip to Black"), danach gleitet der Nebel langsam
+     daraus hervor; nach dem Bosssieg läuft der Weg zurück
+     (gespiegelte Kachel-Drift)
    ============================================================ */
 
 class Background {
@@ -18,8 +20,10 @@ class Background {
     this.gridOffset = 0;
     this.t = 0;
     this.speedMul = 1;
-    // Boss-Himmel: Nebel-Bild mit Blend-Zustand (alpha eilt target nach)
-    this.bossSky = { tile: null, alpha: 0, target: 0, scroll: 0 };
+    // Boss-Himmel: p = Übergangs-Fortschritt (0 = Nachthimmel, 1 = Nebel);
+    // skyVis/alpha sind die daraus abgeleiteten Sichtbarkeiten der zwei
+    // Übergangs-Phasen (Dip-to-Black, siehe update())
+    this.bossSky = { tile: null, p: 0, target: 0, alpha: 0, skyVis: 1, scroll: 0 };
     this._loadBossSky();
     this._init();
   }
@@ -81,8 +85,8 @@ class Background {
     img.src = 'assets/boss-nebula.webp';
   }
 
-  // Boss-Himmel an/aus: nur das Ziel setzen — der Alpha-Wert eilt in
-  // update() weich nach (Cross-Fade von/zu ~1,5 s)
+  // Boss-Himmel an/aus: nur das Ziel setzen — update() lässt p dann linear
+  // laufen (Einblendung ~4,5 s mit Dip-to-Black, Ausblendung ~3,2 s)
   setBossSky(on) {
     this.bossSky.target = on ? 1 : 0;
   }
@@ -122,14 +126,28 @@ class Background {
     }
     this.gridOffset = (this.gridOffset + 60 * mul * dt) % 40;
 
-    // Boss-Himmel: Alpha eilt dem Ziel exponentiell nach (~1,5 s Cross-Fade)
-    // und driftet langsam abwärts — die Sterne darüber laufen schneller,
-    // das erzeugt im Boss-Kampf tiefe Parallaxe
+    // Boss-Himmel — "Dip to Black": p läuft linear zum Ziel (Einblendung
+    // ~4,5 s, Ausblendung ~3,2 s). Daraus zwei Sichtbarkeits-Kanäle mit
+    // weichem Rand (smoothstep): skyVis senkt den Nachthimmel bis p=0,30
+    // auf Schwarz, alpha hebt den Nebel erst ab p=0,38 wieder aus der
+    // Dunkelheit — dazwischen liegt ein kurzer Moment vollkommener Stille.
+    // Beim Zurückschwenken (Bosssieg) durchläuft derselbe Pfad die Phasen
+    // in umgekehrter Reihenfolge. Ohne geladenes Bild bleibt der
+    // prozedurale Himmel unangetastet (stiller Fallback). Der Nebel
+    // driftet dabei langsam abwärts, die Sterne laufen schneller darüber.
     const sky = this.bossSky;
-    if (sky.alpha !== sky.target) {
-      sky.alpha += (sky.target - sky.alpha) * (1 - Math.exp(-2.2 * dt));
-      if (Math.abs(sky.target - sky.alpha) < 0.003) sky.alpha = sky.target;
+    if (sky.p !== sky.target) {
+      const dur = sky.target > sky.p ? 4.5 : 3.2;   // s pro Richtung
+      const step = dt / dur;
+      sky.p = sky.target > sky.p
+        ? Math.min(sky.target, sky.p + step)
+        : Math.max(sky.target, sky.p - step);
     }
+    const sp = clamp(sky.p / 0.30, 0, 1);
+    const np = clamp((sky.p - 0.38) / 0.62, 0, 1);
+    const hasTile = !!sky.tile;
+    sky.skyVis = hasTile ? 1 - sp * sp * (3 - 2 * sp) : 1;
+    sky.alpha = hasTile ? np * np * (3 - 2 * np) : 0;
     if (sky.alpha > 0) {
       sky.scroll = (sky.scroll + 14 * mul * dt) % (this.H * 2);
     }
@@ -137,17 +155,27 @@ class Background {
 
   draw(ctx) {
     const W = this.W, H = this.H;
-    const skyFade = 1 - this.bossSky.alpha;   // 1 = normal, 0 = reiner Boss-Himmel
+    const skyFade = this.bossSky.skyVis;   // 1 = normal, 0 = vollkommene Dunkelheit
 
-    // Farbverlauf-Hintergrund
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#0a1230');
-    grad.addColorStop(0.5, '#070b1e');
-    grad.addColorStop(1, '#04060f');
-    ctx.fillStyle = grad;
+    // Basis ist reines Schwarz — im Dip-to-Black-Moment ist der Bildschirm
+    // vollständig leer, danach steigt der Nebel langsam daraus hervor
+    ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
 
-    // Nebel-Blobs (blenden mit dem Boss-Himmel weg — der ersetzt sie)
+    // Farbverlauf-Hintergrund (blendet mit dem Nachthimmel-Kanal ein/aus)
+    if (skyFade > 0.004) {
+      ctx.save();
+      ctx.globalAlpha = skyFade;
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0a1230');
+      grad.addColorStop(0.5, '#070b1e');
+      grad.addColorStop(1, '#04060f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Nebel-Blobs (verschwinden mit dem Nachthimmel-Kanal ins Schwarze)
     if (skyFade > 0.01) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -160,7 +188,7 @@ class Background {
     }
 
     // dezentes Grid (scrollt abwärts) — über dem Foto zu unruhig,
-    // daher blendet es mit dem Boss-Himmel aus
+    // daher verschwindet es mit dem Nachthimmel ins Schwarze
     if (skyFade > 0.01) {
       ctx.save();
       ctx.globalAlpha = 0.05 * skyFade;
@@ -181,10 +209,12 @@ class Background {
     // deren Parallaxe den Speed-Gefühl auch im Boss-Kampf erhält
     this._drawBossSky(ctx);
 
-    // Sterne
+    // Sterne: sichtbar, solange irgendeiner der beiden Himmel sichtbar ist
+    // — im schwarzen Moment sind auch sie erloschen
+    const starVis = Math.max(skyFade, this.bossSky.alpha);
     for (const s of this.stars) {
       const tw = 0.6 + 0.4 * Math.sin(s.tw);
-      ctx.globalAlpha = s.alpha * tw;
+      ctx.globalAlpha = s.alpha * tw * starVis;
       ctx.fillStyle = s.color;
       ctx.fillRect(s.x - s.size / 2, s.y - s.size / 2, s.size, s.size);
     }

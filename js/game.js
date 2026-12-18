@@ -474,9 +474,9 @@ class Game {
     this.input.update();
     this._syncMusic();   // Musik-Modus + Ducking an den State koppeln
 
-    // Boss-Himmel: gleiche Trigger-Logik wie der Musik-Modus — der Nebel
-    // beginnt bereits während der Boss-Warnung weich einzublenden und
-    // fährt nach dem Bosssieg (oder Run-Ende) wieder zum Nachthimmel zurück
+    // Boss-Himmel: gleiche Trigger-Logik wie der Musik-Modus — ab der
+    // Boss-Warnung startet der Dip-to-Black-Übergang (Nachthimmel -> Schwarz
+    // -> Nebel), nach dem Bosssieg (oder Run-Ende) läuft er zurück
     const bossSky = (this.state === 'playing' || this.state === 'paused') &&
       (!!(this.boss && !this.boss.dead) || this.director.phase === 'boss-warn');
     this.background.setBossSky(bossSky);
