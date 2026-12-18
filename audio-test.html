@@ -33,6 +33,9 @@
   .btn.track small { display: block; font-size: 10.5px; font-weight: 400; color: #8fa2bf; }
   .btn.track.active { border-color: #7df9ff; background: #1d3152; color: #ffffff; }
   .btn.track.active small { color: #b9d4e8; }
+  .track-section { width: 100%; }
+  .track-section-title { text-align: center; color: #7df9ff; font-weight: 700; font-size: 11.5px;
+                         text-transform: uppercase; letter-spacing: 0.09em; margin: 2px 0 7px; }
   .music-info { color: #9fb0c8; font-size: 12.5px; }
   .music-info b { color: #7df9ff; }
   .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; max-width: 900px; margin: 0 auto; }
@@ -81,7 +84,7 @@
 </div>
 
 <div class="music-panel">
-  <div class="music-row" id="trackRow"><strong>Musik-Tracks:</strong></div>
+  <div id="trackRow"></div>
   <div class="music-row">
     <button class="btn stop" id="musicStopBtn">⏹ Musik stumm</button>
     <span class="music-info" id="musicInfo">Musik laeuft noch nicht — Track per Klick waehlen</span>
@@ -181,11 +184,24 @@ function stopAll() {
    wie im Spiel mit; „Musik stumm" stoppt sie und haelt sie auch bei den
    Ansagen aus (ensureAudio). */
 var musicWanted = true;
-var TRACK_ORDER = ['actionA', 'actionB', 'actionC', 'boss', 'menu', 'menufunk', 'startintro', 'gameover', 'fredagain', 'spacecruise', 'foxaround'];
-var TRACK_FALLBACK = { menu: 'Menue', boss: 'Boss-Fight', gameover: 'Game Over' };
 
-// Track-Name: aus den Spieldaten (name-Feld) oder deutsche Ersatz-Labels
+// Gruppierung der Testseite — jede Sektion lists ihre Tracks. TRACK_ORDER
+// (flache Liste) wird daraus abgeleitet; Highlight-Logik läuft unverändert.
+var TRACK_SECTIONS = [
+  { title: 'Intro-Tracks', tracks: ['startintro', 'menu'] },
+  { title: 'Music-Tracks', tracks: ['fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise', 'foxaround'] },
+  { title: 'Boss-Fights', tracks: ['boss', 'stahlregen', 'nachtmahr', 'wirbelsturm', 'letztechance', 'maschinenherz'] },
+  { title: 'Game Over', tracks: ['gameover'] }
+];
+var TRACK_ORDER = TRACK_SECTIONS.reduce(function (acc, s) { return acc.concat(s.tracks); }, []);
+
+// Umbenennungen nur auf der Testseite — die Spieldaten bleiben unangetastet
+var TRACK_RENAME = { startintro: 'Intro1', menu: 'Intro2' };
+var TRACK_FALLBACK = { boss: 'Old Boss', gameover: 'Game Over' };
+
+// Track-Name: Testseiten-Umbenennung > Spieldaten (name-Feld) > Ersatz-Labels
 function trackTitle(name) {
+  if (TRACK_RENAME[name]) return TRACK_RENAME[name];
   var def = MUSIC_TRACKS[name];
   return (def && def.name) ? def.name : (TRACK_FALLBACK[name] || name);
 }
@@ -213,16 +229,29 @@ function ensureAudio() {
 
 function buildTrackRow() {
   var row = $('trackRow');
-  for (var i = 0; i < TRACK_ORDER.length; i++) {
-    (function (name) {
-      var def = MUSIC_TRACKS[name] || {};
-      var btn = document.createElement('button');
-      btn.className = 'btn track';
-      btn.id = 'trk_' + name;
-      btn.innerHTML = esc(trackTitle(name)) + '<small>' + (def.bpm || '?') + ' BPM</small>';
-      btn.onclick = function () { chooseTrack(name); };
-      row.appendChild(btn);
-    })(TRACK_ORDER[i]);
+  for (var s = 0; s < TRACK_SECTIONS.length; s++) {
+    var sec = TRACK_SECTIONS[s];
+    var secDiv = document.createElement('div');
+    secDiv.className = 'track-section';
+    var title = document.createElement('div');
+    title.className = 'track-section-title';
+    title.textContent = sec.title;
+    secDiv.appendChild(title);
+    var secRow = document.createElement('div');
+    secRow.className = 'music-row';
+    for (var i = 0; i < sec.tracks.length; i++) {
+      (function (name) {
+        var def = MUSIC_TRACKS[name] || {};
+        var btn = document.createElement('button');
+        btn.className = 'btn track';
+        btn.id = 'trk_' + name;
+        btn.innerHTML = esc(trackTitle(name)) + '<small>' + (def.bpm || '?') + ' BPM</small>';
+        btn.onclick = function () { chooseTrack(name); };
+        secRow.appendChild(btn);
+      })(sec.tracks[i]);
+    }
+    secDiv.appendChild(secRow);
+    row.appendChild(secDiv);
   }
 }
 

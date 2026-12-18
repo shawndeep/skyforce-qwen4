@@ -230,7 +230,10 @@ class Game {
     // vorn. Gewechselt wird nach dem Boss, sobald die nächste Welle startet.
     // Boss-Kampf und Game-Over unterbrechen; das Menü fährt die Playlist.
     if (this.state === 'playing' && this.boss && !this.boss.dead) {
-      SoundFX.setMusicMode('boss');
+      // Boss-Kampf: der bei spawnBoss() gezogene Boss-Track (Shuffle-Bag)
+      // läuft weiter — kein neuer Zug, kein Zurückschreiben auf 'boss'.
+      // Nach Pause (zwischenzeitlich Wellen-Musik) setzt er bei Step 0 fort.
+      SoundFX.resumeBossMusic();
     } else if (this.state === 'gameover') {
       SoundFX.setMusicMode('gameover');
     } else if (this.state === 'playing' || this.state === 'paused') {
@@ -302,6 +305,7 @@ class Game {
   }
 
   spawnBoss(wave) {
+    SoundFX.startBossFight(); // Zufalls-Track aus der Shuffle-Bag (kein Repeat, bis alle 6 liefen)
     this.boss = new Boss(wave, this);
     this.banner('BOSS', 'Zerstöre die Omega-Maschine', 2.2);
   }
