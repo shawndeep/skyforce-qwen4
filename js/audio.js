@@ -567,6 +567,119 @@ const MUSIC_TRACKS = {
       }
     },
   },
+
+  /* Track „Fox Around": Nachbau des hochgeladenen Originals (Fox Around.wav,
+     116.25 BPM) als Retro-Synth-Stueck: dunkle Dm-Welt (Dm/F/C mit
+     Bb-/F#-Ausklang), synkopierter Four-on-the-Floor-Kick, Bass-Riff
+     D2-C2-F2-F2-D2-C2 und sparsames C#4/E4/F4-Motiv — alle Werte aus der
+     Sample-Analyse. Gekuerzt auf Wunsch: die ersten 144 Steps (stille
+     Einfuehrung + Build, Takt 1-9 des Originals, ~18 s) sind rausgeschnitten
+     — der Track startet direkt mit dem vollen Drum-Groove (Snare-Backbeat)
+     samt Sub-Knell. Aufbau: Hauptteil mit voller Band (Takt 1-12) -> leiser
+     Ausklang mit harmonischem Bruch nach Bb/F# (Takt 13-17). 17 Takte =
+     272 Steps (~35.1 s, 16 Steps pro Takt). Die Schleife faellt am Ende
+     leise zurueck ins Dm und laesst den Groove mit dem Sub-Knell-Satz
+     direkt erneut los. */
+  foxaround: {
+    name: 'Fox Around',
+    bpm: 116.25, div: 4, len: 272,
+    gain: 1.2, // Lautstaerke im Fred-Again-Bereich
+    play(self, step, t, spb) {
+      const bar = (step / 16) | 0;      // Takt 0..16
+      const inBar = step % 16;
+      const main = bar < 12;                       // Takt 1-12: volle Band
+      const outro = bar >= 12;                     // Takt 13-17: Ausklang
+
+      // Akkord je Takt (17er-Folge; Voicings: Dm F C Bb F#):
+      // Dm F F C Dm Dm F C C Dm F F# | Bb F# Bb Dm Dm
+      const CI = [
+        0, 1, 1, 2, 0, 0, 1, 2, 2, 0, 1, 4,
+        3, 4, 3, 0, 0,
+      ];
+      const CHORDS = [
+        [53, 57, 62], // Dm
+        [53, 57, 60], // F
+        [52, 55, 60], // C
+        [50, 53, 58], // Bb
+        [54, 58, 61], // F#
+      ];
+      const ch = CHORDS[CI[bar]];
+      // Pad-Schleier je Takt (im Ausklang laemlicher, langsamer Angriff)
+      if (inBar === 0) {
+        const soft = outro;
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: spb * 14, gain: soft ? 0.05 : 0.036, attack: soft ? 0.45 : 0.2, dest: self.musicGain, time: t });
+        }
+      }
+      // weicher Off-Beat-Stab im Hauptteil (Akkord eine Oktav hoeher)
+      if (main && inBar === 10) {
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i] + 12), dur: spb * 2.2, gain: 0.02, attack: 0.006, dest: self.musicGain, time: t });
+        }
+      }
+      // Bass: Hauptteil = Riff D2-C2-F2-F2-D2-C2 auf den Kick-Steps
+      // (0/3/4/8/11/12, 3+11 als leise Ghosts); Ausklang = Wurzel-Pulse
+      // Bb2/F#2/Bb2/D2/D2, Takt fuer Takt leiser
+      if (main) {
+        const bn = { 0: 38, 3: 36, 4: 41, 8: 41, 11: 38, 12: 36 }[inBar];
+        if (bn != null) {
+          const ghost = inBar === 3 || inBar === 11;
+          self._tone({ type: 'sine', freq: self._freqFromMidi(bn), dur: ghost ? spb * 1.2 : spb * 2.4, gain: ghost ? 0.16 : 0.27, attack: 0.006, dest: self.musicGain, time: t });
+          self._tone({ type: 'sawtooth', freq: self._freqFromMidi(bn), dur: ghost ? spb : spb * 2, gain: ghost ? 0.028 : 0.05, attack: 0.006, dest: self.musicGain, time: t });
+        }
+      } else {
+        const oi = bar - 12; // Ausklang-Takt 0..4
+        const root = [46, 42, 46, 38, 38][oi];
+        const fade = [0.12, 0.1, 0.08, 0.06, 0.05][oi];
+        if (inBar === 0 || (oi < 2 && inBar === 8)) {
+          const g = inBar === 0 ? fade : fade * 0.7;
+          self._tone({ type: 'sine', freq: self._freqFromMidi(root), dur: spb * 3.6, gain: g, attack: 0.01, dest: self.musicGain, time: t });
+          self._tone({ type: 'sawtooth', freq: self._freqFromMidi(root), dur: spb * 3, gain: g * 0.2, attack: 0.01, dest: self.musicGain, time: t });
+        }
+      }
+      // Schlagzeug (nur Hauptteil): Kick-Muster 0/3/4/8/11/12 mit Akzenten
+      // auf 4/12; Snare-Backbeat auf 4/12; Achtel-Hats mit Akzent +
+      // 16tel-Push auf 15
+      if (!outro) {
+        const kg = { 0: 0.22, 3: 0.14, 4: 0.28, 8: 0.24, 11: 0.16, 12: 0.28 };
+        if (kg[inBar] != null) {
+          self._tone({ type: 'sine', freq: 130, slideTo: 40, dur: 0.1, gain: kg[inBar], attack: 0.002, dest: self.musicGain, time: t });
+        }
+        if (inBar === 4 || inBar === 12) {
+          self._noise({ filterType: 'highpass', filterFreq: 2100, dur: 0.07, gain: 0.085, dest: self.musicGain, time: t });
+        }
+        if (inBar % 2 === 0) {
+          const accent = inBar % 4 === 0;
+          self._noise({ filterType: 'highpass', filterFreq: 7600, dur: 0.024, gain: 0.045 * (accent ? 1 : 0.62), dest: self.musicGain, time: t });
+        }
+        if (inBar === 15) {
+          self._noise({ filterType: 'highpass', filterFreq: 8600, dur: 0.014, gain: 0.02, dest: self.musicGain, time: t });
+        }
+      }
+      // Melodie-Motiv aus der Sample-Analyse (Beat-Index x 4 = Step): im
+      // Hauptteil ein Ton pro Takt (F#4-Gipfel in Takt 12), im Ausklang nur
+      // noch F4/F#4
+      const mel = {
+        12: 61, 28: 60, 44: 60, 60: 64, 76: 61, 92: 61,
+        108: 60, 124: 59, 140: 60, 156: 61, 172: 65, 180: 66, 188: 66,
+        204: 65, 212: 66, 220: 66,
+      };
+      if (mel[step] != null) {
+        const g = outro ? 0.055 : 0.085;
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: spb * 3, gain: g, attack: 0.01, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(mel[step]), dur: spb * 2, gain: g * 0.35, attack: 0.01, dest: self.musicGain, time: t + spb * 3 });
+      }
+      // Dunkle Sub-Knaelle: Loop-Einstieg (Takt 1) + Mitte (Takt 9)
+      if (step === 0 || step === 128) {
+        self._tone({ type: 'sine', freq: 78, slideTo: 34, dur: 1.0, gain: 0.2, attack: 0.01, dest: self.musicGain, time: t });
+      }
+      // Hoher Shimmer zum Loop-Ende (Takt 17) — uebergeht direkt in den
+      // Groove-Einstieg der naechsten Schleife
+      if (step === 256) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(86), dur: 0.9, gain: 0.022, attack: 0.01, dest: self.musicGain, time: t });
+      }
+    },
+  },
 };
 
 /* ---------- Daten fuer den Loop-Track „Space Cruise" (Definition oben) ---
@@ -602,16 +715,16 @@ function scMidi(tok) {
    springt mit „skipToNext" sofort zum nächsten Track.
    Während eines Runs steuert stattdessen der Wave-Zyklus (unten) die
    Musik — die Playlist bleibt dann nur noch für Menü & Co. zuständig. */
-const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise'];
+const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise', 'foxaround'];
 
 /* Wave-basierter Musik-Zyklus für den Run: pro Block aus CONFIG.BOSS_EVERY
    Wellen (ein Boss-Kampf) läuft ein Track — gewechselt wird nach dem Boss,
    sobald die nächste Welle startet: Welle 1-5 → Track 1, 6-10 → Track 2
    usf. Nach dem letzten Track beginnt der Zyklus wieder von vorn (ab Welle
-   31 bei aktuell 6 Tracks). Neue Tracks einfach hinten anhängen (Keys siehe
+   36 bei aktuell 7 Tracks). Neue Tracks einfach hinten anhängen (Keys siehe
    MUSIC_TRACKS) — die Zykluslänge passt sich automatisch an (aktuell
-   6 Tracks = 30 Wellen pro Durchgang). */
-const WAVE_TRACK_CYCLE = ['fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise'];
+   7 Tracks = 35 Wellen pro Durchgang). */
+const WAVE_TRACK_CYCLE = ['fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise', 'foxaround'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
