@@ -29,6 +29,7 @@ class Game {
     this.pickups = [];
     this.boss = null;
     this.player = null;
+    this.wingman = null;
     this.magnetRadius = CONFIG.MAGNET_BASE;
 
     this.score = 0;
@@ -40,6 +41,7 @@ class Game {
     this.bannerSub = '';
     this.bannerT = 0;
     this.bannerDur = 1;
+    this._criticalSpoken = false; // Funkspruch "Energieschild kritisch!" bereits ausgelöst?
     this.shopFrom = 'menu';
 
     this._musicShownTrack = null; // zuletzt am Musik-Button angezeigter Track
@@ -158,9 +160,11 @@ class Game {
     this.pickups.length = 0;
     this.particles.clear();
     this.boss = null;
+    this.wingman = null;
     this.shakeMag = 0;
     this.flashT = 0;
     this.bannerT = 0;
+    this._criticalSpoken = false;
 
     this.player = new Player(this);
     this.director.reset();
@@ -187,6 +191,7 @@ class Game {
     this.enemies.length = 0;
     this.pickups.length = 0;
     this.boss = null;
+    this.wingman = null;
     this.bannerT = 0;
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
@@ -439,6 +444,14 @@ class Game {
       const type = roll < 0.45 ? 'weapon' : (roll < 0.75 ? 'health' : 'bomb');
       this.pickups.push(new Pickup(type, x, y));
     }
+    // Wingman: seltener, eigener Wurf außerhalb der Crate-Tabellen —
+    // droppt nur, wenn gerade keiner aktiv ist und keiner als Pickup
+    // fällt, damit die seltene Beute nicht verpufft
+    const wmBusy = (this.wingman && !this.wingman.dead) ||
+      this.pickups.some(pk => pk.type === 'wingman' && !pk.dead);
+    if (!wmBusy && chance(CONFIG.WINGMAN_CHANCE)) {
+      this.pickups.push(new Pickup('wingman', x, y));
+    }
   }
 
   _applyPickup(pk) {
@@ -467,8 +480,27 @@ class Game {
       } else {
         p.bombs++;
       }
+    } else if (pk.type === 'wingman') {
+      this._spawnWingman();
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
+  }
+
+  // Wingman-Pickup: zufälliger Freundes-Jet — ein bestehender Wingman
+  // wird aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein
+  _spawnWingman() {
+    const id = pick(JET_ORDER);
+    const skin = getJetSkin(id);
+    if (this.wingman && !this.wingman.dead) {
+      this.wingman.skin = skin;
+      this.wingman.ttl = CONFIG.WINGMAN_DURATION;
+      this.wingman.leaving = false;   // Auffrischung mitten im Fly-off einfangen
+      this.wingman.vy = 0;
+    } else {
+      this.wingman = new Wingman(this, id);
+    }
+    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 2 Minuten', 1.5);
+    SoundFX.announce('wingman');
   }
 
   /* ---------- Loop ---------- */
@@ -508,6 +540,7 @@ class Game {
       this.magnetRadius = p.magnetRadius;
       p.update(dt, this);
     }
+    if (this.wingman) this.wingman.update(dt, this);
 
     this.director.update(dt);
 
@@ -522,6 +555,24 @@ class Game {
 
     this._collide();
     this._sweep();
+    this._checkCriticalHp();
+  }
+
+  // Funkspruch "Energieschild kritisch!": sobald die HP unter den Anteil
+  // CONFIG.CRITICAL_HP_FRAC fallen — pro Durchfall nur einmal (plus Banner
+  // als optisches Gegenstueck). Ueber dem Anteil — Heilung, Respawn, naechster
+  // Run — wird der Ausloeser wieder scharf geschaltet
+  _checkCriticalHp() {
+    const p = this.player;
+    if (!p || p.dead) return;
+    if (p.hp / p.maxHp < CONFIG.CRITICAL_HP_FRAC) {
+      if (this._criticalSpoken) return;
+      this._criticalSpoken = true;
+      this.banner('⚠ ENERGIESCHILD ⚠', 'kritisch', 1.4);
+      SoundFX.announce('critical');
+    } else {
+      this._criticalSpoken = false;
+    }
   }
 
   _sweep() {
@@ -537,6 +588,7 @@ class Game {
     rm(this.enemies);
     rm(this.pickups);
     if (this.boss && this.boss.dead) this.boss = null;
+    if (this.wingman && this.wingman.dead) this.wingman = null;
   }
 
   _collide() {
@@ -626,6 +678,7 @@ class Game {
     for (let i = 0; i < this.pickups.length; i++) this.pickups[i].draw(ctx);
     for (let i = 0; i < this.enemies.length; i++) this.enemies[i].draw(ctx);
     if (this.boss) this.boss.draw(ctx);
+    if (this.wingman && this.state !== 'menu') this.wingman.draw(ctx);
     if (this.player && this.state !== 'menu') this.player.draw(ctx);
     for (let i = 0; i < this.bullets.length; i++) this.bullets[i].draw(ctx);
     this.particles.draw(ctx);
@@ -713,6 +766,24 @@ class Game {
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(bx + 2, byy - 5); ctx.lineTo(bx + 5, byy - 9); ctx.stroke();
       }
+    }
+
+    // --- Wingman-Timer (unten Mitte) ---
+    if (this.wingman && !this.wingman.dead && !this.wingman.leaving) {
+      const w = this.wingman;
+      const wbw = 128, wbx = (CONFIG.W - wbw) / 2, wby = CONFIG.H - 30;
+      const wfrac = clamp(w.ttl / CONFIG.WINGMAN_DURATION, 0, 1);
+      ctx.textAlign = 'center';
+      ctx.font = '700 10px "Courier New", monospace';
+      ctx.fillStyle = 'rgba(159,216,255,0.9)';
+      ctx.fillText('WINGMAN · ' + w.skin.name.toUpperCase(), CONFIG.W / 2, wby - 13);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(wbx, wby, wbw, 6);
+      ctx.fillStyle = wfrac > 0.25 ? '#7df9ff' : '#ffd23f';
+      ctx.fillRect(wbx, wby, wbw * wfrac, 6);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wbx + 0.5, wby + 0.5, wbw - 1, 5);
     }
 
     // --- Boss-HP-Balken ---

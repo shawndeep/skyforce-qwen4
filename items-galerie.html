@@ -23,7 +23,8 @@
 <h1><span class="sub">Items &amp; Power-Ups</span></h1>
 <p class="hint">
   Pro geschlagenem Gegner fallen 55 % M&uuml;nzen und mit 16 % eine Crate &mdash; aufgeteilt in
-  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Innerhalb des Magnetradius
+  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Der Kampfflugzeug-Pickup
+  ist ein eigener, unabhängiger Wurf mit 3 % Chance. Innerhalb des Magnetradius
   (46 px, +30 px pro Magnet-Stufe) fliegen alle Items mit 420 px/s automatisch zum Jet.
   Boss-Gegner regnen sieben M&uuml;nzen und lassen garantiert ein Waffen-Upgrade fallen.
 </p>
@@ -125,6 +126,30 @@ function drawBomb(ctx, r, t) {
   ctx.fillStyle = '#fff6d8';
   ctx.beginPath(); ctx.arc(r * 0.3, -r * 0.75, r * 0.09, 0, TAU); ctx.fill();
 }
+function drawWingmanPickup(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#ffd23f', 0.35);
+  crateBase(ctx, r, '#3a2c0c', '#ffd23f');
+  ctx.save();
+  ctx.rotate(Math.sin(t * 2.2) * 0.08);   // Jet-Icon leicht wiegend
+  const s = r * 0.6;
+  // Deltaflügel + Heckflossen (dunkleres Gold)
+  ctx.fillStyle = '#d9a62e';
+  poly(ctx, [[0, -s * 0.3], [s, s * 0.5], [s * 0.15, s * 0.35], [0, s * 0.45], [-s * 0.15, s * 0.35], [-s, s * 0.5]]);
+  ctx.fill();
+  poly(ctx, [[s * 0.08, s * 0.45], [s * 0.45, s * 0.9], [s * 0.12, s * 0.75]]);
+  ctx.fill();
+  poly(ctx, [[-s * 0.08, s * 0.45], [-s * 0.45, s * 0.9], [-s * 0.12, s * 0.75]]);
+  ctx.fill();
+  // Rumpf (helleres Gold)
+  ctx.fillStyle = '#ffd23f';
+  poly(ctx, [[0, -s], [s * 0.16, -s * 0.35], [s * 0.13, s * 0.62], [0, s * 0.8], [-s * 0.13, s * 0.62], [-s * 0.16, -s * 0.35]]);
+  ctx.fill();
+  // Cockpit
+  ctx.fillStyle = '#9ff3ff';
+  ctx.beginPath(); ctx.arc(0, -s * 0.38, s * 0.14, 0, TAU); ctx.fill();
+  ctx.restore();
+}
 
 /* ---- Meta-Shop-Upgrades (Icon wie im Shop, mit Glow + rotierendem Ring) ---- */
 function makeUpgradeDraw(icon, accentRgb) {
@@ -155,6 +180,8 @@ const BEUTE = [
     desc: 'Reparatur-Crate mit Kreuz: heilt sofort um 4 HP, gedeckelt durch die maximalen Trefferpunkte. Die Basis-HP von 10 lassen sich nur über die Panzerung-Stufe im Meta-Shop erhöhen.' },
   { id: '✹', name: 'Bombe', r: 30, fn: drawBomb,
     desc: 'Bomben-Crate: +1 Bombe für den Wechsel (Start: 2, Kapazität 5). Ist der Wechsel voll, zündet sie sofort beim Einsammeln: löscht alle feindlichen Kugeln (+5 Punkte pro Kugel), trifft jeden Gegner mit 12 Schaden und den Boss mit 30.' },
+  { id: '✈', name: 'Kampfflugzeug', r: 30, fn: drawWingmanPickup,
+    desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Ein zufälliger Freundes-Jet schließt sich deiner Formation an und schießt 2 Minuten lang mit fester Stärke für dich mit (2 Salven, Basisschaden — unabhängig von deinen Upgrades). Unverwundbar: Gegner und feindliche Kugeln ignorieren ihn. Solange ein Wingman aktiv ist oder einer als Pickup fällt, droppt er nicht — die seltene Beute verpufft nie.' },
 ];
 const SHOP = [
   { id: '🔥', name: 'Feuerkraft', r: 30, fn: makeUpgradeDraw('🔥', '255,122,69'),

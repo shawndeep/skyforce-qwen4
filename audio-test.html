@@ -102,14 +102,16 @@
 <script>
 'use strict';
 
-/* ---------- Die 6 Ansagen (Reihenfolge = game-Ablauf) ---------- */
+/* ---------- Die 8 Ansagen (Reihenfolge = game-Ablauf) ---------- */
 var KINDS = [
   { kind: 'boss',   icon: '🚨', label: 'Boss-Warnung' },
   { kind: 'wave',   icon: '🌊', label: 'Wellen-Start', note: 'im Spiel bewusst deaktiviert (zu staendig)' },
   { kind: 'hit',    icon: '💥', label: 'Flugzeug zerstört' },
+  { kind: 'critical', icon: '🛡️', label: 'Energieschild kritisch' },
   { kind: 'over',   icon: '☠️', label: 'Mission gescheitert' },
   { kind: 'record', icon: '🏆', label: 'Neuer Rekord' },
-  { kind: 'weapon', icon: '🚀', label: 'Raketen-System' }
+  { kind: 'weapon', icon: '🚀', label: 'Raketen-System' },
+  { kind: 'wingman', icon: '🛩️', label: 'Wingman' }
 ];
 
 function $(id) { return document.getElementById(id); }
@@ -159,7 +161,7 @@ function playAll() {
   stopAll();
   ensureAudio();
   // Abstaende mit genug Zeit pro Ansage waehlen (record-Motiv wartet mind. 3,2 s)
-  var gaps = [0, 4200, 8400, 12600, 17500, 23500];
+  var gaps = [0, 4200, 8400, 12600, 16800, 21700, 27700, 33700];
   for (var i = 0; i < KINDS.length; i++) {
     (function (k, delay) {
       seqTimers.push(setTimeout(function () { playKind(k); }, delay));

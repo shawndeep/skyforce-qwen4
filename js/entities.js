@@ -2007,9 +2007,9 @@ class Boss {
 }
 
 /* ============================================================
-   PICKUP  (coin / weapon / health / bomb)
+   PICKUP  (coin / weapon / health / bomb / wingman)
    ============================================================ */
-const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d' };
+const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d', wingman: '#ffd23f' };
 
 class Pickup {
   constructor(type, x, y) {
@@ -2073,6 +2073,31 @@ class Pickup {
       ctx.fillStyle = this.color;
       ctx.fillRect(-r * 0.22, -r * 0.6, r * 0.44, r * 1.2);
       ctx.fillRect(-r * 0.6, -r * 0.22, r * 1.2, r * 0.44);
+    } else if (this.type === 'wingman') {
+      // Crate mit goldenem Rahmen + Jet-Icon — wie das Waffen-Upgrade, nur in Gold
+      ctx.fillStyle = '#3a2c0c';
+      ctx.strokeStyle = this.color; ctx.lineWidth = 2;
+      this._roundRect(ctx, -r, -r, r * 2, r * 2, 4); ctx.fill(); ctx.stroke();
+      ctx.save();
+      ctx.rotate(Math.sin(this.t * 2.2) * 0.08);   // Icon leicht wiegend
+      const s = r * 0.6;
+      ctx.fillStyle = '#d9a62e';
+      // Deltaflügel
+      poly(ctx, [[0, -s * 0.3], [s, s * 0.5], [s * 0.15, s * 0.35], [0, s * 0.45], [-s * 0.15, s * 0.35], [-s, s * 0.5]]);
+      ctx.fill();
+      // Heckflossen
+      poly(ctx, [[s * 0.08, s * 0.45], [s * 0.45, s * 0.9], [s * 0.12, s * 0.75]]);
+      ctx.fill();
+      poly(ctx, [[-s * 0.08, s * 0.45], [-s * 0.45, s * 0.9], [-s * 0.12, s * 0.75]]);
+      ctx.fill();
+      // Rumpf
+      ctx.fillStyle = '#ffd23f';
+      poly(ctx, [[0, -s], [s * 0.16, -s * 0.35], [s * 0.13, s * 0.62], [0, s * 0.8], [-s * 0.13, s * 0.62], [-s * 0.16, -s * 0.35]]);
+      ctx.fill();
+      // Cockpit
+      ctx.fillStyle = '#9ff3ff';
+      ctx.beginPath(); ctx.arc(0, -s * 0.38, s * 0.14, 0, TAU); ctx.fill();
+      ctx.restore();
     } else { // bomb
       ctx.fillStyle = '#241a06';
       ctx.strokeStyle = this.color; ctx.lineWidth = 2;
@@ -2093,5 +2118,104 @@ class Pickup {
     ctx.arcTo(x, y + h, x, y, rr);
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
+  }
+}
+
+/* ============================================================
+   WINGMAN  (begleitender JPEG — per Pickup beschworen)
+   Fliegt CONFIG.WINGMAN_DURATION Sekunden in der Formation
+   neben dem Spieler und feuert mit fester Stärke (2 Salven,
+   Basis-Schaden — unabhängig von allen Upgrades). Der Wingman
+   ist unverwundbar: Gegner und feindliches Feuer ignorieren ihn.
+   Läuft die Zeit ab, steigt er senkrecht aus dem Bild.
+   ============================================================ */
+class Wingman {
+  constructor(game, skinId) {
+    this.skin = getJetSkin(skinId);
+    const p = game.player;
+    this.r = 13;   // gleiche Größe wie der Spieler-Jet
+    this.side = (p && p.x > CONFIG.W / 2) ? -1 : 1;   // Flugposition: ruhigere Bildschirmhälfte
+    this.x = (p ? p.x : CONFIG.W / 2) - this.side * 170; // Start außerhalb → Flug in die Formation
+    this.y = -46;
+    this.t = rand(0, 10);
+    this.ttl = CONFIG.WINGMAN_DURATION;
+    this.fireTimer = 0.4;
+    this.leaving = false;
+    this.vy = 0;
+    this.tilt = 0;
+    this.dead = false;
+  }
+
+  update(dt, game) {
+    this.t += dt;
+    const p = game.player;
+
+    if (this.leaving) {
+      // Flug-Off: beschleunigt senkrecht nach oben, driftet leicht nach außen
+      this.vy -= 620 * dt;
+      this.y += this.vy * dt;
+      this.x += this.side * 90 * dt;
+      this.tilt = lerp(this.tilt, this.side * 0.3, 0.08);
+      if (this.y < -60) this.dead = true;
+    } else {
+      this.ttl -= dt;
+      if (this.ttl <= 0) {
+        this.ttl = 0;
+        this.leaving = true;
+        this.vy = -170;
+      }
+      // Zielplatz neben dem Spieler — mit Hysterese, damit die Seite
+      // nicht flackert, wenn der Spieler nahe der Mitte steht
+      let tx = this.x;
+      let ty = this.y;
+      if (p && !p.dead) {
+        const want = (p.x < CONFIG.W / 2) ? 1 : -1;
+        if (want !== this.side && Math.abs(p.x - CONFIG.W / 2) > 70) this.side = want;
+        tx = clamp(p.x + this.side * 46, this.r + 8, CONFIG.W - this.r - 8);
+        ty = p.y + 10;
+      }
+      const k = Math.min(1, dt * 5.5);   // sanfte Verzögerung — Formation zieht nach
+      this.x = lerp(this.x, tx, k);
+      this.y = lerp(this.y, ty, k);
+      this.tilt = lerp(this.tilt, clamp((tx - this.x) / 70, -1, 1) * 0.35, 0.12);
+      // Feuer — feste Stärke, unabhängig von Upgrades
+      this.fireTimer -= dt;
+      if (this.fireTimer <= 0) {
+        this.shoot(game);
+        this.fireTimer = CONFIG.WINGMAN_FIRE_INTERVAL;
+      }
+    }
+
+    // Triebwerksspur in Skin-Farbe
+    const sk = this.skin;
+    if (chance(0.55)) {
+      game.particles.trail(this.x - this.r * sk.dx, this.y + this.r * sk.ty, sk.trail, 80);
+    }
+  }
+
+  shoot(game) {
+    const spd = CONFIG.PLAYER_BULLET_SPEED;
+    const ny = this.skin.nose * this.r;
+    const mx = this.x + ny * Math.sin(this.tilt);
+    const my = this.y - ny * Math.cos(this.tilt);
+    for (let i = 0; i < 2; i++) {
+      const off = i === 0 ? -5 : 5;
+      game.bullets.push(new Bullet(
+        mx + off, my,
+        0, -spd,
+        { friendly: true, r: 3.2, damage: CONFIG.PLAYER_BULLET_DMG, color: this.skin.trail, kind: 'bolt' }
+      ));
+    }
+    game.particles.spark(mx, my, this.skin.trail);
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.tilt);
+    // dezenter Freund-Lichtschimmer, damit der Wingman im Getümmel sichtbar bleibt
+    glowCircle(ctx, 0, 0, this.r * 2, this.skin.trail, 0.16);
+    this.skin.draw(ctx, this.r, this.t, 0);
+    ctx.restore();
   }
 }

@@ -27,6 +27,7 @@ const CONFIG = {
   PLAYER_BULLET_DMG: 1,
   RESPAWN_INVULN: 2.2,      // s Unverwundbarkeit nach Respawn
   CONTACT_DAMAGE: 2,        // Schaden bei Kollision mit Gegner
+  CRITICAL_HP_FRAC: 0.30,   // HP-Anteil, unter dem der Funkspruch „Energieschild kritisch!" ausloest
 
   // Boss
   BOSS_EVERY: 5,            // alle X Wellen ein Boss
@@ -36,6 +37,12 @@ const CONFIG = {
   DROP_CHANCE: 0.16,
   COIN_CHANCE: 0.55,
   MAGNET_BASE: 46,
+
+  // Wingman-Pickup: eigener Wurf, ausserhalb der Crate-Tabelle —
+  // ein begleitender JPEG fliegt WINGMAN_DURATION Sekunden mit
+  WINGMAN_CHANCE: 0.03,        // 3 % pro besiegtem Gegner
+  WINGMAN_DURATION: 120,       // s Flugzeit
+  WINGMAN_FIRE_INTERVAL: 0.24, // s zwischen Salven
 
   // Punkte
   SCORE_COIN: 10,

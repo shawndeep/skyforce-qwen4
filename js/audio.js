@@ -634,18 +634,22 @@ const COMMS_STATIC = 0.028;  // Statik-Bett unter der Stimme (sehr zurueckhalten
 // Wiederholung einen winzigen Pitch-Jitter (+/-1,5 %) gegen den
 // Roboter-Effekt bei mehrfachen gleichen Ansagen.
 const VOICE_LINES = {
-  boss:   { text: 'Warnung! Boss im Anflug!', rate: 1.12, pitch: 1.2 },
+  boss:   { text: 'Warnung!', rate: 1.12, pitch: 0.8 },
   wave:   { text: function (o) { return 'Welle ' + ((o && o.wave) || 1) + ' startet!'; }, rate: 1.0, pitch: 1.0 },
   hit:    { text: function (o) { return 'Flugzeug zerstört! Noch ' + ((o && o.lives) || 0) + ' Leben übrig.'; }, rate: 1.08, pitch: 0.96 },
-  over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: 0.72 },
-  record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 1.32 },
-  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.05 },
+  critical: { text: 'Energieschild kritisch!', rate: 1.14, pitch: 0.85 },
+  over:   { text: 'Mission gescheitert.', rate: 0.78, pitch: 0.0 },
+  record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 0.0 },
+  weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.0 },
+  wingman: { text: 'Helfer Flugzeug eingetroffen!', rate: 1.06, pitch: 1.0 },
 };
 
 // Ereignis -> Radiomotiv-Methode (wird bei Ansagen AN gespielt)
 const COMMS_RADIO_FN = {
   boss: 'radioBoss', wave: 'radioWave', hit: 'radioHit',
+  critical: 'radioCritical',
   over: 'radioOver', record: 'radioRecord', weapon: 'radioWeapon',
+  wingman: 'radioWeapon',
 };
 
 class Sound {
@@ -1005,6 +1009,10 @@ class Sound {
     if (!this.ctx) return;
     this._radio(this.ctx.currentTime + (delay || 0), [523, 392], 0.12, 0.15);
   }
+  radioCritical(delay) { // dringend: enge Alarm-Wechsel (kritischer Zustand)
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [880, 659, 880, 659], 0.1, 0.16);
+  }
   radioOver(delay) {    // langsam: absteigend, "Mission gescheitert"
     if (!this.ctx) return;
     this._radio(this.ctx.currentTime + (delay || 0), [440, 349, 262], 0.22, 0.15);
@@ -1154,7 +1162,7 @@ class Sound {
   }
 
   /* ---------- Ansagen (einheitlicher Einstieg) ----------
-     kind: 'boss' | 'wave' | 'hit' | 'over' | 'record' | 'weapon'
+     kind: 'boss' | 'wave' | 'hit' | 'critical' | 'over' | 'record' | 'weapon' | 'wingman'
      opts: { wave, lives, delay, fx } — delay wirkt nur aufs Radiomotiv;
      fx = false schaltet den Funk-Rahmen um die Stimme ab.
      Bei commsOn (AN): Radiomotiv, danach ~1,15 s die Sprachausgabe.
