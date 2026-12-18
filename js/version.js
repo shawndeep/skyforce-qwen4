@@ -15,7 +15,7 @@
                    (das Suffix entfällt dann in der Anzeige)
    ============================================================ */
 
-const GAME_VERSION = '0.1.56';
+const GAME_VERSION = '0.1.57';
 const GAME_PHASE = 'beta';
 
 // Anzeigetext für Menü und Konsole, z. B. „v0.1.3 · Beta“

@@ -355,7 +355,7 @@ class Game {
 
   hitBoss(dmg, bullet) {
     const b = this.boss;
-    if (!b || b.dead) return;
+    if (!b || b.dead || b.dying) return;   // während der Ketten-Explosion keine Treffer mehr
     // Schild aktiv: alles ausser Raketen wird abgewehrt (Bomben ohne
     // Projektil-Referenz umgehen den Schild wie eine nukleare Waffe)
     if (b.shield > 0 && bullet && bullet.kind !== 'missile') {
@@ -368,21 +368,17 @@ class Game {
     b.flash = 1;
     if (bullet) this.particles.spark(bullet.x, bullet.y, '#bfe9ff');   // Aufschlag-Funkchen pro Kugel
     if (b.hp <= 0) {
-      b.dead = true;
-      this.score += CONFIG.SCORE_BOSS_BONUS;
-      SoundFX.explosion(1);
-      SoundFX.explosion(1);
-      this.shake(20);
-      this.flashT = 0.3;
-      for (let i = 0; i < 5; i++) {
-        this.particles.explosion(b.x + rand(-60, 60), b.y + rand(-40, 40), '#ff9d5d', 30, 1.3);
-      }
-      // reiche Beute: Münzen + Weapon-Powerup
-      for (let i = 0; i < 7; i++) {
-        this.pickups.push(new Pickup('coin', b.x + rand(-70, 70), b.y + rand(-30, 30)));
-      }
-      this.pickups.push(new Pickup('weapon', b.x, b.y));
-      this.banner('BOSS BESIEGT', '+' + CONFIG.SCORE_BOSS_BONUS + ' Punkte', 2.2);
+      // Todesstoß: die Ketten-Explosion läuft jetzt über Boss._deathStep —
+      // Punkte, Beute und Ansage folgen dort nach ~1 s Detonationskette
+      b.hp = 0;
+      b.dying = true;
+      b.dieT = 0;
+      b.deathAcc = 0;
+      b.shield = 0;        // Schild erlischt mit dem Todesstoß
+      b.shieldCd = 99;
+      SoundFX.explosion(0.8);   // erste Detonation der Kette
+      this.shake(8);
+      this.particles.explosion(b.x, b.y, '#ff9d5d', 26, 1.2);
     } else {
       this.particles.spark(b.x + rand(-30, 30), b.y + rand(-20, 20), '#ffd9a0');
     }
@@ -555,7 +551,7 @@ class Game {
           break;
         }
       }
-      if (!hit && boss && !boss.dead && !boss.entering &&
+      if (!hit && boss && !boss.dead && !boss.dying && !boss.entering &&
           circleHit(b.x, b.y, b.r, boss.x, boss.y, boss.r * 0.9)) {
         this.hitBoss(b.damage, b);
         hit = true;
@@ -590,7 +586,7 @@ class Game {
           if (p.invuln > 0) return;
         }
       }
-      if (boss && !boss.dead && !boss.entering &&
+      if (boss && !boss.dead && !boss.dying && !boss.entering &&
           circleHit(boss.x, boss.y, boss.r * 0.85, p.x, p.y, p.r * 0.8)) {
         p.damage(CONFIG.CONTACT_DAMAGE + 1, this);
       }
@@ -712,7 +708,7 @@ class Game {
     }
 
     // --- Boss-HP-Balken ---
-    if (this.boss && !this.boss.dead && !this.boss.entering) {
+    if (this.boss && !this.boss.dead && !this.boss.dying && !this.boss.entering) {
       const bw = 300, bx = (CONFIG.W - bw) / 2, byy = 60;
       const frac = clamp(this.boss.hp / this.boss.maxHp, 0, 1);
       ctx.textAlign = 'center';

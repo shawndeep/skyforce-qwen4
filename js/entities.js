@@ -1489,6 +1489,10 @@ class Enemy {
 /* ============================================================
    BOSS
    ============================================================ */
+/* HP-Schwellen (Anteile), bei denen der Boss nacheinander eine zufällige
+   seiner 4 Düsen verliert: 80 % -> 60 % -> 40 % -> 20 % */
+const BOSS_NOZZLE_THRESH = [0.8, 0.6, 0.4, 0.2];
+
 class Boss {
   constructor(wave, game) {
     this.game = game;
@@ -1513,6 +1517,13 @@ class Boss {
     this._rollShieldCycle(); // naechste Pause + kuenftige Activierungszeit nach Waffenstufe
     this.shield = 10;     // erste 10s hat der Boss immer seinen Schild aktiv
     this.shieldHitT = 0;  // Aufblitz-Zeit wenn der Schild beschossen wird
+    // Düsenschwund: bei 80/60/40/20 % HP explodiert nacheinander eine
+    // zufällige Düse; der Tod (0 % HP) läuft als Ketten-Explosion
+    this.nozzleDead = [false, false, false, false];
+    this.nozzleStage = 0;    // wie viele Schwellen schon überschritten wurden
+    this.dying = false;      // Ketten-Tod aktiv
+    this.dieT = 0;           // Sekunden seit Todesstoß
+    this.deathAcc = 0;       // Takt-Timer für die Detonations-Kette
   }
 
   // Schild-Zyklus nach Waffenstufe wuerfeln: niedrige Stufen (unter 5 noch
@@ -1548,9 +1559,25 @@ class Boss {
     this.smokeAcc += dt * (1 + dmg * 9);
     while (this.smokeAcc >= 0.045) {
       this.smokeAcc -= 0.045;
-      for (const nz of this._nozzles()) {
+      const nozzles = this._nozzles();
+      for (let i = 0; i < nozzles.length; i++) {
+        const nz = nozzles[i];
         const wx = this.x + nz.x + Math.sin(nz.a) * 12;
         const wy = this.y + nz.y - Math.cos(nz.a) * 12;
+        if (this.nozzleDead[i]) {
+          // abgerauchte Düse: nur noch spärlicher Ruß + Glut-Funkchen
+          if (chance(0.4)) {
+            this.smoke.push({
+              x: wx + rand(-3, 3), y: wy + rand(-2, 2),
+              vx: rand(-14, 14), vy: rand(-30, -8),
+              r: rand(5, 9), gr: rand(14, 26),
+              life: 1, decay: rand(0.3, 0.5),
+              sway: rand(0, TAU), dark: true,
+            });
+          }
+          if (chance(0.25) && this.game) this.game.particles.spark(wx, wy, '#ff9d5d');
+          continue;
+        }
         const big = Math.random() < 0.18;
         // Rauch stiessst rundum kräftig aus (alle Richtungen)...
         const ang = rand(0, TAU);
@@ -1590,9 +1617,108 @@ class Boss {
     if (!p.length) return;
     for (let i = 0; i < p.length; i++) {
       const s = p[i];
-      const a = clamp(s.life, 0, 1) * 0.42;
-      ctx.fillStyle = 'rgba(96,100,112,' + a.toFixed(3) + ')';
+      // abgebrannte Stellen / Todes-Kette: deutlich dunklerer Ruß
+      const a = clamp(s.life, 0, 1) * (s.dark ? 0.5 : 0.42);
+      ctx.fillStyle = s.dark ? 'rgba(36,38,46,' + a.toFixed(3) + ')'
+                             : 'rgba(96,100,112,' + a.toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+    }
+  }
+
+  // Eine Düse wird abgeraucht: Knall, Funken-Kugel, Metall-Trümmer mit
+  // Schwerkraft, Feuer, dicker Rußstoß + Screenshake (Weltkoordinaten)
+  _destroyNozzle(i, game) {
+    this.nozzleDead[i] = true;
+    const nz = this._nozzles()[i];
+    const wx = this.x + nz.x + Math.sin(nz.a) * 12;
+    const wy = this.y + nz.y - Math.cos(nz.a) * 12;
+    game.particles.explosion(wx, wy, '#ff9d5d', 26, 1.1);
+    // Trümmer: schwer, zischen mit Schwerkraft nach unten
+    for (let k = 0; k < 14; k++) {
+      game.particles.emit(wx, wy, {
+        angle: rand(0, TAU), speed: rand(50, 230),
+        life: rand(0.5, 1.1), size: rand(2, 4.5),
+        color: pick(['#5a6270', '#3a4150', '#767f8f', '#2c3442']),
+        drag: 0.94, grav: 300,
+      });
+    }
+    // Feuer: heiß, steigt kurz auf
+    for (let k = 0; k < 10; k++) {
+      game.particles.emit(wx, wy, {
+        angle: rand(0, TAU), speed: rand(30, 140),
+        life: rand(0.25, 0.6), size: rand(3, 6),
+        color: pick(['#ff7847', '#ffb347', '#fff3b0']),
+        drag: 0.88, grav: -60,
+      });
+    }
+    // Rußstoß über das Rauch-System (dark-Flag => ruhiger, dunklerer Rauch)
+    for (let k = 0; k < 12; k++) {
+      const a = rand(0, TAU), sp = rand(30, 120);
+      this.smoke.push({
+        x: wx + rand(-4, 4), y: wy + rand(-4, 4),
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+        r: rand(8, 15), gr: rand(22, 40),
+        life: 1, decay: rand(0.25, 0.45),
+        sway: rand(0, TAU), dark: true,
+      });
+    }
+    SoundFX.explosion(0.55);
+    game.shake(6);
+  }
+
+  // Ketten-Tod (~1 s Detonationskette über den ganzen Rumpf), dann finale
+  // Explosion + Beute + Ansage. Danach entfernt game._sweep den Boss.
+  _deathStep(dt, game) {
+    const DURATION = 1.05;
+    this.dieT += dt;
+    if (this.dieT < DURATION) {
+      this.deathAcc += dt;
+      while (this.deathAcc >= 0.12) {
+        this.deathAcc -= 0.12;
+        const a = rand(0, TAU), d = rand(0, this.r * 1.15);
+        const ex = this.x + Math.cos(a) * d;
+        const ey = this.y + Math.sin(a) * d * 0.75;
+        game.particles.explosion(ex, ey, pick(['#ff9d5d', '#ffb347', '#ff7847']), 20, 1.1);
+        for (let k = 0; k < 5; k++) {
+          game.particles.emit(ex, ey, {
+            angle: rand(0, TAU), speed: rand(60, 240),
+            life: rand(0.4, 0.9), size: rand(2, 4),
+            color: pick(['#5a6270', '#3a4150', '#767f8f']),
+            drag: 0.94, grav: 300,
+          });
+        }
+        SoundFX.explosion(rand(0.45, 0.75));
+        game.shake(5);
+        this.flash = 1;   // weisser Strobos auf dem Rumpf pro Detonation
+      }
+      // Rußwolke um den explodierenden Rumpf
+      if (chance(0.5)) {
+        const a = rand(0, TAU), d = rand(0, this.r);
+        this.smoke.push({
+          x: this.x + Math.cos(a) * d, y: this.y + Math.sin(a) * d * 0.8,
+          vx: rand(-30, 30), vy: rand(-40, 10),
+          r: rand(10, 18), gr: rand(26, 44),
+          life: 1, decay: rand(0.3, 0.5),
+          sway: rand(0, TAU), dark: true,
+        });
+      }
+    }
+    if (this.dieT >= DURATION && !this.dead) {
+      // finale Detonation + reiche Beute (wie der bisherige Sofort-Tod)
+      this.dead = true;
+      game.score += CONFIG.SCORE_BOSS_BONUS;
+      SoundFX.explosion(1);
+      SoundFX.explosion(1);
+      game.shake(20);
+      game.flashT = 0.3;
+      for (let i = 0; i < 5; i++) {
+        game.particles.explosion(this.x + rand(-60, 60), this.y + rand(-40, 40), '#ff9d5d', 30, 1.3);
+      }
+      for (let i = 0; i < 7; i++) {
+        game.pickups.push(new Pickup('coin', this.x + rand(-70, 70), this.y + rand(-30, 30)));
+      }
+      game.pickups.push(new Pickup('weapon', this.x, this.y));
+      game.banner('BOSS BESIEGT', '+' + CONFIG.SCORE_BOSS_BONUS + ' Punkte', 2.2);
     }
   }
 
@@ -1650,6 +1776,18 @@ class Boss {
     if (this.flash > 0) this.flash -= dt * 14;
     this._smokeStep(dt);
     const f = this.hp / this.maxHp;
+    // Ketten-Tod hat Vorrang: kein Angriff, keine Bewegung mehr
+    if (this.dying) { this._deathStep(dt, game); return; }
+    // Düsenschwund: bei 80/60/40/20 % HP fliegt nacheinander eine zufällige
+    // intakte Düse ab (die Schleife deckt auch Mehrfach-Überschreitung ab)
+    while (this.nozzleStage < BOSS_NOZZLE_THRESH.length &&
+           f <= BOSS_NOZZLE_THRESH[this.nozzleStage]) {
+      const alive = [];
+      for (let i = 0; i < 4; i++) if (!this.nozzleDead[i]) alive.push(i);
+      if (!alive.length) break;
+      this._destroyNozzle(pick(alive), game);
+      this.nozzleStage++;
+    }
     this.phase = f > 0.66 ? 0 : (f > 0.33 ? 1 : 2);
     // Visuelle Eskalation folgt der HP-Phase geglättet (0 = cyan, 1 = rotglühend)
     this.rage += (this.phase * 0.5 - this.rage) * Math.min(1, dt * 1.5);
@@ -1782,19 +1920,47 @@ class Boss {
     ctx.fillStyle = '#ffd9c9';
     ctx.beginPath(); ctx.arc(scanX, r * 0.44, 1.7, 0, TAU); ctx.fill();
 
-    // 4 geschwenkte Düsen + Ionen-Flammen (Mäuler glühen beim Angriff auf)
-    for (const nz of this._nozzles()) {
+    // 4 geschwenkte Düsen + Ionen-Flammen (Mäuler glühen beim Angriff auf);
+    // abgerauchte Düsen: verkohlter, ausgefranster Stumpf mit glimmender Glut
+    const nozzles = this._nozzles();
+    for (let i = 0; i < nozzles.length; i++) {
+      const nz = nozzles[i];
       ctx.save();
       ctx.translate(nz.x, nz.y);
       ctx.rotate(nz.a);
-      ctx.fillStyle = col || '#2c3442';
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
-      poly(ctx, [[-9, 8], [9, 8], [12, -10], [-12, -10]]);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#0d1015';
-      ctx.beginPath(); ctx.ellipse(0, -10, 10, 4.5, 0, 0, TAU); ctx.fill();
-      ionFlame(ctx, 0, -11, r * 0.3, r * 0.16, '#eaffff', 'rgba(120,210,255,0.8)');
-      if (tele > 0) glowCircle(ctx, 0, -12, 9 + tele * 7, ACC(0.85), tele * 0.55 * flick);
+      if (this.nozzleDead[i]) {
+        // verkohltes Gehäuse (stumpfer, dunkler Rest)
+        ctx.fillStyle = '#161a22';
+        ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 2;
+        poly(ctx, [[-9, 8], [9, 8], [11, -6], [-11, -6]]);
+        ctx.fill(); ctx.stroke();
+        // ausgefranste Bruchkante mit dunklem Loch dahinter
+        ctx.fillStyle = '#05070a';
+        poly(ctx, [[-11, -6], [-7, -12], [-3, -7], [1, -13], [5, -8], [9, -12], [11, -6]]);
+        ctx.fill();
+        // Glut im Inneren — flackert wellenförmig, jeder Stumpf versetzt
+        const emb = 0.5 + 0.5 * Math.sin(this.t * (5.5 + i * 1.3) + i * 2.1);
+        glowCircle(ctx, 0, -8, 7 + emb * 3, 'rgba(255,110,40,0.9)', 0.3 + emb * 0.35);
+        // kleine Flammenzunge, wenn die Glut gerade aufflammt
+        if (emb > 0.6) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255,140,60,0.7)';
+          const fl = (emb - 0.6) * 2.5;
+          poly(ctx, [[-3.5, -7], [3.5, -7], [rand(-1.5, 1.5), -8 - 5 - fl * 9]]);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else {
+        ctx.fillStyle = col || '#2c3442';
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+        poly(ctx, [[-9, 8], [9, 8], [12, -10], [-12, -10]]);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0d1015';
+        ctx.beginPath(); ctx.ellipse(0, -10, 10, 4.5, 0, 0, TAU); ctx.fill();
+        ionFlame(ctx, 0, -11, r * 0.3, r * 0.16, '#eaffff', 'rgba(120,210,255,0.8)');
+        if (tele > 0) glowCircle(ctx, 0, -12, 9 + tele * 7, ACC(0.85), tele * 0.55 * flick);
+      }
       ctx.restore();
     }
 
