@@ -11,7 +11,7 @@
    Jeder Track: bpm, div (Steps pro Schlag: 2=Achtel, 4=16tel),
    len (Musterlänge in Steps), optional gain (relativer Lautstaerke-Faktor)
    und play(self, step, t, spb). */
-const MUSIC_BASE_GAIN = 0.2;
+const MUSIC_BASE_GAIN = 1.0; // globale Musik-Lautstaerke (wirkt fuer Spiel UND audio-test.html)
 
 const MUSIC_TRACKS = {
   /* Menü & Shop: ruhig, schwebend (84 BPM, C-Dur: Cmaj7 Am7 Fmaj7 G) */
@@ -812,7 +812,7 @@ class Sound {
     const now = this.ctx.currentTime;
     if (now - this._lastShot < 0.045) return; // throttlen
     this._lastShot = now;
-    this._tone({ type: 'square', freq: 880, slideTo: 220, dur: 0.07, gain: 0.05 });
+    this._tone({ type: 'square', freq: 880, slideTo: 220, dur: 0.07, gain: 0.03 });
   }
 
   explosion(size) { // size 0..1
