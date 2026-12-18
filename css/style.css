@@ -186,6 +186,39 @@ html, body {
   background: #080b14;
   box-shadow: inset 0 0 24px rgba(53, 224, 255, 0.06);
 }
+/* Wrapper um die Vorschau: trägt das „noch nicht verfügbar“-Banner
+   über dem Canvas (wie auf jet-varianten.html) */
+.jet-preview-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+/* Gesperrter Jet (jet-select.locked): Vorschau ausgrauen */
+.jet-select.locked #jet-preview {
+  filter: grayscale(0.6) brightness(0.7);
+}
+.jet-locked-banner {
+  display: none;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 71, 87, 0.92);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  line-height: 1.3;
+}
+.jet-select.locked .jet-locked-banner {
+  display: block;
+}
 .jet-name {
   margin-top: 6px;
   font-size: 15px;

@@ -127,6 +127,7 @@ class UI {
       btnCommsPause: document.getElementById('btn-comms-pause'),
       jetName: document.getElementById('jet-name'),
       jetDesc: document.getElementById('jet-desc'),
+      jetSelect: document.getElementById('jet-select'),
     };
 
     // Animierte Jet-Vorschau im Hauptmenü
@@ -254,11 +255,16 @@ class UI {
   }
 
   // Jet-Anzeige im Hauptmenü: Name + Kurzbeschreibung des gewählten Jets
-  // (die animierte Vorschau liest game.save.jet selbst — nur Text hier)
+  // (die animierte Vorschau liest game.save.jet selbst — nur Text hier).
+  // Gesperrte Jet: .locked-Klasse auf .jet-select → CSS graut die Vorschau
+  // aus und blendet das „noch nicht verfügbar“-Banner ein (wie in
+  // jet-varianten.html)
   setJetInfo() {
-    const skin = getJetSkin(this.game.save.jet);
+    const id = this.game.save.jet;
+    const skin = getJetSkin(id);
     if (this.el.jetName) this.el.jetName.textContent = skin.name;
     if (this.el.jetDesc) this.el.jetDesc.textContent = skin.desc;
+    if (this.el.jetSelect) this.el.jetSelect.classList.toggle('locked', !isJetUnlocked(id));
   }
 
   /* ---------- Tastaturnavigation (↑/↓) in den Overlay-Menüs ---------- */
