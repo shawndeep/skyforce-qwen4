@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Items &amp; Power-Ups</title>
+<style>
+  body { background: #0a0e1a; color: #dfe8f5; font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 26px 16px 40px; }
+  h1 { text-align: center; font-weight: 600; margin: 0 0 6px; }
+  h1 .sub { color: #7df9ff; font-weight: 400; font-size: 0.6em; }
+  .hint { text-align: center; color: #8fa2bf; font-size: 13.5px; max-width: 760px; margin: 0 auto 10px; line-height: 1.5; }
+  .section { text-align: center; font-size: 18px; font-weight: 600; color: #7df9ff; letter-spacing: 2px; text-transform: uppercase; margin: 36px 0 18px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+  .card { background: #111827; border: 1px solid #223048; border-radius: 14px; padding: 14px 14px 16px; width: 238px; text-align: center; }
+  .card canvas { border-radius: 9px; display: block; }
+  .card h2 { font-size: 17px; margin: 10px 0 4px; font-weight: 600; }
+  .card p { font-size: 12.5px; color: #9fb0c8; margin: 0; line-height: 1.5; min-height: 76px; }
+  .badge { display: inline-block; background: #1f2b40; color: #7df9ff; border-radius: 6px; padding: 1px 9px; font-weight: 700; margin-right: 4px; }
+  .footer { text-align: center; color: #5d7089; font-size: 12px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<h1><span class="sub">Items &amp; Power-Ups</span></h1>
+<p class="hint">
+  Pro geschlagenem Gegner fallen 55 % M&uuml;nzen und mit 16 % eine Crate &mdash; aufgeteilt in
+  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Innerhalb des Magnetradius
+  (46 px, +30 px pro Magnet-Stufe) fliegen alle Items mit 420 px/s automatisch zum Jet.
+  Boss-Gegner regnen sieben M&uuml;nzen und lassen garantiert ein Waffen-Upgrade fallen.
+</p>
+<h2 class="section">Beute &amp; Power-Ups</h2>
+<div class="grid" id="grid-beute"></div>
+<h2 class="section">Meta-Shop Upgrades</h2>
+<div class="grid" id="grid-shop"></div>
+<p class="footer">Sky Force &middot; Items-Galerie &mdash; alle Werte direkt aus js/config.js, js/entities.js und js/upgrades.js</p>
+<script>
+'use strict';
+const TAU = Math.PI * 2;
+function poly(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+}
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function roundRect(ctx, x, y, w, h, rr) {
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+function glowCircle(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* Crate-Basis wie im Spiel (PICKUP_COLORS / Pickup._roundRect) */
+function crateBase(ctx, r, fill, stroke) {
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = Math.max(2, r * 0.15);
+  roundRect(ctx, -r, -r, r * 2, r * 2, r * 0.3);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/* ---- Pickups (1:1 wie Pickup.draw, nur groesser) ---- */
+function drawCoin(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#ffd23f', 0.35);
+  ctx.save();
+  const sx = Math.cos(t * 5);
+  ctx.scale(clamp(Math.abs(sx), 0.15, 1), 1);
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b8860b';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffe9a0';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function drawWeapon(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#35e0ff', 0.35);
+  crateBase(ctx, r, '#0b3550', '#35e0ff');
+  ctx.save();
+  ctx.translate(0, -Math.abs(Math.sin(t * 3)) * r * 0.1);
+  ctx.fillStyle = '#35e0ff';
+  poly(ctx, [[0, -r * 0.6], [r * 0.55, r * 0.2], [r * 0.2, r * 0.2], [r * 0.2, r * 0.6], [-r * 0.2, r * 0.6], [-r * 0.2, r * 0.2], [-r * 0.55, r * 0.2]]);
+  ctx.fill();
+  ctx.restore();
+}
+function drawHealth(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  glowCircle(ctx, 0, 0, r * (1.5 + pulse * 0.5), 'rgba(73,247,161,0.9)', 0.22 + pulse * 0.2);
+  crateBase(ctx, r, '#0b3524', '#49f7a1');
+  ctx.fillStyle = '#49f7a1';
+  ctx.fillRect(-r * 0.22, -r * 0.6, r * 0.44, r * 1.2);
+  ctx.fillRect(-r * 0.6, -r * 0.22, r * 1.2, r * 0.44);
+}
+function drawBomb(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#ff9d5d', 0.35);
+  crateBase(ctx, r, '#241a06', '#ff9d5d');
+  ctx.fillStyle = '#ff9d5d';
+  ctx.beginPath(); ctx.arc(0, r * 0.15, r * 0.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#ff9d5d';
+  ctx.lineWidth = Math.max(2, r * 0.15);
+  ctx.beginPath();
+  ctx.moveTo(r * 0.2, -r * 0.3);
+  ctx.quadraticCurveTo(r * 0.5, -r * 0.6, r * 0.3, -r * 0.75);
+  ctx.stroke();
+  const fl = 0.5 + 0.5 * Math.sin(t * 30);
+  glowCircle(ctx, r * 0.3, -r * 0.75, r * (0.28 + fl * 0.16), 'rgba(255,230,150,0.95)', 0.5 + fl * 0.4);
+  ctx.fillStyle = '#fff6d8';
+  ctx.beginPath(); ctx.arc(r * 0.3, -r * 0.75, r * 0.09, 0, TAU); ctx.fill();
+}
+
+/* ---- Meta-Shop-Upgrades (Icon wie im Shop, mit Glow + rotierendem Ring) ---- */
+function makeUpgradeDraw(icon, accentRgb) {
+  return function (ctx, r, t) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(' + accentRgb + ',0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([9, 13]);
+    ctx.lineDashOffset = -t * 26;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, TAU); ctx.stroke();
+    ctx.restore();
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.5);
+    glowCircle(ctx, 0, 0, r * (1.7 + pulse * 0.3), 'rgba(' + accentRgb + ',0.8)', 0.28 + pulse * 0.16);
+    ctx.translate(0, Math.sin(t * 2.2) * 3);
+    ctx.font = Math.round(r * 2.05) + 'px "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, 0, r * 0.08);
+  };
+}
+
+const BEUTE = [
+  { id: '◉', name: 'Münze', r: 26, fn: drawCoin,
+    desc: 'Rotierende Goldmünze &mdash; die häufigste Beute: 55 % jedes besiegten Gegners lassen sie fallen, ein Boss regnet sieben davon. Beim Einsammeln: +10 Punkte und 1 Coin für den Meta-Shop.' },
+  { id: '▲', name: 'Waffen-Upgrade', r: 30, fn: drawWeapon,
+    desc: 'Crate mit nach oben zeigendem Pfeil: hebt das Waffenlevel an (max. 6) &mdash; jede Stufe gibt eine weitere Projektil-Bahn, ab Stufe 5 kommen zwei lenkende Raketen dazu. Ist das Level schon maximal, gibt es stattdessen +250 Punkte.' },
+  { id: '✚', name: 'Extra-Leben', r: 30, fn: drawHealth,
+    desc: 'Reparatur-Crate mit Kreuz: heilt sofort um 4 HP, gedeckelt durch die maximalen Trefferpunkte. Die Basis-HP von 10 lassen sich nur über die Panzerung-Stufe im Meta-Shop erhöhen.' },
+  { id: '✹', name: 'Bombe', r: 30, fn: drawBomb,
+    desc: 'Bomben-Crate: +1 Bombe für den Wechsel (Start: 2, Kapazität 5). Ist der Wechsel voll, zündet sie sofort beim Einsammeln: löscht alle feindlichen Kugeln (+5 Punkte pro Kugel), trifft jeden Gegner mit 12 Schaden und den Boss mit 30.' },
+];
+const SHOP = [
+  { id: '🔥', name: 'Feuerkraft', r: 30, fn: makeUpgradeDraw('🔥', '255,122,69'),
+    desc: 'Verstärkt den Schaden aller Projectile und Raketen um 30 % pro Stufe (bei Stufe 5: das 2,5-Fache). 5 Stufen &middot; Startkosten 60 ◉ &middot; Kosten ×1,7 pro Stufe.' },
+  { id: '⚡', name: 'Schnellfeuer', r: 30, fn: makeUpgradeDraw('⚡', '255,210,63'),
+    desc: '+12 % Feuerrate pro Stufe &mdash; das Feuerintervall sinkt um den Faktor 0,88, mindestens 0,06 s zwischen den Schüssen. 5 Stufen &middot; 60 ◉ &middot; ×1,7.' },
+  { id: '🔱', name: 'Streufeuer', r: 30, fn: makeUpgradeDraw('🔱', '53,224,255'),
+    desc: 'Eröffnet pro Stufe eine weitere Projektil-Bahn &mdash; zusammen mit dem Waffenlevel bis zu 8 parallele Spuren. 3 Stufen &middot; 130 ◉ &middot; ×2,0.' },
+  { id: '🛡️', name: 'Panzerung', r: 30, fn: makeUpgradeDraw('🛡️', '73,247,161'),
+    desc: '+3 maximale HP pro Stufe (Basis 10 HP &rarr; bei Stufe 5: 25 HP). 5 Stufen &middot; 50 ◉ &middot; ×1,6.' },
+  { id: '🧲', name: 'Magnet', r: 30, fn: makeUpgradeDraw('🧲', '255,93,143'),
+    desc: 'Vergrößert den Sammleradius um 30 px pro Stufe (Basis 46 px) &mdash; Münzen und Crates fliegen damit aus größeren Distanz zum Jet. 4 Stufen &middot; 40 ◉ &middot; ×1,6.' },
+  { id: '💣', name: 'Bomben', r: 30, fn: makeUpgradeDraw('💣', '255,157,93'),
+    desc: '+1 Startbombe pro Stufe (Start 2 &rarr; bei Stufe 3: 5; der Wechsel fasst maximal 5). Mehr Zerstörung gleich zu Beginn eines Runs. 3 Stufen &middot; 90 ◉ &middot; ×1,8.' },
+];
+
+function buildCards(list, elId) {
+  const grid = document.getElementById(elId);
+  return list.map(item => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const cv = document.createElement('canvas');
+    cv.width = 210; cv.height = 240;
+    const h2 = document.createElement('h2');
+    h2.innerHTML = '<span class="badge">' + item.id + '</span>' + item.name;
+    const p = document.createElement('p');
+    p.innerHTML = item.desc;
+    card.appendChild(cv); card.appendChild(h2); card.appendChild(p);
+    grid.appendChild(card);
+    const ctx = cv.getContext('2d');
+    const stars = [];
+    for (let i = 0; i < 42; i++) {
+      stars.push({ x: Math.random() * 210, y: Math.random() * 240, s: rand(0.6, 1.9), tw: rand(2, 6), ph: rand(0, TAU) });
+    }
+    return { ctx, stars, item, seed: rand(0, TAU) };
+  });
+}
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+const cards = buildCards(BEUTE, 'grid-beute').concat(buildCards(SHOP, 'grid-shop'));
+
+function frame(now) {
+  const t = now * 0.001;
+  for (const c of cards) {
+    const { ctx, stars, item, seed } = c;
+    const g = ctx.createLinearGradient(0, 0, 0, 240);
+    g.addColorStop(0, '#0c1424'); g.addColorStop(1, '#131f38');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 210, 240);
+    for (const s of stars) {
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph + seed));
+      ctx.fillStyle = '#cfe3ff';
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(105, 116 + Math.sin(t * 2 + seed) * 3);
+    ctx.rotate(Math.sin(t * 1.3 + seed) * 0.05);
+    item.fn(ctx, item.r, t + seed);
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

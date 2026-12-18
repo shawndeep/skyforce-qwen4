@@ -12,10 +12,11 @@ Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
 ## Galerie + Audio Test 
 
-Drei eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
+Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
 
 - [**Jet-Varianten**](https://shawndeep.github.io/skyforce-qwen4/jet-varianten.html) —  alle Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
-- [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss, jeweils mit Beschreibung
+- [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss, jeweils mit Beschreibung
+- [**Items & Power-Ups**](https://shawndeep.github.io/skyforce-qwen4/items-galerie.html) — alle Pickups (Münze, Waffen-Upgrade, Extra-Leben, Bombe) und die 6 Meta-Shop-Upgrades, animiert mit Drop-Raten und Effekten
 - [**Audio-Test**](https://shawndeep.github.io/skyforce-qwen4/audio-test.html) — alle Kommando-Funk-Ansagen und Musik-Tracks des Spiels — mit den echten Spieldaten aus js/audio.js (Texte, Stimm-Parameter, Radiomotive und Musik-Loops)
 
 ## Steuerung
