@@ -514,7 +514,85 @@ const MUSIC_TRACKS = {
       }
     },
   },
+
+  /* Track „Space Cruise" (Ben Prunty / FTL): Nachbau des bereitgestellten
+     Loop-Samples (FTL_loop.mp3, 9.6 s = 8 Takte), ergänzt um ein eigenes
+     Drum-Set: Four-on-the-floor-Kick auf jedem Beat (gerade Steps), leise
+     Off-Beat-Hats auf den Achtel-"Und"-Zahlen (ungerade Steps) und Snare-
+     Backbeat auf Beat 2 jedes Taktes. Raster: 0.3073 s pro Step (Achtel
+     bei 97.6 BPM), 32 Steps pro Loop. Melodie, Bass, Akkord-Inhalte pro
+     Takt und die Dynamik-Kurve stammen aus der Sample-Analyse; die
+     Drum-Analyse war fuer diesen Ausschnitt leer (kaum Kick-Peaks) — das
+     Drum-Set ist eine eigene Zierde obendrauf.
+     Die Bass-Tokens „G2" der Analyse sind F#2 (FFT-Sonde der
+     Original-Datei ergab 91.5 Hz) und wurden so uebernommen. */
+  spacecruise: {
+    name: 'Space Cruise',
+    bpm: 97.6, div: 2, len: 32,
+    play(self, step, t, spb) {
+      const bar = (step / 4) | 0;   // Takt 0..7
+      const inBar = step % 4;
+      const g = SC_LOOP_DYN[Math.min(8, (step * spb) | 0)];  // RMS-Kurve pro Sekunde
+      // Pad-Akkord je Takt: Voicing aus dem gemessenen Toninhalt, Hit auf
+      // Step 0 plus leiserer zweiter Hit auf Step 2 (wie im Original-Chart)
+      if (inBar === 0 || inBar === 2) {
+        const ch = SC_LOOP_CHORD[bar];
+        const quiet = inBar === 2 ? 0.5 : 1;
+        const dur = inBar === 0 ? spb * 3.6 : spb * 1.8;
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: dur, gain: 0.06 * quiet * g, attack: 0.02, dest: self.musicGain, time: t });
+        }
+      }
+      // Bass: sparsam wie gemessen — F#2-Pickups, D3 in Takt 5
+      const bn = SC_LOOP_BASS[step];
+      if (bn != null) {
+        self._tone({ type: 'sine', freq: self._freqFromMidi(bn), dur: spb * 1.8, gain: 0.26 * g, attack: 0.006, dest: self.musicGain, time: t });
+        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(bn), dur: spb * 1.5, gain: 0.045 * g, attack: 0.006, dest: self.musicGain, time: t });
+      }
+      // Arpeggio-Melodie: pluckige Zwei-Stimmen-Fassung (Dreieck + Säge)
+      const mn = SC_LOOP_MEL[step];
+      if (mn != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(mn), dur: spb * 1.1, gain: 0.14 * g, attack: 0.004, dest: self.musicGain, time: t });
+        self._tone({ type: 'sawtooth', freq: self._freqFromMidi(mn), dur: spb * 0.9, gain: 0.04 * g, attack: 0.004, dest: self.musicGain, time: t });
+      }
+      // Drum-Set obendrauf (das Original-Loop-Sample hatte keines):
+      if (step % 2 === 0) { // Four-on-the-floor: Kick auf jedem Beat
+        self._tone({ type: 'sine', freq: 125, slideTo: 42, dur: 0.1, gain: 0.24, attack: 0.002, dest: self.musicGain, time: t });
+      }
+      if (step % 2 === 1) { // leise Off-Beat-Hats (Achtel-"Und")
+        self._noise({ filterType: 'highpass', filterFreq: 7400, dur: 0.024, gain: 0.03, dest: self.musicGain, time: t });
+      }
+      if (step % 4 === 2) { // Snare auf Beat 2 jedes Taktes (Backbeat)
+        self._noise({ filterType: 'highpass', filterFreq: 2100, dur: 0.07, gain: 0.05, dest: self.musicGain, time: t });
+      }
+    },
+  },
 };
+
+/* ---------- Daten fuer den Loop-Track „Space Cruise" (Definition oben) ---
+   Erhoben aus FTL_loop.mp3 (9.61 s, 8 Takte à 4 Steps à 0.3073 s):
+   CHORD = Voicing pro Takt aus dem gemessenen Toninhalt (top3 der
+   Analyse, in der Lage C4..C5 plus Oktavenverdoppelung), MEL/BASS =
+   Note pro Step ('.' = Pause), DYN = RMS pro Sekunde (Dynamik-Kurve). */
+const SC_LOOP_CHORD = [
+  [61, 66, 70, 73], [61, 65, 66, 73], [61, 66, 70, 73], [65, 66, 70, 77],
+  [63, 66, 70, 75], [66, 68, 70, 78], [66, 68, 70, 78], [61, 66, 70, 73],
+];
+const SC_LOOP_MEL = ('F#4 A#4 C#5 A#4 F#5 F5 C#5 A#4 F5 A#4 C#5 A#4 F#5 F5 C#5 A#4 '
+  + 'D#6 D#5 C#5 A#4 G#4 . F#5 G#5 . F#5 F#5 A#5 . F#5 C#4 .').split(' ').map(scMidi);
+// Bass: F#2 zu Loop-Start, D3 in Takt 5, F#2 als Pickup einen Step vor dem
+// Loop-Ende (uebergeht nahtlos in das F#2 am Anfang der Wiederholung)
+const SC_LOOP_BASS = ('F#2 F#2 . . . . . . . . . . . . . . D3 . . . . . . . . . . . . . F#2 .').split(' ').map(scMidi);
+const SC_LOOP_DYN = [1, 0.78, 0.51, 0.76, 0.89, 0.85, 0.58, 0.54, 0.22];
+
+/* Notname -> MIDI-Nummer (C4 = 60), fuer die Loop-Daten oben */
+function scMidi(tok) {
+  if (!tok || tok === '.') return null;
+  const m = /^([A-G])(#)?(\d)$/.exec(tok);
+  if (!m) return null;
+  const pc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+  return 12 * (+m[3] + 1) + pc;
+}
 
 /* Kontinuierliche Playlist: jeder Track läuft EINMAL durch, dann geht
    automatisch der nächste weiter — nach dem letzten wieder von vorn.
@@ -522,7 +600,7 @@ const MUSIC_TRACKS = {
    Game-Over-Tracks unterbrechen die Playlist; danach setzt sie am
    unterbrochenen Punkt fort (siehe Sound.setMusicMode). Der Musik-Button
    springt mit „skipToNext" sofort zum nächsten Track. */
-const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk'];
+const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
