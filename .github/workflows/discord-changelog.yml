@@ -1,0 +1,130 @@
+name: Discord Changelog
+
+# Sendet bei jedem Push auf main eine Discord-Nachricht mit den geaenderten
+# Commits (Realtime-Changelog): Commit-Text, Autor, Zeitpunkt, Geodaendertes
+# und Link auf GitHub. Ein Embed pro Commit (max. 10 pro Push, danach nur
+# noch eine Sammel-Nachricht).
+#
+# Benoetigt das Repository-Secret DISCORD_WEBHOOK_URL (Discord Webhook URL).
+# Manuell testbar ueber Actions -> Discord Changelog -> Run workflow
+# (sendet dann den jeweils letzten Commit auf main).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-changelog
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    name: Changelog an Discord senden
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Commits an Discord senden
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "::warning::Secret DISCORD_WEBHOOK_URL ist nicht gesetzt - uebersprungen."
+            exit 0
+          fi
+
+          ZERO="0000000000000000000000000000000000000000"
+          nl=$'\n'
+          AFTER="${AFTER:-$ZERO}"
+          [ "$AFTER" = "$ZERO" ] && AFTER="$(git rev-parse HEAD)"
+
+          # Commits des Pushs ermitteln (bei Manuellem Lauf: letzter Commit)
+          FMT='%H%x1f%h%x1f%an%x1f%aI%x1f%s%x1f%b%x1e'
+          if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$ZERO" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            LOG=$(git log --reverse --format="$FMT" "${BEFORE}..${AFTER}")
+          else
+            LOG=$(git log --reverse --format="$FMT" -1 "$AFTER")
+          fi
+
+          if [ -z "$LOG" ]; then
+            echo "Keine Commits gefunden - nichts zu senden."
+            exit 0
+          fi
+
+          trunc() {
+            local s="$1" n="$2"
+            if [ "${#s}" -gt "$n" ]; then printf '%s...' "${s:0:n}"; else printf '%s' "$s"; fi
+          }
+
+          send() {
+            local code="" i
+            for i in 1 2 3; do
+              code=$(curl -sS -o /tmp/discord-resp -w '%{http_code}' \
+                -X POST -H 'Content-Type: application/json' \
+                -d "$1" "$DISCORD_WEBHOOK_URL" 2>/dev/null) || code="000"
+              if [ "$code" = "204" ]; then return 0; fi
+              sleep 2
+            done
+            echo "::warning::Discord-Webhook fehlgeschlagen (HTTP $code): $(head -c 300 /tmp/discord-resp 2>/dev/null)"
+            return 1
+          }
+
+          count=0
+          while IFS= read -r -d $'\x1e' rec; do
+            rec="${rec#$'\n'}"
+            [ -z "${rec//[[:space:]]/}" ] && continue
+            count=$((count + 1))
+            [ "$count" -gt 10 ] && continue
+
+            IFS=$'\x1f' read -r sha short author adate subject body <<< "$rec"
+            url="https://github.com/${REPO}/commit/${sha}"
+            title=$(trunc "$subject" 250)
+
+            # Beschreibung: Commit-Body, sonst der volle Commit-Text falls der
+            # Titel gekuerzt wurde (Discord-Titel sind max. 256 Zeichen)
+            desc=""
+            if [ -n "$body" ]; then
+              desc=$(trunc "$body" 3800)
+            elif [ "${#subject}" -gt 250 ]; then
+              desc=$(trunc "$subject" 3800)
+            fi
+
+            stats=$(git show --shortstat --format= "$sha" 2>/dev/null | sed 's/^ *//' | head -n 1)
+            [ -n "$stats" ] && desc="${desc:+$desc$nl}📦 ${stats}"
+            desc="${desc:+$desc$nl}[Commit auf GitHub](${url})"
+
+            epoch=$(date -d "$adate" +%s 2>/dev/null || true)
+            footer="skyforce-qwen4 - ${author}"
+            [ -n "$epoch" ] && footer="${footer} - <t:${epoch}:F>"
+
+            payload=$(jq -n \
+              --arg t "$title" --arg d "$desc" --arg u "$url" --arg f "$footer" \
+              '{username: "Skyforce Changelog",
+                embeds: [{title: $t, url: $u, description: $d, color: 3066993,
+                          footer: {text: $f}}]}')
+            send "$payload" || true
+            sleep 1
+          done <<< "$LOG"
+
+          if [ "$count" -gt 10 ]; then
+            skipped=$((count - 10))
+            text="📦 ${skipped} weitere Commit(s) in diesem Push."
+            if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$ZERO" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              text="${text} [Vergleich ansehen](https://github.com/${REPO}/compare/${BEFORE}...${AFTER})"
+            fi
+            payload=$(jq -n --arg d "$text" \
+              '{username: "Skyforce Changelog", embeds: [{description: $d, color: 3066993}]}')
+            send "$payload" || true
+          fi
+
+          echo "Fertig: ${count} Commit(s) verarbeitet."
