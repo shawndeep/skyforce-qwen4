@@ -149,6 +149,7 @@ class Game {
   startRun() {
     SoundFX.unlock();
     SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
+    SoundFX.resetWaveMusic(); // Wellen-Musik wieder bei Track 01 beginnen
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
     this.runCoins = 0;
@@ -215,16 +216,22 @@ class Game {
 
   /* ---------- Musik-Steuerung ---------- */
   _syncMusic() {
-    // Ducking: Hintergrund-Tab stark (0.35); im Pause-Menü nur leicht (0.8 = 20 % leiser)
-    SoundFX.setMusicDuck(document.hidden ? 0.35 : (this.state === 'paused' ? 0.8 : 1));
-    // Kontinuierliche Playlist: jeder Track läuft einmal, dann geht automatisch
-    // der nächste weiter (MUSIC_PLAYLIST in audio.js). Boss-Kampf und
-    // Game-Over unterbrechen die Playlist; danach setzt sie am unterbrochenen
-    // Punkt fort — setMusicMode('playlist') fährt mit SoundFX._playlistPos fort.
-    let mode = 'playlist';
-    if (this.state === 'playing' && this.boss && !this.boss.dead) mode = 'boss';
-    else if (this.state === 'gameover') mode = 'gameover';
-    SoundFX.setMusicMode(mode);
+    // Ducking: Hintergrund-Tab stark (0.35); im Pause-Menü die Hälfte (0.5 = 50 % leiser)
+    SoundFX.setMusicDuck(document.hidden ? 0.35 : (this.state === 'paused' ? 0.35 : 1));
+    // Musik im Run: wellenbasiert — pro Block aus CONFIG.BOSS_EVERY Wellen
+    // (ein Boss-Kampf) läuft ein Track aus WAVE_TRACK_CYCLE (audio.js):
+    // Welle 1-5 → Track 1, 6-10 → Track 2 usf., nach dem letzten Track von
+    // vorn. Gewechselt wird nach dem Boss, sobald die nächste Welle startet.
+    // Boss-Kampf und Game-Over unterbrechen; das Menü fährt die Playlist.
+    if (this.state === 'playing' && this.boss && !this.boss.dead) {
+      SoundFX.setMusicMode('boss');
+    } else if (this.state === 'gameover') {
+      SoundFX.setMusicMode('gameover');
+    } else if (this.state === 'playing' || this.state === 'paused') {
+      SoundFX.setWaveMusic(this.director.wave);
+    } else {
+      SoundFX.setMusicMode('playlist');
+    }
     // Label des Musik-Buttons mitziehen — er zeigt den Track, der gerade läuft
     if (SoundFX._track !== this._musicShownTrack) {
       this._musicShownTrack = SoundFX._track;
@@ -232,7 +239,8 @@ class Game {
     }
   }
 
-  // Musik-Button: sofort zum nächsten Track der Playlist springen
+  // Musik-Button: sofort zum nächsten Track springen (im Run: nächster Track
+  // des Wellen-Zyklus, sonst der nächste Platz der Playlist)
   cycleMusicTrack() {
     SoundFX.unlock();
     SoundFX.skipToNext();

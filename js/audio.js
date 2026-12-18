@@ -599,8 +599,19 @@ function scMidi(tok) {
    „Intro" startet, „Fred Again" folgt auf Position 2. Boss- und
    Game-Over-Tracks unterbrechen die Playlist; danach setzt sie am
    unterbrochenen Punkt fort (siehe Sound.setMusicMode). Der Musik-Button
-   springt mit „skipToNext" sofort zum nächsten Track. */
+   springt mit „skipToNext" sofort zum nächsten Track.
+   Während eines Runs steuert stattdessen der Wave-Zyklus (unten) die
+   Musik — die Playlist bleibt dann nur noch für Menü & Co. zuständig. */
 const MUSIC_PLAYLIST = ['startintro', 'fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise'];
+
+/* Wave-basierter Musik-Zyklus für den Run: pro Block aus CONFIG.BOSS_EVERY
+   Wellen (ein Boss-Kampf) läuft ein Track — gewechselt wird nach dem Boss,
+   sobald die nächste Welle startet: Welle 1-5 → Track 1, 6-10 → Track 2
+   usf. Nach dem letzten Track beginnt der Zyklus wieder von vorn (ab Welle
+   31 bei aktuell 6 Tracks). Neue Tracks einfach hinten anhängen (Keys siehe
+   MUSIC_TRACKS) — die Zykluslänge passt sich automatisch an (aktuell
+   6 Tracks = 30 Wellen pro Durchgang). */
+const WAVE_TRACK_CYCLE = ['fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
@@ -652,8 +663,11 @@ class Sound {
     this._musicRunning = false;
     this._track = 'startintro'; // aktueller Musik-Track — Start: „Intro" im Hauptmenü
     this._mode = 'playlist';  // 'playlist' = kontinuierlicher Flow (Track einmal, dann automatisch weiter)
+                              // 'wave'     = wellenbasierter Run-Modus (Track folgt der Welle)
                               // 'single'   = ein Track wiederholt sich (Boss/Game-Over/Testseite)
     this._playlistPos = 0;    // Index des aktuellen Tracks in MUSIC_PLAYLIST — fuer Fortsetzung nach Unterbrechung
+    this._waveBlock = -1;     // aktueller Wellen-Block im Wave-Modus: floor((Welle-1)/BOSS_EVERY)
+    this._waveSkip = 0;       // manueller Skip-Abstand im Wave-Modus (Musik-Button), pro Block zurueckgesetzt
     this._duck = 1;         // wirksamer Ducking-Faktor 0..1 (Minimum aller Quellen)
     this._duckExt = 1;      // aeussere Quelle (z. B. Hintergrund-Tab)
     this._duckComms = 1;    // Ansagen-Quelle (Stimme duckt die Musik)
@@ -1205,7 +1219,8 @@ class Sound {
   // Track einmal, dann automatisch der nächste). 'boss'/'gameover' = Unterbrechung
   // — dieser Track wiederholt sich, bis zur Playlist zurückgewechselt wird (die
   // setzt dann am unterbrochenen Punkt, also dem selben Playlist-Index, fort).
-  // Vom Spiel jeden Frame aufgerufen; ist idempotent.
+  // Der Wave-Modus des Runs wird nicht hier, sondern ueber setWaveMusic(welle)
+  // gesetzt. Vom Spiel jeden Frame aufgerufen; ist idempotent.
   setMusicMode(mode) {
     if (mode === this._mode) return;
     this._mode = (mode === 'playlist') ? 'playlist' : 'single';
@@ -1220,8 +1235,51 @@ class Sound {
     this._dipGain();
   }
 
-  // Musik-Button: sofort zum nächsten Track der Playlist springen
+  // Wave-Modus (Run): der Track richtet sich nach der Welle — pro Block von
+  // CONFIG.BOSS_EVERY Wellen (nach jedem Boss) der nächste Track aus
+  // WAVE_TRACK_CYCLE: Welle 1-5 → Track 1, 6-10 → Track 2 usf., nach dem
+  // letzten Track wieder von vorn. Vom Spiel jede Welle aufgerufen;
+  // idempotent. Ein per Musik-Button geskippter Track gilt bis zum nächsten
+  // Block — dort greuert automatisch wieder der Block-Track.
+  setWaveMusic(wave) {
+    if (!WAVE_TRACK_CYCLE.length) return;
+    const block = Math.floor((Math.max(1, wave) - 1) / CONFIG.BOSS_EVERY);
+    if (block !== this._waveBlock) {
+      this._waveBlock = block;
+      this._waveSkip = 0;   // neuer Block: Skip-Abstand faellt weg
+    }
+    this._mode = 'wave';
+    const track = WAVE_TRACK_CYCLE[(block + this._waveSkip) % WAVE_TRACK_CYCLE.length];
+    if (track === this._track) return;
+    this._track = track;
+    if (!this.ctx || !this._musicRunning) return; // noch nicht entsperrt: startet bei unlock()
+    this._musicStep = 0;
+    this._nextNoteTime = this.ctx.currentTime + 0.08;
+    this._dipGain();
+  }
+
+  // Run-Start: Wellen-Musik von vorn ansetzen (Block 0 = Track 01, Skip verwerfen)
+  resetWaveMusic() {
+    this._waveBlock = -1;
+    this._waveSkip = 0;
+  }
+
+  // Musik-Button: sofort zum nächsten Track springen — im Wave-Modus (Run)
+  // der nächste Track aus dem Wellen-Zyklus, sonst der nächste Platz in
+  // MUSIC_PLAYLIST.
   skipToNext() {
+    if (this._mode === 'wave') {
+      if (!WAVE_TRACK_CYCLE.length) return;
+      this._waveSkip = (this._waveSkip + 1) % WAVE_TRACK_CYCLE.length;
+      const track = WAVE_TRACK_CYCLE[(this._waveBlock + this._waveSkip) % WAVE_TRACK_CYCLE.length];
+      if (track === this._track) return;
+      this._track = track;
+      if (!this.ctx || !this._musicRunning) return; // Track wird bei unlock() übernommen
+      this._musicStep = 0;
+      this._nextNoteTime = this.ctx.currentTime + 0.08;
+      this._dipGain();
+      return;
+    }
     if (!MUSIC_PLAYLIST.length) return;
     this._playlistPos = (this._playlistPos + 1) % MUSIC_PLAYLIST.length;
     this._mode = 'playlist';
@@ -1301,7 +1359,8 @@ class Sound {
         spb = 60 / def.bpm / def.div;
         this._dipGain(); // weicher Übergang zum nächsten Track
       } else {
-        // Einzel-Track (Modus 'single'): Boss/Game-Over/Testseite wiederholen sich
+        // Einzel-Track (Modus 'single' oder 'wave'): wiederholt sich, bis das
+        // Spiel wechselt (Boss/Game-Over/Wellen-Block/Testseite)
         this._musicStep = next % def.len;
       }
     }
