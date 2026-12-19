@@ -1299,6 +1299,318 @@ function drawJetDreizack(ctx, r, t, wing) {
   ctx.restore();
 }
 
+/* ============================================================
+   Skin „Goiso" v5: weiß-grauer Space-Interceptor mit F-117-Facettierung,
+   Sweepback-Flügeln mit großer Spannweite, deren Hinterkanten mittig
+   zusammenfließen (durchgängige Dreiecks-Silhouette), Klingen-Winglets mit
+   Positionslichtern, asymmetrischer Blue-Red-Bemalung, drei blaue Plasmaflammen.
+   ============================================================ */
+function drawJetGoiso(ctx, r, t) {
+  /* --- Drei Triebwerkskörbe (zentral etwas größer) --- */
+  const engines = [
+    { x: 0,          y: r * 1.14, w: r * 0.14,  power: 1.0 },
+    { x: -r * 0.44,  y: r * 1.06, w: r * 0.115, power: 0.85 },
+    { x: r * 0.44,   y: r * 1.06, w: r * 0.115, power: 0.85 },
+  ];
+
+  /* --- Afterburner: drei kräftige, intensiv blaue Plasmaflammen mit weißem Kern --- */
+  const flameBase = r * (0.6 + Math.sin(t * 42) * 0.16);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const len = (flameBase + r * 0.45) * e.power;
+    const fg = ctx.createLinearGradient(0, e.y, 0, e.y + len);
+    fg.addColorStop(0, 'rgba(245,252,255,0.98)');
+    fg.addColorStop(0.22, 'rgba(160,210,255,0.85)');
+    fg.addColorStop(0.55, 'rgba(60,130,255,0.55)');
+    fg.addColorStop(1, 'rgba(25,80,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [e.x - e.w * 1.1, e.y],
+      [e.x + e.w * 1.1, e.y],
+      [e.x + e.w * 0.4, e.y + len * 0.55],
+      [e.x, e.y + len],
+      [e.x - e.w * 0.4, e.y + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    poly(ctx, [
+      [e.x - e.w * 0.45, e.y],
+      [e.x + e.w * 0.45, e.y],
+      [e.x, e.y + len * 0.55],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* --- Flügel: Sweepback mit zusammenfließenden Hinterkanten — durchgängige Dreiecks-Silhouette --- */
+  const wingGrad = ctx.createLinearGradient(0, -r * 0.42, 0, r * 1.3);
+  wingGrad.addColorStop(0, '#bcc6d6');
+  wingGrad.addColorStop(1, '#7e8aa0');
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    /* Flügelfläche bis zur Mittellinie: Sweep-Vorderkante + Hinterkante, die im
+       Rumpfzentrum zusammenläuft — wie ein durchgängiges Dreieck */
+    ctx.fillStyle = wingGrad;
+    poly(ctx, [
+      [r * 0.3, -r * 0.42],    // Wurzel vorn (hinter der Kanzel)
+      [r * 1.76, r * 0.92],    // Spitze vorn (~42° Sweep, weit außen-hinten)
+      [r * 1.74, r * 1.31],    // Spitze hinten (kurze, getaperte Tip-Sehne)
+      [0, r * 1.12],           // Hinterkanten-Treffpunkt auf der Mittellinie
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,26,40,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Akzentband entlang der geraden Vorderkante: links blau, rechts rot */
+    const accent = s < 0 ? 'rgba(47,125,255,' : 'rgba(255,64,72,';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = accent + '0.25)';
+    ctx.lineWidth = r * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.3, -r * 0.42);
+    ctx.lineTo(r * 1.76, r * 0.92);
+    ctx.stroke();
+    ctx.strokeStyle = accent + '0.95)';
+    ctx.lineWidth = r * 0.065;
+    ctx.stroke();
+    /* Radiator-/Kühllamellen-Fenster — Reihe aus drei, parallel zur Sweep-Vorderkante */
+    const rads = [
+      { x: 0.62, y: 0.3 },
+      { x: 0.99, y: 0.57 },
+      { x: 1.36, y: 0.84 },
+    ];
+    for (let k = 0; k < rads.length; k++) {
+      ctx.save();
+      ctx.translate(r * rads[k].x, r * rads[k].y);
+      ctx.rotate(0.74);   // ≈42° — parallel zur Sweep-Vorderkante
+      ctx.fillStyle = '#1b2334';
+      ctx.fillRect(-r * 0.17, -r * 0.075, r * 0.34, r * 0.15);
+      ctx.strokeStyle = 'rgba(125,145,180,0.55)';
+      ctx.lineWidth = 1;
+      for (let j = -1; j <= 1; j++) {
+        ctx.beginPath();
+        ctx.moveTo(j * r * 0.09, -r * 0.075);
+        ctx.lineTo(j * r * 0.09, r * 0.075);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    /* Sweepback-Klingen-Winglet: auf der weit außen liegenden Flügelspitze */
+    ctx.fillStyle = '#aab4c6';
+    poly(ctx, [
+      [r * 1.74, r * 0.95],   // Basis vorn (auf der Flügelspitze)
+      [r * 1.73, r * 1.29],   // Basis hinten
+      [r * 1.94, r * 1.46],   // Klingenspitze hinten
+      [r * 1.96, r * 1.16],   // Klingenspitze vorn
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,26,40,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* helle Kantenlinie an der Vorderkante der Klinge (messerartig) */
+    ctx.strokeStyle = 'rgba(230,238,248,0.75)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.74, r * 0.95);
+    ctx.lineTo(r * 1.96, r * 1.16);
+    ctx.stroke();
+    /* Positionslicht an der Klingenspitze: blau links, rot rechts (gegeneinander pulsierend) */
+    const pulse = 0.6 + 0.4 * Math.sin(t * 6 + (s < 0 ? 0 : Math.PI));
+    const lc = s < 0 ? '90,170,255' : '255,80,80';
+    glowCircle(ctx, r * 1.95, r * 1.31, r * 0.17, 'rgba(' + lc + ',' + (0.85 * pulse) + ')', pulse);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.9 * pulse) + ')';
+    ctx.beginPath();
+    ctx.arc(r * 1.95, r * 1.31, r * 0.035, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* --- Rumpf: sehr lange, facettierte Nase in hellgrau/weiß --- */
+  const fuseGrad = ctx.createLinearGradient(-r * 0.45, 0, r * 0.45, 0);
+  fuseGrad.addColorStop(0, '#96a0b2');
+  fuseGrad.addColorStop(0.5, '#eef2f7');
+  fuseGrad.addColorStop(1, '#96a0b2');
+  ctx.fillStyle = fuseGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 2.0);            // Nasenspitze
+  ctx.lineTo(r * 0.085, -r * 1.5);
+  ctx.lineTo(r * 0.17, -r * 0.95);
+  ctx.lineTo(r * 0.3, -r * 0.42);     // Schulter
+  ctx.lineTo(r * 0.34, r * 0.3);
+  ctx.lineTo(r * 0.42, r * 0.85);
+  ctx.lineTo(r * 0.62, r * 1.14);     // Heck-Ecke
+  ctx.lineTo(r * 0.58, r * 1.32);
+  ctx.lineTo(-r * 0.58, r * 1.32);
+  ctx.lineTo(-r * 0.62, r * 1.14);
+  ctx.lineTo(-r * 0.42, r * 0.85);
+  ctx.lineTo(-r * 0.34, r * 0.3);
+  ctx.lineTo(-r * 0.3, -r * 0.42);
+  ctx.lineTo(-r * 0.17, -r * 0.95);
+  ctx.lineTo(-r * 0.085, -r * 1.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(30,38,55,0.75)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  /* --- Dunkle Längsnaht über den ganzen Rumpf --- */
+  ctx.strokeStyle = 'rgba(38,46,66,0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.96);
+  ctx.lineTo(0, r * 1.28);
+  ctx.stroke();
+
+  /* --- Panellinien + Facetten an den Schultern --- */
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = '#6d7890';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.06, -r * 1.55); ctx.lineTo(r * 0.06, -r * 1.55);
+  ctx.moveTo(-r * 0.11, -r * 1.22); ctx.lineTo(r * 0.11, -r * 1.22);
+  ctx.moveTo(-r * 0.3, -r * 0.42);  ctx.lineTo(r * 0.3, -r * 0.42);
+  ctx.moveTo(-r * 0.34, r * 0.3);   ctx.lineTo(r * 0.34, r * 0.3);
+  ctx.moveTo(-r * 0.42, r * 0.85);  ctx.lineTo(r * 0.42, r * 0.85);
+  ctx.moveTo(r * 0.17, -r * 0.95);  ctx.lineTo(r * 0.3, -r * 0.42);
+  ctx.moveTo(-r * 0.17, -r * 0.95); ctx.lineTo(-r * 0.3, -r * 0.42);
+  ctx.stroke();
+  ctx.restore();
+
+  /* --- Helle Rumpf-Backboards um die Kanzel --- */
+  ctx.fillStyle = '#f2f6fa';
+  for (let s = -1; s <= 1; s += 2) {
+    poly(ctx, [
+      [s * r * 0.13, -r * 1.04],
+      [s * r * 0.28, -r * 0.8],
+      [s * r * 0.31, -r * 0.38],
+      [s * r * 0.175, -r * 0.38],
+      [s * r * 0.16, -r * 0.72],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,70,92,0.5)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  /* --- Dunkles, facettiertes Kanzelglas (windig, mehrseitig geschliffen) --- */
+  const canGrad = ctx.createLinearGradient(0, -r * 1.16, 0, -r * 0.4);
+  canGrad.addColorStop(0, '#2a3a55');
+  canGrad.addColorStop(0.55, '#111b30');
+  canGrad.addColorStop(1, '#0a1120');
+  ctx.fillStyle = canGrad;
+  poly(ctx, [
+    [0, -r * 1.16],
+    [r * 0.115, -r * 0.92],
+    [r * 0.155, -r * 0.62],
+    [r * 0.165, -r * 0.4],
+    [-r * 0.165, -r * 0.4],
+    [-r * 0.155, -r * 0.62],
+    [-r * 0.115, -r * 0.92],
+  ]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(10,16,30,0.85)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  /* Facettenschliffe */
+  ctx.strokeStyle = 'rgba(130,175,235,0.4)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.16); ctx.lineTo(r * 0.05, -r * 0.4);
+  ctx.moveTo(0, -r * 1.16); ctx.lineTo(-r * 0.05, -r * 0.4);
+  ctx.moveTo(r * 0.115, -r * 0.92); ctx.lineTo(-r * 0.115, -r * 0.92);
+  ctx.stroke();
+  /* Glas-Glanz */
+  ctx.fillStyle = 'rgba(170,210,255,0.28)';
+  poly(ctx, [
+    [0, -r * 1.11],
+    [r * 0.08, -r * 0.9],
+    [r * 0.03, -r * 0.55],
+    [0, -r * 0.62],
+  ]);
+  ctx.fill();
+
+  /* --- Lufteinlass-Schlitze an den Schultern (hinter der Kanzel) --- */
+  ctx.fillStyle = '#12192a';
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.translate(s * r * 0.26, -r * 0.28);
+    ctx.rotate(s * 0.26);
+    ctx.fillRect(-r * 0.028, -r * 0.13, r * 0.056, r * 0.26);
+    ctx.restore();
+  }
+
+  /* --- Lamelle auf der Rumpfunterseite (Heckdeckel) --- */
+  ctx.save();
+  ctx.translate(0, r * 0.6);
+  ctx.fillStyle = '#1a2233';
+  ctx.fillRect(-r * 0.17, -r * 0.075, r * 0.34, r * 0.15);
+  ctx.strokeStyle = 'rgba(125,145,180,0.5)';
+  ctx.lineWidth = 1;
+  for (let j = -1; j <= 1; j++) {
+    ctx.beginPath();
+    ctx.moveTo(j * r * 0.085, -r * 0.075);
+    ctx.lineTo(j * r * 0.085, r * 0.075);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* --- Drei facettierte Triebwerkskörbe + eckige Düsenränder --- */
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const hw = e.w * 1.5;
+    const nacGrad = ctx.createLinearGradient(e.x - hw, 0, e.x + hw, 0);
+    nacGrad.addColorStop(0, '#8d97aa');
+    nacGrad.addColorStop(0.5, '#dde4ee');
+    nacGrad.addColorStop(1, '#8d97aa');
+    ctx.fillStyle = nacGrad;
+    poly(ctx, [
+      [e.x - hw * 0.8, e.y - r * 0.34],
+      [e.x + hw * 0.8, e.y - r * 0.34],
+      [e.x + hw, e.y - r * 0.06],
+      [e.x + hw * 0.86, e.y + r * 0.1],
+      [e.x - hw * 0.86, e.y + r * 0.1],
+      [e.x - hw, e.y - r * 0.06],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,55,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Eckige Düsenrinne */
+    ctx.fillStyle = '#0b1120';
+    poly(ctx, [
+      [e.x - e.w * 1.15, e.y],
+      [e.x + e.w * 1.15, e.y],
+      [e.x + e.w * 0.75, e.y + r * 0.13],
+      [e.x - e.w * 0.75, e.y + r * 0.13],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(140,190,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Glühender Plasmakern in der Düse */
+    glowCircle(ctx, e.x, e.y + r * 0.04, e.w * 1.7, 'rgba(110,175,255,0.6)', 0.85);
+    ctx.fillStyle = 'rgba(225,242,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y + r * 0.03, e.w * 0.5, e.w * 0.6, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  /* --- Auslass-Schlitze zwischen den Triebwerken --- */
+  ctx.fillStyle = '#10182a';
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.translate(s * r * 0.2375, r * 1.16);
+    ctx.rotate(s * 0.16);
+    ctx.fillRect(-r * 0.024, -r * 0.1, r * 0.048, r * 0.2);
+    ctx.restore();
+  }
+}
+
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
    spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r,
    nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe).
@@ -1347,11 +1659,18 @@ const JET_SKINS = {
     draw: drawJetDreizack,
     unlocked: false,
   },
+  goiso: {
+    name: 'Goiso',
+    desc: 'Space-Interceptor mit Dreiecks-Silhouette — Sweepback-Flügel mit zusammenfließenden Hinterkanten, drei blaue Plasmaflammen, Positionslichter blau links, rot rechts.',
+    trail: '#3d8bff', spark: '#a8d4ff', dx: 0, ty: 1.35, nose: -2.0,
+    draw: drawJetGoiso,
+    unlocked: false,
+  },
 };
 
 // Wechsel-Reihenfolge (Zyklus im Hauptmenü; enthält auch gesperrte Jets —
 // die sind dort nur zur Vorschau da, spielbar ist nur Wildkatze)
-const JET_ORDER = ['wildkatze', 'dreizack', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
+const JET_ORDER = ['wildkatze', 'dreizack', 'goiso', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {
   return JET_SKINS[id] || JET_SKINS.wildkatze;

@@ -285,7 +285,7 @@ class Game {
     this.ui.setCommsLabel();
   }
 
-  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 5 Jets).
+  // Jet wechseln (dir: -1 zurück, +1 vorwärts; Zyklus über alle 7 Jets).
   // Gesperrte Jets sind nur Vorschau („noch nicht verfügbar“) —
   // gespielt wird ausschließlich ein freigeschalteter Jet (s. getPlayableJet)
   cycleJet(dir) {
@@ -529,7 +529,7 @@ class Game {
   // Wingman-Pickup: zufälliger Freundes-Jet — ein bestehender Wingman
   // wird aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein
   _spawnWingman() {
-    // Bewusst alle 5 Jets: der Spieler fliegt nur Wildkatze, aber der
+    // Bewusst alle 7 Jets: der Spieler fliegt nur Wildkatze, aber der
     // Wingman-Pickup darf auch gesperrte Jets zufällig zeigen
     const id = pick(JET_ORDER);
     const skin = getJetSkin(id);
