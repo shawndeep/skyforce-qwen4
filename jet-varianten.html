@@ -896,11 +896,11 @@ function drawJetWildkatze(ctx, r, t, wing) {
   ctx.restore();
 }
 
-// Skin „Goiso”: Drei-Triebwerks-Interceptor mit kaltem Plasma-Antrieb —
+// Skin „Dreizack”: Drei-Triebwerks-Interceptor mit kaltem Plasma-Antrieb —
 // ein zentrales und zwei Außen-Triebwerke mit ordentlich Power
 // (bläulich-weiße Plasmflammen), Positionslichter blinkend
 // blau am linken / rot am rechten Flügel (Lauflicht-Effekt).
-function drawJetGoiso(ctx, r, t, wing) {
+function drawJetDreizack(ctx, r, t, wing) {
   /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
   const engines = [
     { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
@@ -1083,7 +1083,7 @@ const VARIANTS = [
     desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernamberfarbene Kanzel und warme Flammen. Schlank und schnell.' },
   { id: 'E', name: 'Donnerschlag', fn: drawJetD,
     desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
-  { id: 'F', name: 'Goiso', fn: drawJetGoiso, playable: true,
+  { id: 'F', name: 'Dreizack', fn: drawJetDreizack,
     desc: 'Drei-Triebwerks-Interceptor: dunkelblaue Zelle, ein zentrales + zwei Außen-Triebwerke mit bläulich-weißen Plasmflammen. Positionslichter blinkend blau links / rot rechts.' },
 ];
 

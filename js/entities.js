@@ -1126,11 +1126,11 @@ function drawJetWildkatze(ctx, r, t, wing) {
   ctx.restore();
 }
 
-// Skin „Goiso”: Drei-Triebwerks-Interceptor mit kaltem Plasma-Antrieb —
+// Skin „Dreizack”: Drei-Triebwerks-Interceptor mit kaltem Plasma-Antrieb —
 // ein zentrales und zwei Außen-Triebwerke mit ordentlich Power
 // (bläulich-weiße Plasmflammen), Positionslichter blinkend
 // blau am linken / rot am rechten Flügel (Lauflicht-Effekt).
-function drawJetGoiso(ctx, r, t, wing) {
+function drawJetDreizack(ctx, r, t, wing) {
   /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
   const engines = [
     { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
@@ -1340,18 +1340,18 @@ const JET_SKINS = {
     draw: drawJetWildkatze,
     unlocked: true,
   },
-  goiso: {
-    name: 'Goiso',
+  dreizack: {
+    name: 'Dreizack',
     desc: 'Drei-Triebwerks-Interceptor mit Plasmflammen — Positionslichter blau links, rot rechts.',
     trail: '#4da6ff', spark: '#a8d4ff', dx: 0, ty: 1.2, nose: -1.75,
-    draw: drawJetGoiso,
-    unlocked: true,
+    draw: drawJetDreizack,
+    unlocked: false,
   },
 };
 
 // Wechsel-Reihenfolge (Zyklus im Hauptmenü; enthält auch gesperrte Jets —
 // die sind dort nur zur Vorschau da, spielbar ist nur Wildkatze)
-const JET_ORDER = ['wildkatze', 'goiso', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
+const JET_ORDER = ['wildkatze', 'dreizack', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {
   return JET_SKINS[id] || JET_SKINS.wildkatze;
