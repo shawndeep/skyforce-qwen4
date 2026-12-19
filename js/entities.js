@@ -1661,7 +1661,7 @@ const JET_SKINS = {
   },
   goiso: {
     name: 'Goiso',
-    desc: 'Space-Interceptor mit Dreiecks-Silhouette — Sweepback-Flügel mit zusammenfließenden Hinterkanten, drei blaue Plasmaflammen, Positionslichter blau links, rot rechts.',
+    desc: 'Space-Interceptor mit Dreiecks-Silhouette und drei blauen Plasmaflammen.',
     trail: '#3d8bff', spark: '#a8d4ff', dx: 0, ty: 1.35, nose: -2.0,
     draw: drawJetGoiso,
     unlocked: true,
@@ -1670,7 +1670,7 @@ const JET_SKINS = {
 
 // Wechsel-Reihenfolge (Zyklus im Hauptmenü; enthält auch gesperrte Jets —
 // die sind dort nur zur Vorschau da, spielbar sind Wildkatze und Goiso)
-const JET_ORDER = ['wildkatze', 'dreizack', 'goiso', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
+const JET_ORDER = ['wildkatze', 'goiso', 'dreizack', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {
   return JET_SKINS[id] || JET_SKINS.wildkatze;
