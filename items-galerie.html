@@ -23,8 +23,9 @@
 <h1><span class="sub">Items &amp; Power-Ups</span></h1>
 <p class="hint">
   Pro geschlagenem Gegner fallen 55 % M&uuml;nzen und mit 16 % eine Crate &mdash; aufgeteilt in
-  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Der Kampfflugzeug-Pickup
-  ist ein eigener, unabhängiger Wurf mit 3 % Chance. Innerhalb des Magnetradius
+  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Kampfflugzeug- und
+  Laser-Pickup sind eigene, unabhängige Würfe mit jeweils 3 % Chance.
+  Innerhalb des Magnetradius
   (46 px, +30 px pro Magnet-Stufe) fliegen alle Items mit 420 px/s automatisch zum Jet.
   Boss-Gegner regnen sieben M&uuml;nzen und lassen garantiert ein Waffen-Upgrade fallen.
 </p>
@@ -150,6 +151,42 @@ function drawWingmanPickup(ctx, r, t) {
   ctx.beginPath(); ctx.arc(0, -s * 0.38, s * 0.14, 0, TAU); ctx.fill();
   ctx.restore();
 }
+function drawLaserPickup(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#49ff7d', 0.35);
+  const pulse = 0.7 + 0.3 * Math.sin(t * 7);
+  // Emitter-Raute (dunkelgrün mit grünem Rahmen)
+  ctx.fillStyle = '#0c2b16';
+  ctx.strokeStyle = '#49ff7d'; ctx.lineWidth = 2;
+  poly(ctx, [[0, r * 0.22], [r * 0.44, r * 0.62], [0, r * 1.02], [-r * 0.44, r * 0.62]]);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#49ff7d';
+  ctx.beginPath(); ctx.arc(0, r * 0.62, r * 0.14, 0, TAU); ctx.fill();
+  // Strahl: Außenglühen, Mitte, weiß-glühender Kern (additiv)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#49ff7d';
+  ctx.globalAlpha = 0.4 * pulse;
+  ctx.lineWidth = r * 0.5;
+  ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+  ctx.globalAlpha = 0.85 * pulse;
+  ctx.lineWidth = r * 0.23;
+  ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+  ctx.strokeStyle = '#eafff0';
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = r * 0.11;
+  ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+  // Flaren-Kreuz + helle Spitze
+  ctx.globalAlpha = 0.7 * pulse;
+  ctx.strokeStyle = '#49ff7d';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.45); ctx.lineTo(r * 0.7, -r * 0.45); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#eafff0';
+  ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
+  ctx.restore();
+}
 
 /* ---- Meta-Shop-Upgrades (Icon wie im Shop, mit Glow + rotierendem Ring) ---- */
 function makeUpgradeDraw(icon, accentRgb) {
@@ -182,6 +219,8 @@ const BEUTE = [
     desc: 'Bomben-Crate: +1 Bombe für den Wechsel (Start: 2, Kapazität 5). Ist der Wechsel voll, zündet sie sofort beim Einsammeln: löscht alle feindlichen Kugeln (+5 Punkte pro Kugel), trifft jeden Gegner mit 12 Schaden und den Boss mit 30.' },
   { id: '✈', name: 'Kampfflugzeug', r: 30, fn: drawWingmanPickup,
     desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Ein zufälliger Freundes-Jet schließt sich deiner Formation an und schießt 1 Minute lang mit fester Stärke für dich mit (2 Salven, Basisschaden — unabhängig von deinen Upgrades). Aktiver Schild: Gegner und feindliche Kugeln ignorieren ihn komplett. Solange ein Wingman aktiv ist oder einer als Pickup fällt, droppt er nicht — die seltene Beute verpufft nie.' },
+  { id: '⌁', name: 'Laserstrahl', r: 30, fn: drawLaserPickup,
+    desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln feuert der Jet für 5 Sekunden eine dicke Lasersäule senkrecht aus der Bugspitze nach oben — jeder Gegner in ihrer Bahn wird sofort zerstört, selbst Schwere überstehen den Strahl nicht. Am Boss zieht der Laser durchschlagend HP ab — selbst wenn dessen Energieschild aktiv ist, durchschlägt er es. Solange der Laser aktiv ist oder als Pickup fällt, droppt er nicht.' },
 ];
 const SHOP = [
   { id: '🔥', name: 'Feuerkraft', r: 30, fn: makeUpgradeDraw('🔥', '255,122,69'),

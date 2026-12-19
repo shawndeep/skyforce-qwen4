@@ -16,7 +16,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 - [**Jet-Varianten**](https://shawndeep.github.io/skyforce-qwen4/jet-varianten.html) —  alle Jets animiert im Original-Look des Spiels, jeweils mit Beschreibung
 - [**Gegner & Boss**](https://shawndeep.github.io/skyforce-qwen4/gegner-galerie.html) — alle Gegnertypen plus Boss, jeweils mit Beschreibung
-- [**Items & Power-Ups**](https://shawndeep.github.io/skyforce-qwen4/items-galerie.html) — alle Pickups (Münze, Waffen-Upgrade, Extra-Leben, Bombe, Wingman-Jet) und die 6 Meta-Shop-Upgrades, animiert mit Drop-Raten und Effekten
+- [**Items & Power-Ups**](https://shawndeep.github.io/skyforce-qwen4/items-galerie.html) — alle Pickups (Münze, Waffen-Upgrade, Extra-Leben, Bombe, Wingman-Jet, Laserstrahl) und die 6 Meta-Shop-Upgrades, animiert mit Drop-Raten und Effekten
 - [**Audio-Test**](https://shawndeep.github.io/skyforce-qwen4/audio-test.html) — alle Kommando-Funk-Ansagen und Musik-Tracks des Spiels — mit den echten Spieldaten aus js/audio.js (Texte, Stimm-Parameter, Radiomotive und Musik-Loops)
 
 ## Steuerung
@@ -39,7 +39,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 - **6 Gegnertypen** (u. a. Kamikaze mit Homing, Schützen, Heavy) plus **Boss alle 5 Wellen** mit Multiple-Phasen-KI
 - **Boss-Nebel-Himmel:** Sobald die Boss-Warnung ertönt, dunkelt der Nachthimmel zuerst vollständig ins Schwarze („Dip to Black"), danach gleitet ein roter Emissionsnebel (Foto der NASA Roman-Raumteleskop-Aufnahme, gemeinfrei) in ~3 s langsam daraus hervor — nach dem Bosssieg versinkt er wieder im Schwarzen und der Nachthimmel kommt zurück; der Nebel driftet langsam mit, die Sterne parallaxen darüber weiter
-- **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet — plus der seltene **Wingman-Jet** (3 % Drop-Chance pro Gegner): ein zufälliger Freundes-Jet schließt sich für 1 Minute der Formation an und feuert mit fester Stärke mit — ein aktiver Schild macht seine Unverwundbarkeit sichtbar
+- **Power-ups:** Münzen, Waffen-Level (1–6), Extra-Leben, Bomben, Magnet — plus der seltene **Wingman-Jet** (3 % Drop-Chance pro Gegner): ein zufälliger Freundes-Jet schließt sich für 1 Minute der Formation an und feuert mit fester Stärke mit — ein aktiver Schild macht seine Unverwundbarkeit sichtbar; und der seltene **Laserstrahl** (3 %): für 5 Sekunden eine dicke Lasersäule, die jeden Gegner in ihrer Bahn sofort zerstört und dem Boss auch bei aktivem Schild HP abzieht
 - **Meta-Shop** mit 6 permanenten Upgrades (Feuerkraft, Schnellfeuer, Streufeuer, Panzerung, Magnet, Bomben)
 - **Prozedurale Grafik** (Canvas-Pfadzeichnung) und **Web-Audio-Synth** mit stimmungsbasierter Musik: **Intro** im Hauptmenü, **Nachtfunk** in Pause + Shop, **5 wählbare Tracks** über den Musik-Button (3 Gameplay + Nachtfunk + Intro)
 - **Kommando-Ansagen** mit Motiven und Ansagen bei **Boss-Warnung**, **Leben-Verlust**, **Game Over**, **neuem Rekord**, **Waffenlevel** und **Wingman-Deployment** 

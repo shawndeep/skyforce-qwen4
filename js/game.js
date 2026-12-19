@@ -30,6 +30,8 @@ class Game {
     this.boss = null;
     this.player = null;
     this.wingman = null;
+    this.laserT = 0;        // Laser-Pickup: Restlaufzeit in Sekunden (0 = aus)
+    this.laserAcc = 0;      // Akkumulator für die Schadens-Ticks
     this.magnetRadius = CONFIG.MAGNET_BASE;
 
     this.score = 0;
@@ -162,6 +164,8 @@ class Game {
     this.particles.clear();
     this.boss = null;
     this.wingman = null;
+    this.laserT = 0;
+    this.laserAcc = 0;
     this.shakeMag = 0;
     this.flashT = 0;
     this.bannerT = 0;
@@ -193,6 +197,8 @@ class Game {
     this.pickups.length = 0;
     this.boss = null;
     this.wingman = null;
+    this.laserT = 0;
+    this.laserAcc = 0;
     this.bannerT = 0;
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
@@ -459,6 +465,13 @@ class Game {
     if (!wmBusy && chance(CONFIG.WINGMAN_CHANCE)) {
       this.pickups.push(new Pickup('wingman', x, y));
     }
+    // Laser-Pickup: ebenfalls ein eigener, unabhängiger Wurf mit
+    // Seltenheit wie der Wingman — kein Drop, solange der Laser selbst
+    // aktiv ist oder als Pickup am Boden liegt
+    const laserBusy = this.laserT > 0 || this.pickups.some(pk => pk.type === 'laser' && !pk.dead);
+    if (!laserBusy && chance(CONFIG.LASER_CHANCE)) {
+      this.pickups.push(new Pickup('laser', x, y));
+    }
   }
 
   _applyPickup(pk) {
@@ -489,6 +502,8 @@ class Game {
       }
     } else if (pk.type === 'wingman') {
       this._spawnWingman();
+    } else if (pk.type === 'laser') {
+      this._activateLaser();
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
   }
@@ -510,6 +525,85 @@ class Game {
     }
     this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 1 Minute', 1.5);
     SoundFX.announce('wingman');
+  }
+
+  // Laser-Pickup: für CONFIG.LASER_DURATION Sekunden feuert der Jet eine
+  // dicke Lasersäule aus der Bugspitze senkrecht nach oben
+  _activateLaser() {
+    this.laserT = CONFIG.LASER_DURATION;
+    this.laserAcc = 0;
+    this.banner('LASER STRAHL', '5 Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
+    SoundFX.laserOn();
+  }
+
+  // Schadens-Tick alle LASER_TICK Sekunden: normale Gegner nehmen LASER_DMG
+  // (Sofort-Kill, auch für Schwere), der Boss nimmt LASER_BOSS_DMG direkt
+  // auf die HP — hitBoss ohne Projektil-Referenz durchschlägt den Schild
+  _updateLaser(dt) {
+    const p = this.player;
+    if (!p) { this.laserT = 0; return; }
+    this.laserT -= dt;
+    this.laserAcc += dt;
+    if (this.laserAcc < CONFIG.LASER_TICK) return;
+    this.laserAcc -= CONFIG.LASER_TICK;
+
+    const halfW = CONFIG.LASER_HALF_W;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.dead || e.y >= p.y) continue;
+      if (Math.abs(e.x - p.x) > e.r + halfW) continue;
+      this.hitEnemy(e, CONFIG.LASER_DMG, true);
+    }
+    const b = this.boss;
+    if (b && !b.dead && !b.dying && !b.entering &&
+        b.y < p.y && Math.abs(b.x - p.x) <= b.r * 0.9 + halfW) {
+      this.hitBoss(CONFIG.LASER_BOSS_DMG);
+    }
+  }
+
+  // Dicke grüne Laser-Säule von der Bugspitze des Jets bis zum oberen
+  // Bildschirmrand: breites Außenglühen, Mittelstrahl, weiß-glühender Kern
+  // und aufwärts wandernde Energiepulse — additives Blending ('lighter'),
+  // damit der Strahl sich wirklich in die Szene einbrennt
+  _drawLaser(ctx) {
+    const p = this.player;
+    const x = p.x;
+    const baseY = p.y + p.skin.nose * p.r;   // Mündungsspitze (nose negativ → vor dem Jet)
+    const age = CONFIG.LASER_DURATION - this.laserT;
+    // schneller Doppelflackerern + kurzer Auf-/Abschalt-Blitz
+    const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
+    const k = clamp(age * 6, 0, 1) * clamp(this.laserT * 4, 0, 1) * flick;
+    const G = 'rgba(73,255,125,';   // = CONFIG.LASER_COLOR (#49ff7d)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 1) Breites Außenglühen (52 px)
+    let grad = ctx.createLinearGradient(x - 26, 0, x + 26, 0);
+    grad.addColorStop(0, G + '0)');
+    grad.addColorStop(0.5, G + (0.3 * k) + ')');
+    grad.addColorStop(1, G + '0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - 26, 0, 52, baseY);
+    // 2) Mittelstrahl (22 px)
+    grad = ctx.createLinearGradient(x - 11, 0, x + 11, 0);
+    grad.addColorStop(0, G + '0)');
+    grad.addColorStop(0.5, 'rgba(140,255,175,' + (0.8 * k) + ')');
+    grad.addColorStop(1, G + '0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - 11, 0, 22, baseY);
+    // 3) Weiß-glühender Kern
+    const coreW = 4.5 * (0.85 + 0.3 * k);
+    ctx.fillStyle = 'rgba(234,255,240,' + (0.95 * k) + ')';
+    ctx.fillRect(x - coreW / 2, 0, coreW, baseY);
+    // 4) Aufwärts wandernde Energiepulse
+    const spacing = 92;
+    const off = (age * 640) % spacing;
+    ctx.fillStyle = 'rgba(234,255,240,' + (0.4 * k) + ')';
+    for (let py = baseY - off; py > -12; py -= spacing) {
+      ctx.fillRect(x - 9, py - 4, 18, 8);
+    }
+    // 5) Mündungs-Flare an der Bugspitze
+    glowCircle(ctx, x, baseY, 24 * (0.85 + 0.25 * Math.sin(age * 31)), CONFIG.LASER_COLOR, 0.55 * k);
+    ctx.restore();
   }
 
   /* ---------- Loop ---------- */
@@ -550,6 +644,7 @@ class Game {
       p.update(dt, this);
     }
     if (this.wingman) this.wingman.update(dt, this);
+    if (this.laserT > 0 && this.player && !this.player.dead) this._updateLaser(dt);
 
     this.director.update(dt);
 
@@ -688,6 +783,8 @@ class Game {
     for (let i = 0; i < this.enemies.length; i++) this.enemies[i].draw(ctx);
     if (this.boss) this.boss.draw(ctx);
     if (this.wingman && this.state !== 'menu') this.wingman.draw(ctx);
+    // Laserstrahl brennt über Gegnern/Boss, hinter Jet & Partikel
+    if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaser(ctx);
     if (this.player && this.state !== 'menu') this.player.draw(ctx);
     for (let i = 0; i < this.bullets.length; i++) this.bullets[i].draw(ctx);
     this.particles.draw(ctx);
@@ -775,6 +872,20 @@ class Game {
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(bx + 2, byy - 5); ctx.lineTo(bx + 5, byy - 9); ctx.stroke();
       }
+    }
+
+    // --- Laser-Timer (unten Mitte, gestapelt über dem Wingman-Balken) ---
+    if (this.laserT > 0) {
+      const lfrac = clamp(this.laserT / CONFIG.LASER_DURATION, 0, 1);
+      const lbw = 128, lbh = 6, lbx = CONFIG.W / 2 - lbw / 2, lby = CONFIG.H - 44;
+      ctx.fillStyle = 'rgba(5,10,25,0.65)'; ctx.fillRect(lbx - 1, lby - 1, lbw + 2, lbh + 2);
+      ctx.fillStyle = CONFIG.LASER_COLOR; ctx.fillRect(lbx, lby, lbw * lfrac, lbh);
+      ctx.strokeStyle = 'rgba(73,255,125,0.55)'; ctx.lineWidth = 1;
+      ctx.strokeRect(lbx + 0.5, lby + 0.5, lbw - 1, lbh - 1);
+      ctx.font = '700 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = CONFIG.LASER_COLOR;
+      ctx.fillText('LASER ' + Math.ceil(this.laserT) + 's', CONFIG.W / 2, lby - 5);
+      ctx.textAlign = 'left';
     }
 
     // --- Wingman-Timer (unten Mitte) ---

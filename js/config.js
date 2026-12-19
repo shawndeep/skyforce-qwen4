@@ -44,6 +44,17 @@ const CONFIG = {
   WINGMAN_DURATION: 60,        // s Flugzeit (1 Minute)
   WINGMAN_FIRE_INTERVAL: 0.24, // s zwischen Salven
 
+  // Laser-Pickup: eigener seltener Wurf (wie der Wingman) — beim
+  // Einsammeln feuert der Jet für LASER_DURATION Sekunden eine dicke
+  // Lasersäule senkrecht nach oben
+  LASER_CHANCE: 0.03,          // 3 % pro besiegtem Gegner
+  LASER_DURATION: 5,           // s Aktivdauer nach dem Einsammeln
+  LASER_TICK: 0.15,            // s zwischen den Schadens-Ticks
+  LASER_DMG: 30,               // Schaden pro Tick an normale Gegner (Sofort-Kill)
+  LASER_BOSS_DMG: 6,           // Schaden pro Tick am Boss — durchschlägt den Schild
+  LASER_HALF_W: 14,            // Halbbreite der Säule für die Trefferprüfung
+  LASER_COLOR: '#49ff7d',      // Neon-Grün
+
   // Punkte
   SCORE_COIN: 10,
   SCORE_BOSS_BONUS: 5000,

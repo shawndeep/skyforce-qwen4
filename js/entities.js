@@ -2030,7 +2030,7 @@ class Boss {
 /* ============================================================
    PICKUP  (coin / weapon / health / bomb / wingman)
    ============================================================ */
-const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d', wingman: '#ffd23f' };
+const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d', wingman: '#ffd23f', laser: CONFIG.LASER_COLOR };
 
 class Pickup {
   constructor(type, x, y) {
@@ -2118,6 +2118,42 @@ class Pickup {
       // Cockpit
       ctx.fillStyle = '#9ff3ff';
       ctx.beginPath(); ctx.arc(0, -s * 0.38, s * 0.14, 0, TAU); ctx.fill();
+      ctx.restore();
+    } else if (this.type === 'laser') {
+      // Grünes Laser-Symbol: Emitter-Raute unten, pulsierender Strahl
+      // senkrecht nach oben, Flaren-Kreuz an der Spitze — keine Crate,
+      // sondern das Symbol selbst (wie beim Wingman das Jet-Icon)
+      const pulse = 0.7 + 0.3 * Math.sin(this.t * 7);
+      // Emitter (dunkle Raute mit grünem Rahmen)
+      ctx.fillStyle = '#0c2b16';
+      ctx.strokeStyle = this.color; ctx.lineWidth = 2;
+      poly(ctx, [[0, r * 0.22], [r * 0.44, r * 0.62], [0, r * 1.02], [-r * 0.44, r * 0.62]]);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = this.color;
+      ctx.beginPath(); ctx.arc(0, r * 0.62, r * 0.14, 0, TAU); ctx.fill();
+      // Strahl: Außenglühen, Mitte, weiß-glühender Kern (additiv)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = this.color;
+      ctx.globalAlpha = 0.4 * pulse;
+      ctx.lineWidth = r * 0.5;
+      ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+      ctx.globalAlpha = 0.85 * pulse;
+      ctx.lineWidth = r * 0.23;
+      ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+      ctx.strokeStyle = '#eafff0';
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = r * 0.11;
+      ctx.beginPath(); ctx.moveTo(0, r * 0.3); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+      // Flaren-Kreuz + helle Spitze
+      ctx.globalAlpha = 0.7 * pulse;
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.45); ctx.lineTo(r * 0.7, -r * 0.45); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#eafff0';
+      ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
       ctx.restore();
     } else { // bomb
       ctx.fillStyle = '#241a06';

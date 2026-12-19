@@ -1238,6 +1238,14 @@ class Sound {
     this._noise({ filterFreq: 4200, filterTo: 1400, dur: 0.22, gain: 0.05 });
   }
 
+  laserOn() {   // Laser-Pickup aktiviert: Ladungs-Sweep + Hochenergie-Blip
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._tone({ type: 'sawtooth', freq: 160, slideTo: 1500, dur: 0.24, gain: 0.13, time: t0 });
+    this._tone({ type: 'square', freq: 900, slideTo: 1800, dur: 0.14, gain: 0.07, time: t0 + 0.2 });
+    this._noise({ filterType: 'highpass', filterFreq: 900, filterTo: 3600, dur: 0.35, gain: 0.05, time: t0 + 0.05 });
+  }
+
   deflect() {   // Schuss prallt vom Schild ab (gedrosselt)
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
