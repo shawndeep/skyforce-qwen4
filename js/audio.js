@@ -1008,6 +1008,8 @@ const VOICE_LINES = {
   record: { text: 'Neuer Rekord!', rate: 1.06, pitch: 0.0 },
   weapon: { text: 'Raketen-System freigeschaltet!', rate: 1.1, pitch: 1.0 },
   wingman: { text: 'Helfer Flugzeug eingetroffen!', rate: 1.06, pitch: 1.0 },
+  laser:  { text: 'Laser aktiviert!', rate: 1.08, pitch: 1.0 },
+  shield: { text: 'Schutzschild aktiviert!', rate: 1.06, pitch: 1.0 },
 };
 
 // Ereignis -> Radiomotiv-Methode (wird bei Ansagen AN gespielt)
@@ -1015,7 +1017,7 @@ const COMMS_RADIO_FN = {
   boss: 'radioBoss', wave: 'radioWave', hit: 'radioHit',
   critical: 'radioCritical',
   over: 'radioOver', record: 'radioRecord', weapon: 'radioWeapon',
-  wingman: 'radioWeapon',
+  wingman: 'radioWeapon', laser: 'radioWeapon', shield: 'radioShield',
 };
 
 class Sound {
@@ -1054,6 +1056,7 @@ class Sound {
     this._noVoiceWarned = false;
     this._bedSrc = null;    // Statik-Bett unter der Stimme (loopendes Rauschen)
     this._bedGain = null;
+    this._laserDrone = null; //-bed des Laser-Dauerton (siehe laserDroneOn)
     this.initVoice();
   }
 
@@ -1263,6 +1266,101 @@ class Sound {
     this._tone({ type: 'square', freq: 1500, slideTo: 620, dur: 0.05, gain: 0.05 });
   }
 
+  /* Bedrohlicher Dauererton fuer die Laser-Saeule: zwei leicht verstimmte
+     Saegewaelen, die langsam absinken (Unruhe durch Schwerarpfen), dazu
+     ein Sub-Bass eine Oktave darunter und ein tiefpassgefiltertes
+     Rausch-Grollen — alles durch langsames Tremolo und einen waermenden
+     Tiefpass. Klingt wie eine aufladende, finstere Maschine. Laedt sich
+     fuer dur + Puffer selbst ab; laserDroneOff() beendet frueh (z. B. bei
+     Game Over oder Run-Neustart). */
+  laserDroneOn(dur) {
+    if (!this.ctx) return;
+    this.laserDroneOff();   // Sicherheit: nie zwei Drohnen uebereinander
+    try {
+      const t = this.ctx.currentTime;
+      dur = Math.max(0.5, dur || 5);
+      const endAt = t + dur + 0.8;
+      // Umhüllende (Master des Drohnen-Signals)
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.14, t + 0.22);
+      env.connect(this.sfxGain);
+      // Tremolo-Stufe: laengsame Pulsation fuer unheimliches Warten
+      const trem = this.ctx.createGain();
+      trem.gain.value = 1.0;
+      trem.connect(env);
+      const lfo = this.ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 2.7;
+      const lfoG = this.ctx.createGain();
+      lfoG.gain.value = 0.3;
+      lfo.connect(lfoG);
+      lfoG.connect(trem.gain);
+      lfo.start(t);
+      lfo.stop(endAt);
+      // Waerme: Tiefpass nimmt die harten Obertoene weg
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 850;
+      lp.Q.value = 0.7;
+      lp.connect(trem);
+      // Oscillator mit absinkender Frequenz (f0 -> f1 ueber dur)
+      const mkOsc = (type, f0, f1, peak) => {
+        const o = this.ctx.createOscillator();
+        o.type = type;
+        o.frequency.setValueAtTime(f0, t);
+        o.frequency.linearRampToValueAtTime(f1, t + dur);
+        const og = this.ctx.createGain();
+        og.gain.value = peak;
+        o.connect(og);
+        og.connect(lp);
+        o.start(t);
+        o.stop(endAt);
+        return o;
+      };
+      const parts = [
+        mkOsc('sawtooth', 55, 41, 0.4),     // Grundton
+        mkOsc('sawtooth', 55.7, 41.4, 0.4), // verstimmt -> Schwerarpfen
+        mkOsc('sine', 27.5, 20.5, 0.65),    // Sub-Bass (gefuehlt, hoert kaum)
+      ];
+      // Rausch-Grollen durch schliessenden Tiefpass
+      let src = null;
+      if (this._noiseBuf) {
+        src = this.ctx.createBufferSource();
+        src.buffer = this._noiseBuf;
+        src.loop = true;
+        const nf = this.ctx.createBiquadFilter();
+        nf.type = 'lowpass';
+        nf.frequency.setValueAtTime(260, t);
+        nf.frequency.linearRampToValueAtTime(130, t + dur);
+        const ng = this.ctx.createGain();
+        ng.gain.value = 0.3;
+        src.connect(nf);
+        nf.connect(ng);
+        ng.connect(lp);
+        src.start(t);
+        src.stop(endAt);
+      }
+      this._laserDrone = { env, lfo, parts, src };
+    } catch (e) {}
+  }
+
+  laserDroneOff() { // Drohne schnell ausblenden und alle Knoten stoppen
+    const d = this._laserDrone;
+    this._laserDrone = null;
+    if (!d || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      d.env.gain.cancelScheduledValues(t);
+      d.env.gain.setValueAtTime(Math.max(0.0001, d.env.gain.value), t);
+      d.env.gain.linearRampToValueAtTime(0.0001, t + 0.22);
+      const stopAt = t + 0.3;
+      try { d.lfo.stop(stopAt); } catch (e) {}
+      for (const o of d.parts) { try { o.stop(stopAt); } catch (e) {} }
+      if (d.src) { try { d.src.stop(stopAt); } catch (e) {} }
+    } catch (e) {}
+  }
+
   warning() {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
@@ -1410,6 +1508,10 @@ class Sound {
     if (!this.ctx) return;
     this._radio(this.ctx.currentTime + (delay || 0), [1245, 1245, 880], 0.1, 0.14);
   }
+  radioShield(delay) { // beruhigend: zwei aufsteigende Toene (Schutz aktiv)
+    if (!this.ctx) return;
+    this._radio(this.ctx.currentTime + (delay || 0), [523, 784], 0.12, 0.14);
+  }
 
   /* ---------- Sprachausgabe (Web-Speech-API) ----------
      Mode 'voice'/'both' laesst eine deutsche Browser-Stimme die
@@ -1547,7 +1649,7 @@ class Sound {
   }
 
   /* ---------- Ansagen (einheitlicher Einstieg) ----------
-     kind: 'boss' | 'wave' | 'hit' | 'critical' | 'over' | 'record' | 'weapon' | 'wingman'
+     kind: 'boss' | 'wave' | 'hit' | 'critical' | 'over' | 'record' | 'weapon' | 'wingman' | 'laser' | 'shield'
      opts: { wave, lives, delay, fx } — delay wirkt nur aufs Radiomotiv;
      fx = false schaltet den Funk-Rahmen um die Stimme ab.
      Bei commsOn (AN): Radiomotiv, danach ~1,15 s die Sprachausgabe.

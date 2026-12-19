@@ -157,6 +157,7 @@ class Game {
     SoundFX.unlock();
     SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
     SoundFX.resetWaveMusic(); // Wellen-Musik wieder bei Track 01 beginnen
+    SoundFX.laserDroneOff();  // falls der letzte Run mit aktivem Laser endete
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
     this.runCoins = 0;
@@ -206,6 +207,7 @@ class Game {
     this.shieldT = 0;
     this.shieldHitT = 0;
     this.bannerT = 0;
+    SoundFX.laserDroneOff();  // keine Drohne soll ins Menü hineinrattern
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
     this.ui.showScreen('menu');
@@ -442,6 +444,8 @@ class Game {
     const newRecord = this.score > (this.save.hiscore || 0);
     if (newRecord) this.save.hiscore = this.score;
     Storage.set(CONFIG.SAVE_KEY, this.save);
+    // Laser-Drohne verstummen lassen, falls noch aktiv
+    SoundFX.laserDroneOff();
     // Ansage "Mission gescheitert" — bei neuem Rekord danach die Fanfare
     SoundFX.announce('over');
     if (newRecord) SoundFX.announce('record');
@@ -548,6 +552,8 @@ class Game {
     this.laserAcc = 0;
     this.banner('LASER STRAHL', '5 Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
     SoundFX.laserOn();
+    SoundFX.laserDroneOn(CONFIG.LASER_DURATION); // bedrohlicher Dauerton
+    SoundFX.announce('laser');
   }
 
   // Schadens-Tick alle LASER_TICK Sekunden: normale Gegner nehmen LASER_DMG
@@ -558,6 +564,11 @@ class Game {
     if (!p) { this.laserT = 0; return; }
     this.laserT -= dt;
     this.laserAcc += dt;
+    if (this.laserT <= 0) {
+      // Der letzte Tick wirkt noch — dann endet Laser und Drohne
+      this.laserT = 0;
+      SoundFX.laserDroneOff();
+    }
     if (this.laserAcc < CONFIG.LASER_TICK) return;
     this.laserAcc -= CONFIG.LASER_TICK;
 
@@ -626,6 +637,7 @@ class Game {
     this.shieldHitT = 0;
     this.banner('SCHUTZSCHILD', '5 Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
     SoundFX.shieldOn();
+    SoundFX.announce('shield');
   }
 
   // Aktive türkise Blase: feindliche Kugeln werden radial abgeprallt,
