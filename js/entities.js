@@ -132,7 +132,7 @@ class Player {
   constructor(game) {
     this.game = game;
     // Gesperrte Jets sind nur Menü-Vorschau — der Spieler fliegt immer einen
-    // freigeschalteten Jet (aktuell: nur Wildkatze)
+    // freigeschalteten Jet (aktuell: Wildkatze und Goiso)
     this.skin = getJetSkin(getPlayableJet(game.save && game.save.jet));
     this.x = CONFIG.W / 2;
     this.y = CONFIG.H - 130;
@@ -1664,12 +1664,12 @@ const JET_SKINS = {
     desc: 'Space-Interceptor mit Dreiecks-Silhouette — Sweepback-Flügel mit zusammenfließenden Hinterkanten, drei blaue Plasmaflammen, Positionslichter blau links, rot rechts.',
     trail: '#3d8bff', spark: '#a8d4ff', dx: 0, ty: 1.35, nose: -2.0,
     draw: drawJetGoiso,
-    unlocked: false,
+    unlocked: true,
   },
 };
 
 // Wechsel-Reihenfolge (Zyklus im Hauptmenü; enthält auch gesperrte Jets —
-// die sind dort nur zur Vorschau da, spielbar ist nur Wildkatze)
+// die sind dort nur zur Vorschau da, spielbar sind Wildkatze und Goiso)
 const JET_ORDER = ['wildkatze', 'dreizack', 'goiso', 'falke', 'nachtschatten', 'medi', 'donnerschlag'];
 
 function getJetSkin(id) {

@@ -85,7 +85,7 @@ class Game {
       // läuft als kontinuierliche Playlist (MUSIC_PLAYLIST in audio.js);
       // der Musik-Button springt nur zum nächsten Track. Alte Saves mit
       // musicTrack werden einfach ignoriert.
-      // Spieler-Jet: Aktuell spielbar ist nur 'wildkatze' — alle übrigen
+      // Spieler-Jet: Spielbar sind 'wildkatze' und 'goiso' — alle übrigen
       // sind gesperrt („noch nicht verfügbar“) und fallen auf Wildkatze zurück
       jet: (typeof s.jet === 'string' && isJetUnlocked(s.jet)) ? s.jet : 'wildkatze',
       // Kommando-Ansagen: AN (Stimme + Funk) / AUS. Alte Saves kannten
@@ -529,7 +529,7 @@ class Game {
   // Wingman-Pickup: zufälliger Freundes-Jet — ein bestehender Wingman
   // wird aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein
   _spawnWingman() {
-    // Bewusst alle 7 Jets: der Spieler fliegt nur Wildkatze, aber der
+    // Bewusst alle 7 Jets: der Spieler fliegt Wildkatze oder Goiso, aber der
     // Wingman-Pickup darf auch gesperrte Jets zufällig zeigen
     const id = pick(JET_ORDER);
     const skin = getJetSkin(id);
