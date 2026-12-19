@@ -152,6 +152,18 @@ html, body {
 .btn.primary:hover { background: rgba(53, 224, 255, 0.24); box-shadow: 0 0 16px rgba(53, 224, 255, 0.30); }
 .btn.danger { border-color: rgba(255, 84, 112, 0.5); color: #ff9fb0; }
 .btn.danger:hover { background: rgba(255, 84, 112, 0.15); box-shadow: 0 0 18px rgba(255, 84, 112, 0.3); }
+/* Scharfgeschalteter Loesch-Button (zweite Bestaetigung steht aus): rot
+   hervorgehoben + pulsierender Glow, bis der JS-Zustand zuruecksetzt */
+.btn.danger.armed {
+  background: rgba(255, 84, 112, 0.22);
+  border-color: rgba(255, 84, 112, 0.9);
+  color: #ffc9d3;
+  animation: danger-arm-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes danger-arm-pulse {
+  from { box-shadow: 0 0 8px rgba(255, 84, 112, 0.30); }
+  to { box-shadow: 0 0 22px rgba(255, 84, 112, 0.60); }
+}
 .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 /* Markierte Auswahl (↑/↓ oder Mausklick): Glow-Ring + deutlich aufgehellter
    Fuell. Text bleibt HELL wie bei allen anderen Buttons (keine Farbinversion

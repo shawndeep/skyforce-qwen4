@@ -130,6 +130,7 @@ class UI {
       recList: document.getElementById('rec-list'),
       recImport: document.getElementById('rec-import'),
       recStatus: document.getElementById('rec-status'),
+      btnRecClear: document.getElementById('btn-records-clear'),
       btnMute: document.getElementById('btn-mute'),
       btnMuteMenu: document.getElementById('btn-mute-menu'),
       btnMusic: document.getElementById('btn-music'),
@@ -155,6 +156,12 @@ class UI {
 
     // Auswahl in der Bestenliste (Index in game.save.scores)
     this._recSelIndex = 0;
+
+    // Loesch-Bestaetigung der Bestenliste: nach dem ersten Klick auf
+    // "BESTENLISTE LOESCHEN" ist der Button "scharfgeschaltet" (armed) und
+    // loescht erst der zweite Klick; _recClearTimer nimmt das nach 5 s zurueck
+    this._recClearArm = false;
+    this._recClearTimer = 0;
 
     // Rang des letzten Game Overs in der Bestenliste (0 = nicht in den
     // Top 10) — bestimmt, ob die Namens-Zeile angeboten wird und auf
@@ -216,6 +223,7 @@ class UI {
     on('btn-shop-close', () => g.closeShop());
     on('btn-records-copy', () => this._copyEntryCode(this._recSelIndex));
     on('btn-records-import', () => this._importCode());
+    on('btn-records-clear', () => this._clearRecords());
     on('btn-records-close', () => g.closeRecords());
     on('btn-resume', () => g.resume());
     on('btn-quit', () => g.quitToMenu());
@@ -388,7 +396,7 @@ class UI {
       // „Name speichern" nur navigierbar, solange die Namens-Zeile sichtbar ist
       if (this._goNameVisible()) ids.unshift('btn-go-name-save');
     }
-    else if (this._navScreen === 'records') ids = ['btn-records-copy', 'btn-records-import', 'btn-records-close'];
+    else if (this._navScreen === 'records') ids = ['btn-records-copy', 'btn-records-import', 'btn-records-clear', 'btn-records-close'];
     let items;
     if (ids.length) {
       items = ids.map((id) => document.getElementById(id)).filter(Boolean);
@@ -533,6 +541,9 @@ class UI {
   // Zeilen neu aufbauen. Klick auf eine Zeile wählt sie aus und kopiert
   // sofort deren Score-Code; der KOPIEREN-Button arbeitet auf der Auswahl.
   renderRecords() {
+    // Beim (Neu-)Aufbauen der Liste auch den Loesch-Button in den
+    // Ruhezustand versetzen — deckt openRecords() mit ab
+    this._disarmClearBtn();
     const scores = (this.game.save && this.game.save.scores) || [];
     const list = this.el.recList;
     if (!list) return;
@@ -656,6 +667,52 @@ class UI {
       this._recStatus('Importiert — Platz #' + res.rank + '.', 'ok');
     } else {
       this._recStatus('Nicht in den Top 10 — Score zu niedrig.', 'warn');
+    }
+  }
+
+  // Bestenliste + persoenlichen Highscore zuruecksetzen (Name, Coins und
+  // Upgrades bleiben unangetastet). Zweistufen-Bestaetigung statt
+  // window.confirm: erster Klick "scharfschaltet" den Button um
+  // ("WIRKLICH LOESCHEN?" + Warnstatus, 5 s Timeout), der zweite Klick
+  // loescht innerhalb dieses Fensters wirklich.
+  _clearRecords() {
+    const btn = this.el.btnRecClear;
+    if (!btn) return;
+    const save = this.game.save;
+    const scores = (save && save.scores) || [];
+    // Nichts vorhanden (leere Liste UND kein Hiscore)? Dann gibt es nichts zu loeschen.
+    if (!scores.length && !(save && save.hiscore > 0)) {
+      this._recStatus('Die Bestenliste ist bereits leer.', 'warn');
+      return;
+    }
+    if (!this._recClearArm) {
+      // Erster Klick: warnen und Button scharfschalten
+      this._recClearArm = true;
+      btn.classList.add('armed');
+      btn.textContent = 'WIRKLICH LÖSCHEN?';
+      this._recStatus('Liste und Highscore werden damit GELÖSCHT — zum Bestätigen noch einmal klicken.', 'warn');
+      if (this._recClearTimer) clearTimeout(this._recClearTimer);
+      this._recClearTimer = setTimeout(() => this._disarmClearBtn(), 5000);
+      return;
+    }
+    // Zweiter Klick innerhalb des Fensters: wirklich loeschen
+    save.scores = [];
+    save.hiscore = 0;
+    Storage.set(CONFIG.SAVE_KEY, save);
+    this._recSelIndex = 0;
+    this._disarmClearBtn();
+    this.renderRecords();
+    this._recStatus('Bestenliste und Highscore gelöscht.', 'ok');
+  }
+
+  // Loesch-Button zuruecksetzen: Text, Warnoptik und Timeout verwerfen
+  _disarmClearBtn() {
+    if (this._recClearTimer) { clearTimeout(this._recClearTimer); this._recClearTimer = 0; }
+    this._recClearArm = false;
+    const btn = this.el.btnRecClear;
+    if (btn) {
+      btn.classList.remove('armed');
+      btn.textContent = 'BESTENLISTE LÖSCHEN';
     }
   }
 
