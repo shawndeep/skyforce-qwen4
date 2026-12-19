@@ -896,11 +896,184 @@ function drawJetWildkatze(ctx, r, t, wing) {
   ctx.restore();
 }
 
+// Skin „Goiso”: Drei-Triebwerks-Interceptor mit kaltem Plasma-Antrieb —
+// ein zentrales und zwei Außen-Triebwerke mit ordentlich Power
+// (bläulich-weiße Plasmflammen), Positionslichter blinkend
+// blau am linken / rot am rechten Flügel (Lauflicht-Effekt).
+function drawJetGoiso(ctx, r, t, wing) {
+  /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
+  const engines = [
+    { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
+    { x: -r * 0.34,  y: r * 1.0,   w: r * 0.12,  power: 0.85 },
+    { x: r * 0.34,   y: r * 1.0,   w: r * 0.12,  power: 0.85 },
+  ];
+
+  /* --- Afterburner: drei kräftige Plasmflammen (hinter allem) --- */
+  const flameBase = r * (0.5 + Math.sin(t * 40) * 0.13);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const len = (flameBase + r * 0.35) * e.power;
+    const fg = ctx.createLinearGradient(0, e.y, 0, e.y + len);
+    fg.addColorStop(0, 'rgba(235,248,255,0.95)');
+    fg.addColorStop(0.4, 'rgba(130,190,255,0.6)');
+    fg.addColorStop(1, 'rgba(45,110,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [e.x - e.w, e.y],
+      [e.x + e.w, e.y],
+      [e.x + e.w * 0.35, e.y + len * 0.55],
+      [e.x, e.y + len],
+      [e.x - e.w * 0.35, e.y + len * 0.55],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* --- Flügel (scharf gepfeilt, dunkles Stahlblau) --- */
+  const wingGrad = ctx.createLinearGradient(0, -r * 0.4, 0, r * 0.75);
+  wingGrad.addColorStop(0, '#3c4c7c');
+  wingGrad.addColorStop(1, '#1a2144');
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.fillStyle = wingGrad;
+    poly(ctx, [
+      [r * 0.14, -r * 0.42],   // Wurzel vorn
+      [r * 1.16, r * 0.38],    // Spitze vorn
+      [r * 1.2, r * 0.58],     // Spitze hinten
+      [r * 0.26, r * 0.66],    // Wurzel hinten
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,12,30,0.75)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Helle Kantenlinie (Akzent)
+    ctx.strokeStyle = 'rgba(130,180,255,0.45)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.18, -r * 0.36);
+    ctx.lineTo(r * 1.12, r * 0.38);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* --- Blinkende Positionslichter: blau links, rot rechts (Lauflicht) --- */
+  const lamps = [
+    [0.42, 0.0],
+    [0.68, 0.2],
+    [0.94, 0.42],
+  ];
+  for (let s = -1; s <= 1; s += 2) {
+    const cr = s < 0 ? 90 : 255;   // links blau, rechts rot
+    const cg = s < 0 ? 170 : 70;
+    const cb = s < 0 ? 255 : 70;
+    for (let i = 0; i < lamps.length; i++) {
+      const lx = s * r * lamps[i][0];
+      const ly = r * lamps[i][1];
+      // Lauflicht: helle Welle wandert vom Rumpf zur Flügelspitze
+      const on = Math.sin(t * 7 - i * 1.25) > -0.15 ? 1 : 0.12;
+      glowCircle(ctx, lx, ly, r * 0.11,
+        'rgba(' + cr + ',' + cg + ',' + cb + ',' + (0.85 * on) + ')', on);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * on) + ')';
+      ctx.beginPath();
+      ctx.arc(lx, ly, r * 0.03, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  /* --- Rumpf (schlanke Zelle, hinten verbreitert für 3 Düsen) --- */
+  const fuseGrad = ctx.createLinearGradient(-r * 0.3, 0, r * 0.3, 0);
+  fuseGrad.addColorStop(0, '#161c3a');
+  fuseGrad.addColorStop(0.5, '#3a4a7d');
+  fuseGrad.addColorStop(1, '#161c3a');
+  ctx.fillStyle = fuseGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.75);                                          // Nasenspitze
+  ctx.bezierCurveTo(-r*0.07, -r*1.45, -r*0.15, -r*1.05, -r*0.17, -r*0.55);
+  ctx.lineTo(-r*0.26, r*0.45);                                       // linke Hinterkante
+  ctx.quadraticCurveTo(-r*0.5, r*0.72, -r*0.5, r*0.98);              // Bremsfall hinten
+  ctx.quadraticCurveTo(-r*0.5, r*1.16, -r*0.22, r*1.16);             // hinten links
+  ctx.lineTo(r*0.22, r*1.16);                                        // hinten Mitte
+  ctx.quadraticCurveTo(r*0.5, r*1.16, r*0.5, r*0.98);                // hinten rechts
+  ctx.quadraticCurveTo(r*0.5, r*0.72, r*0.26, r*0.45);               // rechte Hinterkante
+  ctx.lineTo(r*0.17, -r*0.55);
+  ctx.bezierCurveTo(r*0.15, -r*1.05, r*0.07, -r*1.45, 0, -r*1.75);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,12,30,0.8)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  /* --- Radom (dunkle Nasenspitze) + Probebalken --- */
+  ctx.fillStyle = '#0d1128';
+  poly(ctx, [[0, -r * 1.75], [-r * 0.06, -r * 1.45], [r * 0.06, -r * 1.45]]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(160,200,255,0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.82);
+  ctx.lineTo(0, -r * 1.72);
+  ctx.stroke();
+
+  /* --- Cockpit (verglast, blaue Reflex) --- */
+  const canGrad = ctx.createLinearGradient(0, -r * 1.15, 0, -r * 0.5);
+  canGrad.addColorStop(0, 'rgba(175,225,255,0.92)');
+  canGrad.addColorStop(1, 'rgba(18,48,92,0.95)');
+  ctx.fillStyle = canGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.82, r * 0.13, r * 0.32, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,18,40,0.7)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.045, -r * 0.94, r * 0.035, r * 0.1, -0.2, 0, TAU);
+  ctx.fill();
+
+  /* --- Drei Triebwerksdüsen (leuchtende Plasmakerne + Ringe) --- */
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const nr = e.w;
+    const ring = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, nr * 1.4);
+    ring.addColorStop(0, '#0a0e22');
+    ring.addColorStop(0.72, '#2c3a68');
+    ring.addColorStop(1, '#141a38');
+    ctx.fillStyle = ring;
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y, nr * 1.2, nr * 1.35, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(130,180,255,0.6)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    // Glühender Plasmakern
+    ctx.fillStyle = 'rgba(200,232,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y, nr * 0.55, nr * 0.62, 0, 0, TAU);
+    ctx.fill();
+    glowCircle(ctx, e.x, e.y, nr * 2.4, 'rgba(120,185,255,0.5)', 0.75);
+  }
+
+  /* --- Panel-Linien (Detail) --- */
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = '#4a5a8c';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.15, -r * 0.3); ctx.lineTo(r * 0.15, -r * 0.3);
+  ctx.moveTo(-r * 0.17, r * 0.2);  ctx.lineTo(r * 0.17, r * 0.2);
+  ctx.moveTo(0, -r * 1.4);         ctx.lineTo(0, r * 0.9);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /* ============================================================
    Galerie + Animation
    ============================================================ */
 const VARIANTS = [
-  { id: 'A', name: 'Wildkatze', fn: drawJetWildkatze,
+  { id: 'A', name: 'Wildkatze', fn: drawJetWildkatze, playable: true,
     desc: 'F-14-Tomcat mit schwenkbaren Doppelflügeln, gebürsteter Aluminium und glühende Afterburnern.' },
   { id: 'B', name: 'Falke', fn: drawJetA,
     desc: 'Silberner Interceptor mit cyan akzentuierten Deltaflügeln, orangem Bug-Marker und Twin-Afterburnern. Der ausgewogene Allrounder.' },
@@ -910,6 +1083,8 @@ const VARIANTS = [
     desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernamberfarbene Kanzel und warme Flammen. Schlank und schnell.' },
   { id: 'E', name: 'Donnerschlag', fn: drawJetD,
     desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
+  { id: 'F', name: 'Goiso', fn: drawJetGoiso, playable: true,
+    desc: 'Drei-Triebwerks-Interceptor: dunkelblaue Zelle, ein zentrales + zwei Außen-Triebwerke mit bläulich-weißen Plasmflammen. Positionslichter blinkend blau links / rot rechts.' },
 ];
 
 const grid = document.getElementById('grid');
@@ -925,7 +1100,7 @@ for (let i = 0; i < VARIANTS.length; i++) {
   h2.innerHTML = '<span class="badge">' + v.id + '</span> ' + v.name;
   const p = document.createElement('p');
   p.textContent = v.desc;
-  if (v.id !== 'A') {
+  if (!v.playable) {
     const wrap = document.createElement('div');
     wrap.className = 'preview-wrap';
     wrap.appendChild(cv);
