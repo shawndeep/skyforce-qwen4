@@ -1,7 +1,7 @@
 'use strict';
 /* ============================================================
    game.js — Spiel-State-Machine, Loop, Kollisionen, HUD
-   States: 'menu' | 'playing' | 'paused' | 'shop' | 'gameover'
+   States: 'menu' | 'playing' | 'paused' | 'shop' | 'gameover' | 'records'
    ============================================================ */
 
 class Game {
@@ -79,6 +79,9 @@ class Game {
     return {
       coins: typeof s.coins === 'number' && s.coins >= 0 ? Math.floor(s.coins) : 0,
       hiscore: typeof s.hiscore === 'number' && s.hiscore >= 0 ? Math.floor(s.hiscore) : 0,
+      // Lokale Bestenliste (Top 10). Alte Saves kannten nur `hiscore` —
+      // wird beim ersten Laden als Ersteintrag gesät (Welle/Datum unbekannt).
+      scores: this._loadScores(s),
       levels: (s.levels && typeof s.levels === 'object') ? s.levels : {},
       muted: !!s.muted,
       // Hinweis: Der Musik-Track selbst liegt nicht mehr im Save — die Musik
@@ -96,6 +99,24 @@ class Game {
     };
   }
 
+  // Bestenliste aus dem Save normalisieren; ein altes Single-Hiscore-Feld
+  // (vor der Bestenliste) wird als Ersteintrag migriert (Welle 0, Jet/Datum
+  // unbekannt -> im Screen als „—" gerendert)
+  _loadScores(s) {
+    let list = [];
+    if (Array.isArray(s.scores)) {
+      for (let i = 0; i < s.scores.length && list.length < RECORDS_MAX; i++) {
+        const e = normalizeScoreEntry(s.scores[i]);
+        if (e) list.push(e);
+      }
+    } else if (typeof s.hiscore === 'number' && s.hiscore > 0) {
+      const seed = makeScoreEntry(s.hiscore, 0, '', '');
+      if (seed) list.push(seed);
+    }
+    sortScores(list);
+    return list;
+  }
+
   /* ---------- Input-Callbacks ---------- */
   _bindInput() {
     const inp = this.input;
@@ -107,11 +128,13 @@ class Game {
       else if (this.state === 'paused') this._pauseConfirm();
       else if (this.state === 'shop') this._shopConfirm();
       else if (this.state === 'gameover') this._gameOverConfirm();
+      else if (this.state === 'records') this._recordsConfirm();
     };
     inp.onPause = () => {
       if (this.state === 'playing') this.pause();
       else if (this.state === 'paused') this.resume();
       else if (this.state === 'shop') this.closeShop();   // Esc schließt den Shop
+      else if (this.state === 'records') this.closeRecords(); // Esc schließt die Bestenliste
     };
     inp.onMute = () => this.toggleMute();
     inp.onConfirm = () => {
@@ -119,6 +142,7 @@ class Game {
       else if (this.state === 'paused') this._pauseConfirm();
       else if (this.state === 'shop') this._shopConfirm();
       else if (this.state === 'gameover') this._gameOverConfirm();
+      else if (this.state === 'records') this._recordsConfirm();
     };
     // ←/→ (und A/D) wechseln den Jet nur im Hauptmenü UND nur, wenn die
     // Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar); die
@@ -128,7 +152,7 @@ class Game {
     };
     // ↑/↓ verschieben die Auswahl in allen Overlay-Menüs
     inp.onMenuNav = (dir) => {
-      if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop' || this.state === 'gameover') {
+      if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop' || this.state === 'gameover' || this.state === 'records') {
         this.ui.navMove(dir);
       }
     };
@@ -150,6 +174,10 @@ class Game {
 
   _gameOverConfirm() {
     if (!this.ui.navActivate()) this.startRun();
+  }
+
+  _recordsConfirm() {
+    if (!this.ui.navActivate()) this.closeRecords();
   }
 
   /* ---------- Zustandswechsel ---------- */
@@ -232,6 +260,22 @@ class Game {
       this.ui.refreshMenu();
       this.ui.showScreen('menu');
     }
+  }
+
+  // Lokale Bestenliste (Top 10) — wird nur aus dem Hauptmenü geoeffnet
+  openRecords() {
+    this.state = 'records';
+    this.ui.renderRecords();
+    // Alten Import-Kram aus einer frueheren Sitzung herausraeumen
+    if (this.ui.el.recImport) this.ui.el.recImport.value = '';
+    this.ui._recStatus('');
+    this.ui.showScreen('records');
+  }
+
+  closeRecords() {
+    this.state = 'menu';
+    this.ui.refreshMenu();
+    this.ui.showScreen('menu');
   }
 
   /* ---------- Musik-Steuerung ---------- */
@@ -443,6 +487,15 @@ class Game {
     this.state = 'gameover';
     const newRecord = this.score > (this.save.hiscore || 0);
     if (newRecord) this.save.hiscore = this.score;
+    // Einreiheiung in die lokale Bestenliste (Top 10). Runs ohne Score
+    // zaehlen nicht; importierte Codes erhoehen den Hiscore ohnehin nicht,
+    // da sie hier nicht hindurchlaufen.
+    let rank = 0;
+    if (this.score > 0) {
+      const entry = makeScoreEntry(this.score, this.director.wave, this.save.jet, todayStamp());
+      const res = insertScoreEntry(this.save.scores, entry);
+      rank = res.rank;
+    }
     Storage.set(CONFIG.SAVE_KEY, this.save);
     // Laser-Drohne verstummen lassen, falls noch aktiv
     SoundFX.laserDroneOff();
@@ -454,6 +507,7 @@ class Game {
       wave: this.director.wave,
       coinsEarned: this.runCoins,
       newRecord: newRecord,
+      rank: rank,
     });
   }
 

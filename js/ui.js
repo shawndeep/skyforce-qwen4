@@ -106,6 +106,7 @@ class UI {
       pause: document.getElementById('screen-pause'),
       gameover: document.getElementById('screen-gameover'),
       shop: document.getElementById('screen-shop'),
+      records: document.getElementById('screen-records'),
     };
 
     // Text-Felder
@@ -118,8 +119,13 @@ class UI {
       goWave: document.getElementById('go-wave'),
       goCoins: document.getElementById('go-coins'),
       goRecordRow: document.getElementById('go-newrecord-row'),
+      goRankRow: document.getElementById('go-rank-row'),
+      goRank: document.getElementById('go-rank'),
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
+      recList: document.getElementById('rec-list'),
+      recImport: document.getElementById('rec-import'),
+      recStatus: document.getElementById('rec-status'),
       btnMute: document.getElementById('btn-mute'),
       btnMuteMenu: document.getElementById('btn-mute-menu'),
       btnMusic: document.getElementById('btn-music'),
@@ -143,7 +149,20 @@ class UI {
     this._navItems = [];
     this._navFocus = -1;
 
+    // Auswahl in der Bestenliste (Index in game.save.scores)
+    this._recSelIndex = 0;
+
     this._bindButtons();
+
+    // Import-Feld der Bestenliste: Enter importiert, Escape gibt den Fokus
+    // frei. Die globale Tastatursteuerung (input.js) lässt Text-Felder in
+    // Ruhe, hier deshalb keine Doppelbehandlung möglich.
+    if (this.el.recImport) {
+      this.el.recImport.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this._importCode(); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.el.recImport.blur(); }
+      });
+    }
 
     // Hauptmenü ist beim Laden schon sichtbar (index.html): Nav-Zustand
     // initialisieren und die erste Position markieren, damit sofort ein
@@ -170,9 +189,13 @@ class UI {
     on('btn-start', () => g.startRun());
     on('btn-retry', () => g.startRun());
     on('btn-shop-menu', () => g.openShop('menu'));
+    on('btn-records-menu', () => g.openRecords());
     on('btn-shop-pause', () => g.openShop('pause'));
     on('btn-shop-go', () => g.openShop('gameover'));
     on('btn-shop-close', () => g.closeShop());
+    on('btn-records-copy', () => this._copyEntryCode(this._recSelIndex));
+    on('btn-records-import', () => this._importCode());
+    on('btn-records-close', () => g.closeRecords());
     on('btn-resume', () => g.resume());
     on('btn-quit', () => g.quitToMenu());
     on('btn-menu-go', () => g.quitToMenu());
@@ -187,7 +210,7 @@ class UI {
   }
 
   /* ---------- Screens ---------- */
-  // name: 'menu' | 'pause' | 'gameover' | 'shop' | null (kein Overlay)
+  // name: 'menu' | 'pause' | 'gameover' | 'shop' | 'records' | null (kein Overlay)
   showScreen(name) {
     for (const key in this.screens) {
       const el = this.screens[key];
@@ -221,12 +244,20 @@ class UI {
   }
 
   showGameOver(result) {
-    // result: { score, wave, coinsEarned, newRecord }
+    // result: { score, wave, coinsEarned, newRecord, rank }
     if (this.el.goScore) this.el.goScore.textContent = formatScore(result.score);
     if (this.el.goHiscore) this.el.goHiscore.textContent = formatScore(this.game.save.hiscore || 0);
     if (this.el.goWave) this.el.goWave.textContent = String(result.wave);
     if (this.el.goCoins) this.el.goCoins.textContent = '+' + result.coinsEarned;
     if (this.el.goRecordRow) this.el.goRecordRow.style.display = result.newRecord ? '' : 'none';
+    // Rang in der lokalen Bestenliste (0 = nicht in den Top 10)
+    if (this.el.goRankRow) {
+      const rank = result.rank || 0;
+      this.el.goRankRow.style.display = rank ? '' : 'none';
+      if (this.el.goRank) {
+        this.el.goRank.textContent = rank ? '#' + rank : '';
+      }
+    }
     this.showScreen('gameover');
   }
 
@@ -273,9 +304,10 @@ class UI {
   // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
+    else if (this._navScreen === 'records') ids = ['btn-records-copy', 'btn-records-import', 'btn-records-close'];
     let items;
     if (ids.length) {
       items = ids.map((id) => document.getElementById(id)).filter(Boolean);
@@ -414,5 +446,166 @@ class UI {
     this._refreshNavItems();
     if (this._navFocus >= this._navItems.length) this._navFocus = -1;
     this._paintNavFocus();
+  }
+
+  /* ---------- Bestenliste (lokale Top 10 + Score-Codes) ---------- */
+  // Zeilen neu aufbauen. Klick auf eine Zeile wählt sie aus und kopiert
+  // sofort deren Score-Code; der KOPIEREN-Button arbeitet auf der Auswahl.
+  renderRecords() {
+    const scores = (this.game.save && this.game.save.scores) || [];
+    const list = this.el.recList;
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (!scores.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rec-empty';
+      empty.textContent = 'Noch keine Einträge — spiel eine Runde!';
+      list.appendChild(empty);
+      this._recSelIndex = 0;
+      return;
+    }
+    if (this._recSelIndex >= scores.length) this._recSelIndex = scores.length - 1;
+    if (this._recSelIndex < 0) this._recSelIndex = 0;
+
+    for (let i = 0; i < scores.length; i++) {
+      const e = scores[i];
+      const row = document.createElement('div');
+      row.className = 'rec-row';
+      if (i === 0) row.classList.add('top');
+
+      const rank = document.createElement('div');
+      rank.className = 'rec-rank';
+      rank.textContent = '#' + (i + 1);
+
+      const score = document.createElement('div');
+      score.className = 'rec-score';
+      score.textContent = formatScore(e.s);
+
+      const wave = document.createElement('div');
+      wave.className = 'rec-wave';
+      wave.textContent = e.w ? 'Welle ' + e.w : '—';
+
+      const jet = document.createElement('div');
+      jet.className = 'rec-jet';
+      jet.textContent = this._recJetName(e);
+
+      const date = document.createElement('div');
+      date.className = 'rec-date';
+      date.textContent = e.d || '—';
+
+      row.appendChild(rank);
+      row.appendChild(score);
+      row.appendChild(wave);
+      row.appendChild(jet);
+      row.appendChild(date);
+      row.addEventListener('click', () => {
+        this._recSelIndex = i;
+        this._paintRecSel();
+        this._copyEntryCode(i);
+      });
+      list.appendChild(row);
+    }
+    this._paintRecSel();
+  }
+
+  // Anzeigename des Jets eines Eintrags (leere/Unbekannt-ID → „—")
+  _recJetName(e) {
+    if (!e.j) return '—';
+    const skin = getJetSkin(e.j);
+    return (skin && skin.name) ? skin.name : '—';
+  }
+
+  _paintRecSel() {
+    const list = this.el.recList;
+    if (!list) return;
+    const rows = list.querySelectorAll('.rec-row');
+    for (let i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('sel', i === this._recSelIndex);
+    }
+  }
+
+  // Score-Code des Eintrags in die Zwischenablage kopieren
+  _copyEntryCode(index) {
+    const scores = (this.game.save && this.game.save.scores) || [];
+    let i = (typeof index === 'number' && index >= 0 && index < scores.length) ? index : 0;
+    const e = scores[i];
+    if (!e) {
+      this._recStatus('Kein Eintrag zum Kopieren.', 'warn');
+      return;
+    }
+    const code = makeScoreCode(e);
+    this._recSelIndex = i;
+    this._paintRecSel();
+    if (copyTextToClipboard(code)) {
+      this._recStatus('Code für Platz #' + (i + 1) + ' kopiert.', 'ok');
+    } else {
+      // Fallback auch bei Blockern: Code sichtbar machen (Zum-Kopieren per Hand)
+      this._recStatus('Automatisches Kopieren blockiert — Code: ' + code, 'warn');
+    }
+  }
+
+  // Code aus dem Eingabefeld importieren, einreihen, speichern
+  _importCode() {
+    const inp = this.el.recImport;
+    if (!inp) return;
+    const raw = (inp.value || '').trim();
+    if (!raw) {
+      this._recStatus('Bitte zuerst einen Code einfügen.', 'warn');
+      return;
+    }
+    const entry = parseScoreCode(raw);
+    if (!entry) {
+      this._recStatus('Code ungültig — erwartet wird das Format SF1-…', 'warn');
+      return;
+    }
+    const res = insertScoreEntry(this.game.save.scores, entry);
+    // Importierte Einträge heben den persönlichen Highscore nicht an —
+    // nur die eigene Liste wird gespeichert
+    Storage.set(CONFIG.SAVE_KEY, this.game.save);
+    inp.value = '';
+    this._recSelIndex = res.inserted ? (res.rank - 1) : 0;
+    this.renderRecords();
+    if (res.dup) {
+      this._recStatus('Dieser Code ist bereits in der Liste (Platz #' + res.rank + ').', 'ok');
+    } else if (res.inserted) {
+      this._recStatus('Importiert — Platz #' + res.rank + '.', 'ok');
+    } else {
+      this._recStatus('Nicht in den Top 10 — Score zu niedrig.', 'warn');
+    }
+  }
+
+  _recStatus(msg, kind) {
+    const el = this.el.recStatus;
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('ok', kind === 'ok');
+    el.classList.toggle('warn', kind === 'warn');
+  }
+}
+
+/* Text in die Zwischenablage kopieren. Versucht die moderne Clipboard-API
+   und faellt auf execCommand('copy') zurueck — letzteres funktioniert auch
+   per file:// ohne Clipboard-Berechtigung. Rueckgabe: true = kopiert. */
+function copyTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* faellt unten auf execCommand zurueck */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
   }
 }

@@ -33,10 +33,15 @@ class Input {
 
   _bind() {
     const prevent = new Set([
-      'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'Space', 'Enter', 'NumpadEnter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
     ]);
 
     window.addEventListener('keydown', (e) => {
+      // Text-Felder (Score-Code-Import) in Ruhe lassen: kein preventDefault,
+      // keine Edge-Aktion, kein Tasten-Tracking — das Feld hat eigene
+      // Tastatur-Logik (Enter = Importieren, Escape = Fokus weg)
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (prevent.has(e.code)) e.preventDefault();
       if (!this.keys[e.code]) {
         // Edge-Aktionen nur beim ersten Auslösen

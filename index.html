@@ -23,6 +23,7 @@
 
             <button class="btn primary" id="btn-start">START</button>
             <button class="btn" id="btn-shop-menu">UPGRADES</button>
+            <button class="btn" id="btn-records-menu">BESTENLISTE</button>
             <button class="btn" id="btn-music" title="Zum nächsten Track springen (Intro / Fred Again / Warm Flow / Höhenflug / Cinematic Pulse / Nachtfunk)">Musik: Intro</button>
             <button class="btn" id="btn-comms" title="Kommando-Ansagen an/aus (AN = Stimme + Funk, AUS = aus)">Ansage: An</button>
             <button class="btn" id="btn-mute-menu">Ton: an</button>
@@ -80,6 +81,7 @@
               <div class="score-row"><span>Score</span><b id="go-score">0</b></div>
               <div class="score-row"><span>Highscore</span><b id="go-hiscore">0</b></div>
               <div class="score-row" id="go-newrecord-row" style="display:none"><span class="record">Neuer Rekord!</span></div>
+              <div class="score-row" id="go-rank-row" style="display:none"><span>Bestenliste</span><b id="go-rank"></b></div>
               <div class="score-row"><span>Erreichte Welle</span><b id="go-wave">1</b></div>
               <div class="score-row"><span>Coins</span><b id="go-coins">0</b></div>
             </div>
@@ -102,6 +104,22 @@
           </div>
         </div>
 
+        <!-- ===== BESTENLISTE (lokale Top 10 + Score-Codes) ===== -->
+        <div class="screen hidden" id="screen-records">
+          <div class="panel shop">
+            <h2 class="title small">BESTENLISTE</h2>
+            <div id="rec-list" class="records-list"><!-- wird per JS gef&uuml;llt --></div>
+            <input type="text" id="rec-import" class="records-import" placeholder="SF1-&hellip; Code einf&uuml;gen"
+                   autocomplete="off" spellcheck="false" aria-label="Score-Code zum Importieren" />
+            <div id="rec-status" class="records-status" role="status"></div>
+            <button class="btn primary" id="btn-records-copy">CODE KOPIEREN</button>
+            <button class="btn" id="btn-records-import">EINF&Uuml;GEN</button>
+            <button class="btn" id="btn-records-close">ZUR&Uuml;CK</button>
+            <p class="shop-hint">&uarr;/&darr; w&auml;hlen &middot; Enter/Leer best&auml;tigen &middot; Esc zur&uuml;ck</p>
+            <p class="shop-hint">Zeile anklicken kopiert deren Score-Code. Die Liste wird lokal gespeichert.</p>
+          </div>
+        </div>
+
         <!-- transient banners (Welle / Boss) werden auf dem Canvas gezeichnet -->
       </div>
     </div>
@@ -115,6 +133,7 @@
   <!-- Reihenfolge beachten: Abh&auml;ngigkeiten zuerst -->
   <script src="js/version.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/records.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
   <script src="js/particles.js"></script>

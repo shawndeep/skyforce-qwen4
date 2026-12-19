@@ -383,6 +383,79 @@ html, body {
 
 .shop-hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
 
+/* ---------- Bestenliste (lokale Top 10 + Score-Codes) ---------- */
+.records-list {
+  text-align: left;
+  margin-bottom: 10px;
+  max-height: 308px;          /* bei kleinen Fensterhoehen scrollt die Liste */
+  overflow-y: auto;
+}
+.rec-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 5px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  cursor: pointer;            /* Klick auf eine Zeile kopiert deren Code */
+}
+.rec-row:hover {
+  background: rgba(53, 224, 255, 0.08);
+  border-color: rgba(53, 224, 255, 0.35);
+}
+/* Ausgewählte Zeile = Ziel des KOPIEREN-Buttons (gleiche Optik wie im Shop) */
+.rec-row.sel {
+  border-color: rgba(53, 224, 255, 0.65);
+  background: rgba(53, 224, 255, 0.10);
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.25);
+}
+.rec-row.top { border-color: rgba(255, 210, 63, 0.35); }
+.rec-row.top .rec-rank { color: var(--accent-3); }
+.rec-rank { flex: 0 0 32px; font-weight: 700; color: var(--muted); }
+.rec-score { flex: 1; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.rec-wave, .rec-jet, .rec-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.rec-jet { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.rec-empty {
+  padding: 14px 10px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.records-import {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  /* body setzt user-select: none — im Eingabefeld muss Text waehlbar sein */
+  user-select: text;
+  -webkit-user-select: text;
+}
+.records-import:focus {
+  outline: none;
+  border-color: rgba(53, 224, 255, 0.65);
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.25);
+}
+.records-import::placeholder { color: rgba(127, 141, 179, 0.7); }
+.records-status {
+  min-height: 16px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-all;
+  /* Falls das Kopieren blockiert ist: Code hier markierbar/kopierbar lassen */
+  user-select: text;
+  -webkit-user-select: text;
+}
+.records-status.ok { color: var(--good); }
+.records-status.warn { color: var(--accent-3); }
+
 /* ---------- Responsive / kleine Höhen ---------- */
 @media (max-height: 720px) {
   .panel { padding: 18px 16px; }
@@ -390,6 +463,7 @@ html, body {
   .controls { margin-top: 12px; }
   .ctrl { padding: 3px 2px; font-size: 12px; }
   .jet-select { margin: 8px 0 4px; }
+  .records-list { max-height: 220px; }
   /* Hinweis: .jet-arrow bewusst ohne feste Höhe (align-self: stretch) —
      die Vorschau ist per JS fix 210×140, das Panel scrollt bei kleiner Höhe */
 }

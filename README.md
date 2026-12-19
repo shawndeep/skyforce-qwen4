@@ -24,7 +24,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 | Eingabe                                                      | Aktion                                                                                                                                                                  |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: die erste Zeile „Feuerkraft"; nach einem Kauf bleibt dieselbe Zeile markiert) |
+| ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades, Bestenliste) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: die erste Zeile „Feuerkraft"; nach einem Kauf bleibt dieselbe Zeile markiert) |
 | Enter / Leertaste                                            | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen)                                                          |
 | ← / → im Hauptmenü                                           | Jet wechseln (mit Sound) — nur wenn die Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar, 4. Punkt); Enter/Leertaste dort löst bewusst nichts aus               |
 | Pfeiltasten / WASD / Maus / Touch                            | Schiff bewegen                                                                                                                                                          |
@@ -47,11 +47,13 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
   - **Funk:** komplett synthetisiert (keine Samples), handfunk-typisch: PTT-Klick, Squelch-Tails, hoehrbares Kanalrauschen, enge nasale Blips mit Pitch-Wackeln
 - **5 wählbare Jets** mit animierter Vorschau im Hauptmenü: *Wildkatze* (Standard), *Falke*, *Nachtschatten*, *Medi*, *Donnerschlag*) — reine Optik, die Spielmechanik ist bei allen identisch
 - **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik, Ansagen-Modus und Jet überleben Sitzungen (`localStorage`)
+- **Lokale Bestenliste** (Top 10) mit teilbaren Score-Codes (`SF1-…`): jeden Run exportieren, in der Liste einreihen und wieder importieren — komplett lokal im `localStorage`, kein Server
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
 ## Technik
 
-- `js/game.js` — State-Machine (`menu`/`playing`/`paused`/`shop`/`gameover`), Loop, Kollisionen, HUD
+- `js/game.js` — State-Machine (`menu`/`playing`/`paused`/`shop`/`gameover`/`records`), Loop, Kollisionen, HUD
+- `js/records.js` — lokale Bestenliste (Top 10) + Score-Codes (base64url-JSON, validierender Import)
 - `js/entities.js` — Bullet, Player, Enemy, Boss, Pickup
 - `js/waves.js` — Wellen-Direktor (Scheduling, Schwierigkeitskurve)
 - `js/upgrades.js` — persistente Meta-Upgrades
