@@ -592,29 +592,39 @@ class Game {
   // damit der Strahl sich wirklich in die Szene einbrennt
   _drawLaser(ctx) {
     const p = this.player;
-    const x = p.x;
-    const baseY = p.y + p.skin.nose * p.r;   // Mündungsspitze (nose negativ → vor dem Jet)
+    // Mündung exakt wie Player.shoot: Nasenspitze, bei Tilt mitgerotiert —
+    // so wirkt der Strahl aus der Bugspitze statt aus der Jet-Mitte
+    const ny = p.skin.nose * p.r;
+    const x = p.x - ny * Math.sin(p.tilt);
+    const baseY = p.y + ny * Math.cos(p.tilt);
     const age = CONFIG.LASER_DURATION - this.laserT;
     // schneller Doppelflackerern + kurzer Auf-/Abschalt-Blitz
     const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
     const k = clamp(age * 6, 0, 1) * clamp(this.laserT * 4, 0, 1) * flick;
-    const G = 'rgba(73,255,125,';   // = CONFIG.LASER_COLOR (#49ff7d)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    // Strahlschicht: von oben voll breit, läuft in den letzten 46 px auf
+    // 14 px zusammen — der Strahl verjüngt sich sichtbar zur Mündung
+    const beam = (halfW, rgb, a) => {
+      const grad = ctx.createLinearGradient(x - halfW, 0, x + halfW, 0);
+      grad.addColorStop(0, 'rgba(' + rgb + ',0)');
+      grad.addColorStop(0.5, 'rgba(' + rgb + ',' + a + ')');
+      grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = grad;
+      const yTaper = baseY - 46;
+      ctx.fillRect(x - halfW, 0, halfW * 2, Math.max(0, yTaper));
+      ctx.beginPath();
+      ctx.moveTo(x - halfW, yTaper);
+      ctx.lineTo(x + halfW, yTaper);
+      ctx.lineTo(x + 7, baseY);
+      ctx.lineTo(x - 7, baseY);
+      ctx.closePath();
+      ctx.fill();
+    };
     // 1) Breites Außenglühen (52 px)
-    let grad = ctx.createLinearGradient(x - 26, 0, x + 26, 0);
-    grad.addColorStop(0, G + '0)');
-    grad.addColorStop(0.5, G + (0.3 * k) + ')');
-    grad.addColorStop(1, G + '0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(x - 26, 0, 52, baseY);
+    beam(26, '73,255,125', 0.3 * k);
     // 2) Mittelstrahl (22 px)
-    grad = ctx.createLinearGradient(x - 11, 0, x + 11, 0);
-    grad.addColorStop(0, G + '0)');
-    grad.addColorStop(0.5, 'rgba(140,255,175,' + (0.8 * k) + ')');
-    grad.addColorStop(1, G + '0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(x - 11, 0, 22, baseY);
+    beam(11, '140,255,175', 0.8 * k);
     // 3) Weiß-glühender Kern
     const coreW = 4.5 * (0.85 + 0.3 * k);
     ctx.fillStyle = 'rgba(234,255,240,' + (0.95 * k) + ')';
@@ -626,8 +636,43 @@ class Game {
     for (let py = baseY - off; py > -12; py -= spacing) {
       ctx.fillRect(x - 9, py - 4, 18, 8);
     }
-    // 5) Mündungs-Flare an der Bugspitze
-    glowCircle(ctx, x, baseY, 24 * (0.85 + 0.25 * Math.sin(age * 31)), CONFIG.LASER_COLOR, 0.55 * k);
+    // 5) Weicher Lichtraustritt unter dem Jet (Bluteffekt an der Bugspitze);
+    // der harte Mündungs-Kern kommt separat obendrauf (_drawLaserMuzzle)
+    glowCircle(ctx, x, baseY, 22 * (0.85 + 0.25 * Math.sin(age * 31)), CONFIG.LASER_COLOR, 0.4 * k);
+    ctx.restore();
+  }
+
+  // Mündungs-Glühen über dem Jet: wird NACH player.draw gerufen, damit die
+  // Bugspitze selbst zu leuchten scheint und der Strahl visuell aus ihr
+  // herauskommt — heißer Kern + Halo + Emissions-Ring + Lichtspange
+  _drawLaserMuzzle(ctx) {
+    const p = this.player;
+    const ny = p.skin.nose * p.r;
+    const x = p.x - ny * Math.sin(p.tilt);
+    const y = p.y + ny * Math.cos(p.tilt);
+    const age = CONFIG.LASER_DURATION - this.laserT;
+    const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
+    const k = clamp(age * 6, 0, 1) * clamp(this.laserT * 4, 0, 1) * flick;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Grüner Halo um die Spitze
+    glowCircle(ctx, x, y, 20 * (0.85 + 0.25 * Math.sin(age * 27)), CONFIG.LASER_COLOR, 0.5 * k);
+    // Heiß-weißer Kern direkt an der Mündung
+    glowCircle(ctx, x, y, 9 * (0.9 + 0.2 * Math.sin(age * 31)), '#eafff0', 0.9 * k);
+    // Pulsierender Emissions-Ring (Öffnung des Emitters)
+    ctx.strokeStyle = 'rgba(234,255,240,' + (0.7 * k) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 12 + 3 * Math.sin(age * 24), 0, TAU);
+    ctx.stroke();
+    // Kurze horizontale Lichtspange wie bei einer Linsen-Flare
+    const sw = 26 * (0.8 + 0.3 * Math.sin(age * 19));
+    const sg = ctx.createLinearGradient(x - sw, y, x + sw, y);
+    sg.addColorStop(0, 'rgba(73,255,125,0)');
+    sg.addColorStop(0.5, 'rgba(234,255,240,' + (0.5 * k) + ')');
+    sg.addColorStop(1, 'rgba(73,255,125,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(x - sw, y - 1.5, sw * 2, 3);
     ctx.restore();
   }
 
@@ -914,6 +959,8 @@ class Game {
     // Laserstrahl brennt über Gegnern/Boss, hinter Jet & Partikel
     if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaser(ctx);
     if (this.player && this.state !== 'menu') this.player.draw(ctx);
+    // Mündungs-Glühen liegt über dem Jet — der Strahl kommt aus der Bugspitze
+    if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaserMuzzle(ctx);
     // Türkise Schildblase schließt wie eine Blase um den Jet
     if (this.shieldT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawShield(ctx);
     for (let i = 0; i < this.bullets.length; i++) this.bullets[i].draw(ctx);
