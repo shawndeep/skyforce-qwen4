@@ -391,9 +391,6 @@ html, body {
   overflow-y: auto;
 }
 .rec-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   padding: 7px 10px;
   margin-bottom: 5px;
   background: rgba(255, 255, 255, 0.03);
@@ -413,17 +410,40 @@ html, body {
 }
 .rec-row.top { border-color: rgba(255, 210, 63, 0.35); }
 .rec-row.top .rec-rank { color: var(--accent-3); }
+/* Zweizeilig: Zeile 1 = Rang + Name + Score, Zeile 2 = Meta (Welle/Jet/Datum) */
+.rec-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .rec-rank { flex: 0 0 32px; font-weight: 700; color: var(--muted); }
-.rec-score { flex: 1; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
-.rec-wave, .rec-jet, .rec-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.rec-jet { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.rec-name {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text);
+}
+.rec-score { flex: 1; text-align: right; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.rec-meta {
+  margin-top: 2px;
+  padding-left: 40px;         /* unter dem Rang eingerueckt */
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .rec-empty {
   padding: 14px 10px;
   font-size: 13px;
   color: var(--muted);
   text-align: center;
 }
-.records-import {
+/* Geteiltes Text-Eingabefeld (Bestenlisten-Code + Game-Over-Name) */
+.txt-input {
   width: 100%;
   margin-bottom: 8px;
   padding: 9px 10px;
@@ -437,13 +457,13 @@ html, body {
   user-select: text;
   -webkit-user-select: text;
 }
-.records-import:focus {
+.txt-input:focus {
   outline: none;
   border-color: rgba(53, 224, 255, 0.65);
   box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.25);
 }
-.records-import::placeholder { color: rgba(127, 141, 179, 0.7); }
-.records-status {
+.txt-input::placeholder { color: rgba(127, 141, 179, 0.7); }
+.txt-status {
   min-height: 16px;
   margin-bottom: 8px;
   font-size: 12px;
@@ -453,8 +473,20 @@ html, body {
   user-select: text;
   -webkit-user-select: text;
 }
-.records-status.ok { color: var(--good); }
-.records-status.warn { color: var(--accent-3); }
+.txt-status.ok { color: var(--good); }
+.txt-status.warn { color: var(--accent-3); }
+
+/* Namens-Zeile im Game-Over-Panel (nur bei Platz in den Top 10 sichtbar) */
+.go-name-row {
+  margin: 2px 0 10px;
+  text-align: left;          /* Panel ist zentriert — Labels/Feld nicht */
+}
+.go-name-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 /* ---------- Responsive / kleine Höhen ---------- */
 @media (max-height: 720px) {

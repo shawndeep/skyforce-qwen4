@@ -9,11 +9,20 @@
 
 const RECORDS_MAX = 10;          // maximale Listen-Laenge
 const SCORE_CODE_PREFIX = 'SF1-'; // erkennbares Format-Kennzeichen
+const NAME_MAX = 12;             // max. Laenge des Spielernamens
 
 /* ---------- Einträge ---------- */
 
-// Ein Eintrag hat die Form { v: 1, s: Score, w: Welle, j: Jet-ID, d: 'JJJJ-MM-TT' }
-// (d ist bei migrierten Alt-Saves leer und wird als „—" gerendert)
+// Spieler-Name bereinigen: Steuerzeichen entfernen, Trimmen, auf NAME_MAX
+// Zeichen kuerzen. Alle sichtbaren Zeichen sind erlaubt (Umlaute, Emoji ...).
+function cleanPlayerName(name) {
+  if (typeof name !== 'string') return '';
+  return name.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, NAME_MAX);
+}
+
+// Ein Eintrag hat die Form { v: 1, s: Score, w: Welle, j: Jet-ID, d: 'JJJJ-MM-TT', n: Name }
+// (d ist bei migrierten Alt-Saves leer und wird als „—" gerendert;
+//  n fehlt bei alten Eintraegen/Codes und ist dann ebenfalls leer)
 function normalizeScoreEntry(obj) {
   if (!obj || typeof obj !== 'object') return null;
   if (obj.v !== 1) return null;
@@ -29,11 +38,12 @@ function normalizeScoreEntry(obj) {
   const j = (typeof obj.j === 'string') ? obj.j.replace(/[^\w .\-]/g, '').slice(0, 24) : '';
   const dRaw = (typeof obj.d === 'string') ? obj.d.trim() : '';
   const d = /^\d{4}-\d{2}-\d{2}$/.test(dRaw) ? dRaw : '';
-  return { v: 1, s: s, w: w, j: j, d: d };
+  const n = cleanPlayerName(obj.n);
+  return { v: 1, s: s, w: w, j: j, d: d, n: n };
 }
 
-function makeScoreEntry(score, wave, jet, date) {
-  return normalizeScoreEntry({ v: 1, s: score, w: wave, j: jet || '', d: date || '' });
+function makeScoreEntry(score, wave, jet, date, name) {
+  return normalizeScoreEntry({ v: 1, s: score, w: wave, j: jet || '', d: date || '', n: name || '' });
 }
 
 // Heutiges Datum als 'JJJJ-MM-TT' (lokale Zeit) — fuer neue Einträge

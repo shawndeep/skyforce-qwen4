@@ -85,6 +85,16 @@
               <div class="score-row"><span>Erreichte Welle</span><b id="go-wave">1</b></div>
               <div class="score-row"><span>Coins</span><b id="go-coins">0</b></div>
             </div>
+            <!-- Name fur den Bestenlisten-Eintrag (nur sichtbar, wenn der Run
+                 in den Top 10 landet); leer lassen = anonym (-) -->
+            <div class="go-name-row" id="go-name-row" style="display:none">
+              <label class="go-name-label" for="go-name">Name f&uuml;r die Bestenliste (max. 12 Zeichen)</label>
+              <input type="text" id="go-name" class="txt-input" maxlength="12"
+                     placeholder="Dein Name (leer = anonym)" autocomplete="off" spellcheck="false"
+                     aria-label="Name fuer die Bestenliste" />
+              <div id="go-name-status" class="txt-status" role="status"></div>
+            </div>
+            <button class="btn" id="btn-go-name-save" style="display:none">NAME SPEICHERN</button>
             <button class="btn primary" id="btn-retry">NOCHMAL</button>
             <button class="btn" id="btn-shop-go">UPGRADES</button>
             <button class="btn" id="btn-menu-go">Zum Menu</button>
@@ -109,9 +119,9 @@
           <div class="panel shop">
             <h2 class="title small">BESTENLISTE</h2>
             <div id="rec-list" class="records-list"><!-- wird per JS gef&uuml;llt --></div>
-            <input type="text" id="rec-import" class="records-import" placeholder="SF1-&hellip; Code einf&uuml;gen"
+            <input type="text" id="rec-import" class="txt-input" placeholder="SF1-&hellip; Code einf&uuml;gen"
                    autocomplete="off" spellcheck="false" aria-label="Score-Code zum Importieren" />
-            <div id="rec-status" class="records-status" role="status"></div>
+            <div id="rec-status" class="txt-status" role="status"></div>
             <button class="btn primary" id="btn-records-copy">CODE KOPIEREN</button>
             <button class="btn" id="btn-records-import">EINF&Uuml;GEN</button>
             <button class="btn" id="btn-records-close">ZUR&Uuml;CK</button>

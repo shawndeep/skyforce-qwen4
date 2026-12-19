@@ -96,6 +96,9 @@ class Game {
       // 'off' zaehlt als AN; frische Saves starten mit AN.
       commsOn: (typeof s.commsOn === 'boolean') ? s.commsOn
         : (typeof s.commsMode === 'string' ? s.commsMode !== 'off' : true),
+      // Letzter eingegebener Bestenlisten-Name (leer = noch nie welcher
+      // vergeben); wird beim naechsten Game-Over als Vorschlag vorbelegt
+      name: cleanPlayerName(s.name),
     };
   }
 
@@ -492,7 +495,7 @@ class Game {
     // da sie hier nicht hindurchlaufen.
     let rank = 0;
     if (this.score > 0) {
-      const entry = makeScoreEntry(this.score, this.director.wave, this.save.jet, todayStamp());
+      const entry = makeScoreEntry(this.score, this.director.wave, this.save.jet, todayStamp(), this.save.name);
       const res = insertScoreEntry(this.save.scores, entry);
       rank = res.rank;
     }

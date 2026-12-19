@@ -121,6 +121,10 @@ class UI {
       goRecordRow: document.getElementById('go-newrecord-row'),
       goRankRow: document.getElementById('go-rank-row'),
       goRank: document.getElementById('go-rank'),
+      goNameRow: document.getElementById('go-name-row'),
+      goName: document.getElementById('go-name'),
+      goNameStatus: document.getElementById('go-name-status'),
+      btnGoNameSave: document.getElementById('btn-go-name-save'),
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       recList: document.getElementById('rec-list'),
@@ -152,6 +156,11 @@ class UI {
     // Auswahl in der Bestenliste (Index in game.save.scores)
     this._recSelIndex = 0;
 
+    // Rang des letzten Game Overs in der Bestenliste (0 = nicht in den
+    // Top 10) — bestimmt, ob die Namens-Zeile angeboten wird und auf
+    // welchen Eintrag der Name angewendet wird
+    this._goRank = 0;
+
     this._bindButtons();
 
     // Import-Feld der Bestenliste: Enter importiert, Escape gibt den Fokus
@@ -161,6 +170,16 @@ class UI {
       this.el.recImport.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); this._importCode(); }
         else if (e.key === 'Escape') { e.preventDefault(); this.el.recImport.blur(); }
+      });
+    }
+
+    // Game-Over-Namensfeld: Enter speichert den Namen sofort (mit
+    // Statusmeldung), Escape gibt den Fokus frei. Die globale
+    // Tastatursteuerung (input.js) laesst Text-Felder in Ruhe.
+    if (this.el.goName) {
+      this.el.goName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this._saveGoName(false); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.el.goName.blur(); }
       });
     }
 
@@ -187,18 +206,21 @@ class UI {
       });
     };
     on('btn-start', () => g.startRun());
-    on('btn-retry', () => g.startRun());
+    // Verlassen des Game-Over-Screens: Namen still speichern, damit die
+    // Eintragung nicht verloren geht (leer = Name bleibt leer/anonym)
+    on('btn-retry', () => { this._flushGoName(); g.startRun(); });
     on('btn-shop-menu', () => g.openShop('menu'));
     on('btn-records-menu', () => g.openRecords());
     on('btn-shop-pause', () => g.openShop('pause'));
-    on('btn-shop-go', () => g.openShop('gameover'));
+    on('btn-shop-go', () => { this._flushGoName(); g.openShop('gameover'); });
     on('btn-shop-close', () => g.closeShop());
     on('btn-records-copy', () => this._copyEntryCode(this._recSelIndex));
     on('btn-records-import', () => this._importCode());
     on('btn-records-close', () => g.closeRecords());
     on('btn-resume', () => g.resume());
     on('btn-quit', () => g.quitToMenu());
-    on('btn-menu-go', () => g.quitToMenu());
+    on('btn-menu-go', () => { this._flushGoName(); g.quitToMenu(); });
+    on('btn-go-name-save', () => this._saveGoName(false));
     on('btn-mute', () => g.toggleMute());
     on('btn-mute-menu', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
@@ -258,7 +280,62 @@ class UI {
         this.el.goRank.textContent = rank ? '#' + rank : '';
       }
     }
+    // Namens-Eintragung: nur anbieten, wenn der Run in den Top 10 kommt.
+    // Vorbelegung = letzter verwendeter Name (save.name); leer uebernehmen
+    // ist erlaubt und faerbt den Eintrag anonym („—")
+    this._goRank = result.rank || 0;
+    const nameVisible = this._goRank > 0;
+    if (this.el.goNameRow) this.el.goNameRow.style.display = nameVisible ? '' : 'none';
+    if (this.el.btnGoNameSave) this.el.btnGoNameSave.style.display = nameVisible ? '' : 'none';
+    if (this.el.goName) this.el.goName.value = (this.game.save && this.game.save.name) || '';
+    this._goNameStatus('', null);
     this.showScreen('gameover');
+    // Namensfeld direkt fokussieren, damit sofort getippt werden kann
+    if (nameVisible && this.el.goName) {
+      try { this.el.goName.focus(); } catch (e) { /* Fokus ist nur Komfort */ }
+    }
+  }
+
+  /* ---------- Game-Over-Name (Bestenlisten-Eintrag) ---------- */
+  // Ist die Namens-Zeile gerade sichtbar (Rank > 0 und Elemente da)?
+  _goNameVisible() {
+    return !!(this._goRank > 0 && this.el.goNameRow &&
+      this.el.goNameRow.style.display !== 'none');
+  }
+
+  // Statuszeile unter dem Namensfeld (gruen = ok / gelb = Warnung)
+  _goNameStatus(msg, kind) {
+    const el = this.el.goNameStatus;
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('ok', kind === 'ok');
+    el.classList.toggle('warn', kind === 'warn');
+  }
+
+  // Namen fuer den Eintrag auf aktuellem Rang eintragen und speichern.
+  // Der Eintrag waehrend Game Over stabil (die Liste aendert sich hier
+  // nicht), daher gezieltes Update an Index rank-1 statt Re-Sortierung.
+  // still = true: ohne Statusmeldung (beim Verlassen des Screens).
+  // Leerer Name bleibt zulaessig — der Eintrag ist dann anonym („—").
+  _saveGoName(still) {
+    if (!this._goNameVisible()) return;
+    const scores = (this.game.save && this.game.save.scores) || [];
+    const e = scores[this._goRank - 1];
+    if (!e) return;
+    const name = cleanPlayerName(this.el.goName ? this.el.goName.value : '');
+    e.n = name;
+    // Letzten Namen merken — kuenftige Einträge bekommen ihn vorbelegt
+    this.game.save.name = name;
+    Storage.set(CONFIG.SAVE_KEY, this.game.save);
+    if (!still) {
+      this._goNameStatus(name ? 'Name gespeichert — danke!' : 'Gespeichert (anonym).', 'ok');
+    }
+  }
+
+  // Stilles Speichern, wenn der Game-Over-Screen verlassen wird
+  // (NOCHMAL / UPGRADES / Zum Menu) — die Eintragung geht nicht verloren
+  _flushGoName() {
+    if (this._goNameVisible()) this._saveGoName(true);
   }
 
   // Label der Ton-Buttons (Hauptmenü + Pause)
@@ -306,7 +383,11 @@ class UI {
     let ids = [];
     if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
-    else if (this._navScreen === 'gameover') ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
+    else if (this._navScreen === 'gameover') {
+      ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
+      // „Name speichern" nur navigierbar, solange die Namens-Zeile sichtbar ist
+      if (this._goNameVisible()) ids.unshift('btn-go-name-save');
+    }
     else if (this._navScreen === 'records') ids = ['btn-records-copy', 'btn-records-import', 'btn-records-close'];
     let items;
     if (ids.length) {
@@ -474,31 +555,41 @@ class UI {
       row.className = 'rec-row';
       if (i === 0) row.classList.add('top');
 
+      // Zeile 1: Rang + Name + Score
+      const main = document.createElement('div');
+      main.className = 'rec-main';
+
       const rank = document.createElement('div');
       rank.className = 'rec-rank';
       rank.textContent = '#' + (i + 1);
+
+      const name = document.createElement('div');
+      name.className = 'rec-name';
+      name.textContent = e.n || '—';
+      if (e.n) name.title = e.n;   // langer Name: vollstaendig als Tooltip
 
       const score = document.createElement('div');
       score.className = 'rec-score';
       score.textContent = formatScore(e.s);
 
-      const wave = document.createElement('div');
-      wave.className = 'rec-wave';
-      wave.textContent = e.w ? 'Welle ' + e.w : '—';
+      // Zeile 2: Meta — Welle · Jet · Datum (fehlende Teile entfallen,
+      // ist alles leer bleibt nur „unbekannt" uebrig)
+      const meta = document.createElement('div');
+      meta.className = 'rec-meta';
+      const parts = [];
+      if (e.w) parts.push('Welle ' + e.w);
+      if (e.j) {
+        const skin = getJetSkin(e.j);
+        if (skin && skin.name) parts.push(skin.name);
+      }
+      if (e.d) parts.push(e.d);
+      meta.textContent = parts.length ? parts.join(' · ') : 'unbekannt';
 
-      const jet = document.createElement('div');
-      jet.className = 'rec-jet';
-      jet.textContent = this._recJetName(e);
-
-      const date = document.createElement('div');
-      date.className = 'rec-date';
-      date.textContent = e.d || '—';
-
-      row.appendChild(rank);
-      row.appendChild(score);
-      row.appendChild(wave);
-      row.appendChild(jet);
-      row.appendChild(date);
+      main.appendChild(rank);
+      main.appendChild(name);
+      main.appendChild(score);
+      row.appendChild(main);
+      row.appendChild(meta);
       row.addEventListener('click', () => {
         this._recSelIndex = i;
         this._paintRecSel();
@@ -507,13 +598,6 @@ class UI {
       list.appendChild(row);
     }
     this._paintRecSel();
-  }
-
-  // Anzeigename des Jets eines Eintrags (leere/Unbekannt-ID → „—")
-  _recJetName(e) {
-    if (!e.j) return '—';
-    const skin = getJetSkin(e.j);
-    return (skin && skin.name) ? skin.name : '—';
   }
 
   _paintRecSel() {

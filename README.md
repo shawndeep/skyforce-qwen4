@@ -47,7 +47,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
   - **Funk:** komplett synthetisiert (keine Samples), handfunk-typisch: PTT-Klick, Squelch-Tails, hoehrbares Kanalrauschen, enge nasale Blips mit Pitch-Wackeln
 - **5 wählbare Jets** mit animierter Vorschau im Hauptmenü: *Wildkatze* (Standard), *Falke*, *Nachtschatten*, *Medi*, *Donnerschlag*) — reine Optik, die Spielmechanik ist bei allen identisch
 - **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik, Ansagen-Modus und Jet überleben Sitzungen (`localStorage`)
-- **Lokale Bestenliste** (Top 10) mit teilbaren Score-Codes (`SF1-…`): jeden Run exportieren, in der Liste einreihen und wieder importieren — komplett lokal im `localStorage`, kein Server
+- **Lokale Bestenliste** (Top 10) mit teilbaren Score-Codes (`SF1-…`): jeden Run exportieren, in der Liste einreihen und wieder importieren — beim Game-Over darf ein Name (max. 12 Zeichen) eingetragen werden; alles komplett lokal im `localStorage`, kein Server
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
 ## Technik
