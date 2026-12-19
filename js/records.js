@@ -1,14 +1,12 @@
 'use strict';
 /* ============================================================
-   records.js — lokale Bestenliste (Top 10) + Score-Codes
+   records.js — lokale Bestenliste (Top 10)
    Reine Datenlogik, kein DOM. Gespeichert wird die Liste im
-   Save-Objekt unter `scores`; jeder Eintrag ist als teilbarer
-   Score-Code (Praefix SF1- + base64url-JSON) exportierbar.
+   Save-Objekt unter `scores`.
    Wird direkt nach config.js geladen (braucht nur dortige Utils).
    ============================================================ */
 
 const RECORDS_MAX = 10;          // maximale Listen-Laenge
-const SCORE_CODE_PREFIX = 'SF1-'; // erkennbares Format-Kennzeichen
 const NAME_MAX = 12;             // max. Laenge des Spielernamens
 
 /* ---------- Einträge ---------- */
@@ -22,7 +20,7 @@ function cleanPlayerName(name) {
 
 // Ein Eintrag hat die Form { v: 1, s: Score, w: Welle, j: Jet-ID, d: 'JJJJ-MM-TT', n: Name }
 // (d ist bei migrierten Alt-Saves leer und wird als „—" gerendert;
-//  n fehlt bei alten Eintraegen/Codes und ist dann ebenfalls leer)
+//  n fehlt bei alten Eintraegen und ist dann ebenfalls leer)
 function normalizeScoreEntry(obj) {
   if (!obj || typeof obj !== 'object') return null;
   if (obj.v !== 1) return null;
@@ -31,7 +29,7 @@ function normalizeScoreEntry(obj) {
   const s = Math.floor(sNum);
   const wNum = (typeof obj.w === 'number' || typeof obj.w === 'string') ? Number(obj.w) : 0;
   const w = (isFinite(wNum) && wNum >= 0) ? Math.floor(wNum) : 0;
-  // Jet-ID und Datum nur defensive bereinigen (importierte Codes koennen
+  // Jet-ID und Datum nur defensive bereinigen (beschaedigte Saves koennen
   // beliebigen Muell enthalten) — unbekannte Felder bleiben erhalten.
   // Das Datum wird nur als vollstaendiges ISO-Datum uebernommen, sonst leer
   // (wird als „—" gerendert; fehlende Datumseingaben verlieren Gleichstaende)
@@ -89,50 +87,4 @@ function insertScoreEntry(list, entry) {
   while (list.length > RECORDS_MAX) list.pop();
   const rank = pos + 1;
   return { rank: (rank <= RECORDS_MAX) ? rank : 0, inserted: rank <= RECORDS_MAX, dup: false };
-}
-
-/* ---------- Score-Codes (base64url, UTF-8-sicher) ---------- */
-
-function _bytesToB64url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  // split/join statt /\//g: der Strukturcheck (check.js) versteht
-  // Regex-Literale mit doppeltem Schrägstrich nicht
-  return btoa(bin).replace(/\+/g, '-').split('/').join('_').replace(/=+$/, '');
-}
-
-function _b64urlToString(b64) {
-  let s = b64.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  const bin = atob(s);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder('utf-8').decode(bytes);
-}
-
-// Ein Eintrag -> teilbarer Code, z. B. 'SF1-eyJ2IjoxLCJzIjo...'
-function makeScoreCode(entry) {
-  const e = normalizeScoreEntry(entry);
-  if (!e) return '';
-  return SCORE_CODE_PREFIX + _bytesToB64url(JSON.stringify(e));
-}
-
-// Code -> Eintrag (null bei ungültigem Format). Prefix case-insensitiv,
-// Whitespace wird ignoriert; ohne Prefix wird ebenfalls versucht.
-function parseScoreCode(code) {
-  if (typeof code !== 'string') return null;
-  let s = code.trim();
-  if (s.slice(0, SCORE_CODE_PREFIX.length).toUpperCase() === SCORE_CODE_PREFIX) {
-    s = s.slice(SCORE_CODE_PREFIX.length);
-  }
-  s = s.replace(/\s+/g, '');
-  if (!s) return null;
-  let obj;
-  try {
-    obj = JSON.parse(_b64urlToString(s));
-  } catch (err) {
-    return null;
-  }
-  return normalizeScoreEntry(obj);
 }

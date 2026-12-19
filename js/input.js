@@ -37,9 +37,9 @@ class Input {
     ]);
 
     window.addEventListener('keydown', (e) => {
-      // Text-Felder (Score-Code-Import) in Ruhe lassen: kein preventDefault,
+      // Text-Felder (Namensfeld im Game-Over) in Ruhe lassen: kein preventDefault,
       // keine Edge-Aktion, kein Tasten-Tracking — das Feld hat eigene
-      // Tastatur-Logik (Enter = Importieren, Escape = Fokus weg)
+      // Tastatur-Logik (Enter = Namen speichern, Escape = Fokus weg)
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (prevent.has(e.code)) e.preventDefault();

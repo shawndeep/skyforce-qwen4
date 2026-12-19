@@ -395,7 +395,7 @@ html, body {
 
 .shop-hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
 
-/* ---------- Bestenliste (lokale Top 10 + Score-Codes) ---------- */
+/* ---------- Bestenliste (lokale Top 10) ---------- */
 .records-list {
   text-align: left;
   margin-bottom: 10px;
@@ -408,17 +408,6 @@ html, body {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 10px;
-  cursor: pointer;            /* Klick auf eine Zeile kopiert deren Code */
-}
-.rec-row:hover {
-  background: rgba(53, 224, 255, 0.08);
-  border-color: rgba(53, 224, 255, 0.35);
-}
-/* Ausgewählte Zeile = Ziel des KOPIEREN-Buttons (gleiche Optik wie im Shop) */
-.rec-row.sel {
-  border-color: rgba(53, 224, 255, 0.65);
-  background: rgba(53, 224, 255, 0.10);
-  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.25);
 }
 .rec-row.top { border-color: rgba(255, 210, 63, 0.35); }
 .rec-row.top .rec-rank { color: var(--accent-3); }

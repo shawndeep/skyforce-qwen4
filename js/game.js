@@ -269,8 +269,6 @@ class Game {
   openRecords() {
     this.state = 'records';
     this.ui.renderRecords();
-    // Alten Import-Kram aus einer frueheren Sitzung herausraeumen
-    if (this.ui.el.recImport) this.ui.el.recImport.value = '';
     this.ui._recStatus('');
     this.ui.showScreen('records');
   }

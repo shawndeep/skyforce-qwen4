@@ -128,7 +128,6 @@ class UI {
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       recList: document.getElementById('rec-list'),
-      recImport: document.getElementById('rec-import'),
       recStatus: document.getElementById('rec-status'),
       btnRecClear: document.getElementById('btn-records-clear'),
       btnMute: document.getElementById('btn-mute'),
@@ -154,9 +153,6 @@ class UI {
     this._navItems = [];
     this._navFocus = -1;
 
-    // Auswahl in der Bestenliste (Index in game.save.scores)
-    this._recSelIndex = 0;
-
     // Loesch-Bestaetigung der Bestenliste: nach dem ersten Klick auf
     // "BESTENLISTE LOESCHEN" ist der Button "scharfgeschaltet" (armed) und
     // loescht erst der zweite Klick; _recClearTimer nimmt das nach 5 s zurueck
@@ -169,16 +165,6 @@ class UI {
     this._goRank = 0;
 
     this._bindButtons();
-
-    // Import-Feld der Bestenliste: Enter importiert, Escape gibt den Fokus
-    // frei. Die globale Tastatursteuerung (input.js) lässt Text-Felder in
-    // Ruhe, hier deshalb keine Doppelbehandlung möglich.
-    if (this.el.recImport) {
-      this.el.recImport.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); this._importCode(); }
-        else if (e.key === 'Escape') { e.preventDefault(); this.el.recImport.blur(); }
-      });
-    }
 
     // Game-Over-Namensfeld: Enter speichert den Namen sofort (mit
     // Statusmeldung), Escape gibt den Fokus frei. Die globale
@@ -221,8 +207,6 @@ class UI {
     on('btn-shop-pause', () => g.openShop('pause'));
     on('btn-shop-go', () => { this._flushGoName(); g.openShop('gameover'); });
     on('btn-shop-close', () => g.closeShop());
-    on('btn-records-copy', () => this._copyEntryCode(this._recSelIndex));
-    on('btn-records-import', () => this._importCode());
     on('btn-records-clear', () => this._clearRecords());
     on('btn-records-close', () => g.closeRecords());
     on('btn-resume', () => g.resume());
@@ -396,7 +380,7 @@ class UI {
       // „Name speichern" nur navigierbar, solange die Namens-Zeile sichtbar ist
       if (this._goNameVisible()) ids.unshift('btn-go-name-save');
     }
-    else if (this._navScreen === 'records') ids = ['btn-records-copy', 'btn-records-import', 'btn-records-clear', 'btn-records-close'];
+    else if (this._navScreen === 'records') ids = ['btn-records-clear', 'btn-records-close'];
     let items;
     if (ids.length) {
       items = ids.map((id) => document.getElementById(id)).filter(Boolean);
@@ -537,9 +521,9 @@ class UI {
     this._paintNavFocus();
   }
 
-  /* ---------- Bestenliste (lokale Top 10 + Score-Codes) ---------- */
-  // Zeilen neu aufbauen. Klick auf eine Zeile wählt sie aus und kopiert
-  // sofort deren Score-Code; der KOPIEREN-Button arbeitet auf der Auswahl.
+  /* ---------- Bestenliste (lokale Top 10) ---------- */
+  // Zeilen neu aufbauen — reine Anzeige, die Liste wird nur im Spiel
+  // selbst befuellt (Game-Over) oder wieder geloescht
   renderRecords() {
     // Beim (Neu-)Aufbauen der Liste auch den Loesch-Button in den
     // Ruhezustand versetzen — deckt openRecords() mit ab
@@ -554,11 +538,8 @@ class UI {
       empty.className = 'rec-empty';
       empty.textContent = 'Noch keine Einträge — spiel eine Runde!';
       list.appendChild(empty);
-      this._recSelIndex = 0;
       return;
     }
-    if (this._recSelIndex >= scores.length) this._recSelIndex = scores.length - 1;
-    if (this._recSelIndex < 0) this._recSelIndex = 0;
 
     for (let i = 0; i < scores.length; i++) {
       const e = scores[i];
@@ -601,72 +582,7 @@ class UI {
       main.appendChild(score);
       row.appendChild(main);
       row.appendChild(meta);
-      row.addEventListener('click', () => {
-        this._recSelIndex = i;
-        this._paintRecSel();
-        this._copyEntryCode(i);
-      });
       list.appendChild(row);
-    }
-    this._paintRecSel();
-  }
-
-  _paintRecSel() {
-    const list = this.el.recList;
-    if (!list) return;
-    const rows = list.querySelectorAll('.rec-row');
-    for (let i = 0; i < rows.length; i++) {
-      rows[i].classList.toggle('sel', i === this._recSelIndex);
-    }
-  }
-
-  // Score-Code des Eintrags in die Zwischenablage kopieren
-  _copyEntryCode(index) {
-    const scores = (this.game.save && this.game.save.scores) || [];
-    let i = (typeof index === 'number' && index >= 0 && index < scores.length) ? index : 0;
-    const e = scores[i];
-    if (!e) {
-      this._recStatus('Kein Eintrag zum Kopieren.', 'warn');
-      return;
-    }
-    const code = makeScoreCode(e);
-    this._recSelIndex = i;
-    this._paintRecSel();
-    if (copyTextToClipboard(code)) {
-      this._recStatus('Code für Platz #' + (i + 1) + ' kopiert.', 'ok');
-    } else {
-      // Fallback auch bei Blockern: Code sichtbar machen (Zum-Kopieren per Hand)
-      this._recStatus('Automatisches Kopieren blockiert — Code: ' + code, 'warn');
-    }
-  }
-
-  // Code aus dem Eingabefeld importieren, einreihen, speichern
-  _importCode() {
-    const inp = this.el.recImport;
-    if (!inp) return;
-    const raw = (inp.value || '').trim();
-    if (!raw) {
-      this._recStatus('Bitte zuerst einen Code einfügen.', 'warn');
-      return;
-    }
-    const entry = parseScoreCode(raw);
-    if (!entry) {
-      this._recStatus('Code ungültig — erwartet wird das Format SF1-…', 'warn');
-      return;
-    }
-    const res = insertScoreEntry(this.game.save.scores, entry);
-    // Importierte Einträge heben den persönlichen Highscore nicht an —
-    // nur die eigene Liste wird gespeichert
-    Storage.set(CONFIG.SAVE_KEY, this.game.save);
-    inp.value = '';
-    this._recSelIndex = res.inserted ? (res.rank - 1) : 0;
-    this.renderRecords();
-    if (res.dup) {
-      this._recStatus('Dieser Code ist bereits in der Liste (Platz #' + res.rank + ').', 'ok');
-    } else if (res.inserted) {
-      this._recStatus('Importiert — Platz #' + res.rank + '.', 'ok');
-    } else {
-      this._recStatus('Nicht in den Top 10 — Score zu niedrig.', 'warn');
     }
   }
 
@@ -699,7 +615,6 @@ class UI {
     save.scores = [];
     save.hiscore = 0;
     Storage.set(CONFIG.SAVE_KEY, save);
-    this._recSelIndex = 0;
     this._disarmClearBtn();
     this.renderRecords();
     this._recStatus('Bestenliste und Highscore gelöscht.', 'ok');
@@ -722,31 +637,5 @@ class UI {
     el.textContent = msg || '';
     el.classList.toggle('ok', kind === 'ok');
     el.classList.toggle('warn', kind === 'warn');
-  }
-}
-
-/* Text in die Zwischenablage kopieren. Versucht die moderne Clipboard-API
-   und faellt auf execCommand('copy') zurueck — letzteres funktioniert auch
-   per file:// ohne Clipboard-Berechtigung. Rueckgabe: true = kopiert. */
-function copyTextToClipboard(text) {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (e) { /* faellt unten auf execCommand zurueck */ }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) {
-    return false;
   }
 }
