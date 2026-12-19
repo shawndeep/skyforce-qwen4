@@ -23,8 +23,8 @@
 <h1><span class="sub">Items &amp; Power-Ups</span></h1>
 <p class="hint">
   Pro geschlagenem Gegner fallen 55 % M&uuml;nzen und mit 16 % eine Crate &mdash; aufgeteilt in
-  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Kampfflugzeug- und
-  Laser-Pickup sind eigene, unabhängige Würfe mit jeweils 3 % Chance.
+  45 % Waffen-Upgrade, 30 % Extra-Leben und 25 % Bombe. Kampfflugzeug-, Laser-
+  und Schild-Pickup sind eigene, unabhängige Würfe mit jeweils 3 % Chance.
   Innerhalb des Magnetradius
   (46 px, +30 px pro Magnet-Stufe) fliegen alle Items mit 420 px/s automatisch zum Jet.
   Boss-Gegner regnen sieben M&uuml;nzen und lassen garantiert ein Waffen-Upgrade fallen.
@@ -187,6 +187,54 @@ function drawLaserPickup(ctx, r, t) {
   ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
   ctx.restore();
 }
+function drawShieldPickup(ctx, r, t) {
+  ctx.translate(0, Math.sin(t * 4) * 3);
+  glowCircle(ctx, 0, 0, r * 2.2, '#40e0d0', 0.35);
+  const pulse = 0.7 + 0.3 * Math.sin(t * 6);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  // 1) Vorglühen: dicker, transparenter Umrissstrich (additiv)
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = '#40e0d0';
+  ctx.globalAlpha = 0.3 * pulse;
+  ctx.lineWidth = r * 0.34;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.62, -r * 0.55);
+  ctx.quadraticCurveTo(0, -r * 0.78, r * 0.62, -r * 0.55);
+  ctx.lineTo(r * 0.62, r * 0.05);
+  ctx.quadraticCurveTo(r * 0.55, r * 0.6, 0, r * 0.88);
+  ctx.quadraticCurveTo(-r * 0.55, r * 0.6, -r * 0.62, r * 0.05);
+  ctx.closePath();
+  ctx.stroke();
+  // 2) Gefülltes Schild: dunkles Türkis, heller Rahmen
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#0a3330';
+  ctx.strokeStyle = '#40e0d0'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.62, -r * 0.55);
+  ctx.quadraticCurveTo(0, -r * 0.78, r * 0.62, -r * 0.55);
+  ctx.lineTo(r * 0.62, r * 0.05);
+  ctx.quadraticCurveTo(r * 0.55, r * 0.6, 0, r * 0.88);
+  ctx.quadraticCurveTo(-r * 0.55, r * 0.6, -r * 0.62, r * 0.05);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // 3) Innere Kontur + pulsierender Kern
+  ctx.globalAlpha = 0.45 + 0.4 * pulse;
+  ctx.strokeStyle = '#40e0d0'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.38, -r * 0.32);
+  ctx.quadraticCurveTo(0, -r * 0.48, r * 0.38, -r * 0.32);
+  ctx.lineTo(r * 0.38, r * 0.02);
+  ctx.quadraticCurveTo(r * 0.33, r * 0.4, 0, r * 0.6);
+  ctx.quadraticCurveTo(-r * 0.33, r * 0.4, -r * 0.38, r * 0.02);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#9ffff4';
+  ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.13 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
+  ctx.restore();
+}
 
 /* ---- Meta-Shop-Upgrades (Icon wie im Shop, mit Glow + rotierendem Ring) ---- */
 function makeUpgradeDraw(icon, accentRgb) {
@@ -221,6 +269,8 @@ const BEUTE = [
     desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Ein zufälliger Freundes-Jet schließt sich deiner Formation an und schießt 1 Minute lang mit fester Stärke für dich mit (2 Salven, Basisschaden — unabhängig von deinen Upgrades). Aktiver Schild: Gegner und feindliche Kugeln ignorieren ihn komplett. Solange ein Wingman aktiv ist oder einer als Pickup fällt, droppt er nicht — die seltene Beute verpufft nie.' },
   { id: '⌁', name: 'Laserstrahl', r: 30, fn: drawLaserPickup,
     desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln feuert der Jet für 5 Sekunden eine dicke Lasersäule senkrecht aus der Bugspitze nach oben — jeder Gegner in ihrer Bahn wird sofort zerstört, selbst Schwere überstehen den Strahl nicht. Am Boss zieht der Laser durchschlagend HP ab — selbst wenn dessen Energieschild aktiv ist, durchschlägt er es. Solange der Laser aktiv ist oder als Pickup fällt, droppt er nicht.' },
+  { id: '🛡', name: 'Schutzschild', r: 30, fn: drawShieldPickup,
+    desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln umhüllt eine türkise Schutzblase für 5 Sekunden den Jet — unverwundbar gegen alles. Feindliche Kugeln prallen am Blasenrand radial ab (mit Abprall-Geräusch und Funkenfunkern), rammende Gegner entladen sich an der Blasenwand, und Body-Checks des Bosses tun nicht weh. Solange das Schild aktiv ist oder als Pickup fällt, droppt es nicht.' },
 ];
 const SHOP = [
   { id: '🔥', name: 'Feuerkraft', r: 30, fn: makeUpgradeDraw('🔥', '255,122,69'),

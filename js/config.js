@@ -55,6 +55,14 @@ const CONFIG = {
   LASER_HALF_W: 14,            // Halbbreite der Säule für die Trefferprüfung
   LASER_COLOR: '#49ff7d',      // Neon-Grün
 
+  // Schild-Pickup: ebenfalls ein eigener seltener Wurf — beim
+  // Einsammeln entsteht für SHIELD_DURATION Sekunden eine türkise
+  // Schutzblase: unverwundbar, feindliche Kugeln prallen ab
+  SHIELD_CHANCE: 0.03,         // 3 % pro besiegtem Gegner
+  SHIELD_DURATION: 5,          // s Aktivdauer nach dem Einsammeln
+  SHIELD_RADIUS_MUL: 2.6,      // Blasenradius = Spieler-Radius × Faktor
+  SHIELD_COLOR: '#40e0d0',     // Türkis
+
   // Punkte
   SCORE_COIN: 10,
   SCORE_BOSS_BONUS: 5000,

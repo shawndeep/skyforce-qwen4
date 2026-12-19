@@ -32,6 +32,8 @@ class Game {
     this.wingman = null;
     this.laserT = 0;        // Laser-Pickup: Restlaufzeit in Sekunden (0 = aus)
     this.laserAcc = 0;      // Akkumulator für die Schadens-Ticks
+    this.shieldT = 0;       // Schild-Pickup: Restlaufzeit in Sekunden (0 = aus)
+    this.shieldHitT = 0;    // Aufblitz-Timer bei Kugelkontakt ans Schild
     this.magnetRadius = CONFIG.MAGNET_BASE;
 
     this.score = 0;
@@ -166,6 +168,8 @@ class Game {
     this.wingman = null;
     this.laserT = 0;
     this.laserAcc = 0;
+    this.shieldT = 0;
+    this.shieldHitT = 0;
     this.shakeMag = 0;
     this.flashT = 0;
     this.bannerT = 0;
@@ -199,6 +203,8 @@ class Game {
     this.wingman = null;
     this.laserT = 0;
     this.laserAcc = 0;
+    this.shieldT = 0;
+    this.shieldHitT = 0;
     this.bannerT = 0;
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
@@ -472,6 +478,12 @@ class Game {
     if (!laserBusy && chance(CONFIG.LASER_CHANCE)) {
       this.pickups.push(new Pickup('laser', x, y));
     }
+    // Türkises Schild: ebenfalls ein eigener Wurf — kein zweiter, solange
+    // der Schild aktiv oder als Pickup am Boden liegt
+    const shieldBusy = this.shieldT > 0 || this.pickups.some(pk => pk.type === 'shield' && !pk.dead);
+    if (!shieldBusy && chance(CONFIG.SHIELD_CHANCE)) {
+      this.pickups.push(new Pickup('shield', x, y));
+    }
   }
 
   _applyPickup(pk) {
@@ -504,6 +516,8 @@ class Game {
       this._spawnWingman();
     } else if (pk.type === 'laser') {
       this._activateLaser();
+    } else if (pk.type === 'shield') {
+      this._activateShield();
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
   }
@@ -606,6 +620,103 @@ class Game {
     ctx.restore();
   }
 
+  // Türkises Schild-Pickup: Schutzblase um den Jet
+  _activateShield() {
+    this.shieldT = CONFIG.SHIELD_DURATION;
+    this.shieldHitT = 0;
+    this.banner('SCHUTZSCHILD', '5 Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
+    SoundFX.shieldOn();
+  }
+
+  // Aktive türkise Blase: feindliche Kugeln werden radial abgeprallt,
+  // rammende Gegner entladen sich an der Blasenwand
+  _shieldCollide() {
+    const p = this.player;
+    if (this.shieldT <= 0 || !p || p.dead) return;
+    const sr = p.r * CONFIG.SHIELD_RADIUS_MUL;
+    // 1) Kugeln: Kontakt am Blasenrand → reflektieren statt treffen
+    for (const b of this.bullets) {
+      if (b.friendly || b.dead) continue;
+      const dx = b.x - p.x, dy = b.y - p.y;
+      if (Math.abs(dx) > sr + b.r + 2 || Math.abs(dy) > sr + b.r + 2) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > sr + b.r) continue;
+      let nx, ny;
+      if (d < 0.001) { nx = 0; ny = -1; } else { nx = dx / d; ny = dy / d; }
+      // Spiegelung des Wegvektors an der Oberflächennormalen
+      const dot = b.vx * nx + b.vy * ny;
+      b.vx -= 2 * dot * nx;
+      b.vy -= 2 * dot * ny;
+      b.x = p.x + nx * (sr + b.r + 2);
+      b.y = p.y + ny * (sr + b.r + 2);
+      b.life = Math.max(b.life, 0.5);   // Restlaufzeit statt Sofort-Tod
+      SoundFX.deflect();
+      this.shieldHitT = 0.12;
+      for (let i = 0; i < 4; i++) {
+        const a = Math.atan2(ny, nx) + rand(-0.6, 0.6);
+        this.particles.emit(b.x, b.y, {
+          angle: a, speed: rand(90, 190),
+          life: rand(0.15, 0.35), size: rand(1, 2.2),
+          color: '#9ffff4', drag: 0.9,
+        });
+      }
+    }
+    // 2) Rammende Gegner: Explosion an der Blasenwand (kein Body-Check-Schaden)
+    for (const e of this.enemies) {
+      if (e.dead || e.entering) continue;
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const rr = sr + e.r;
+      if (dx * dx + dy * dy > rr * rr) continue;
+      this.hitEnemy(e, 999, true);
+    }
+    // 3) Boss-Kontakt: damage() ist über das Schild geschützt — nichts zu tun
+  }
+
+  // Türkise Schutzblase um den Jet — schließt wie eine gläserne Blase
+  _drawShield(ctx) {
+    const p = this.player;
+    if (!p || p.dead) return;
+    const R = p.r * CONFIG.SHIELD_RADIUS_MUL;
+    // Kurzes Ein-/Ausblenden an den Rändern der Laufzeit
+    const fade = Math.min(1, this.shieldT * 2.5, (CONFIG.SHIELD_DURATION - this.shieldT) * 2.5);
+    const hit = Math.max(0, this.shieldHitT);      // Aufblitzen bei Kugelkontakt
+    const t = p.t;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 1) Gläserner Innenraum
+    glowCircle(ctx, p.x, p.y, R, '#40e0d0', (0.10 + 0.20 * hit) * fade);
+    // 2) Doppelter Haupt-+ Innenring mit rotierendem Deckungs-Faden
+    ctx.globalAlpha = (0.55 + 0.2 * Math.sin(t * 9) + 0.25 * hit) * fade;
+    ctx.strokeStyle = '#40e0d0';
+    ctx.lineWidth = 2 + hit * 2.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R * (0.97 + 0.03 * Math.sin(t * 12)), 0, TAU); ctx.stroke();
+    ctx.globalAlpha *= 0.5;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 11]);
+    ctx.lineDashOffset = -t * 26;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.86, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    // 3) Sechs Eck-Nerven — rotierend, bis es trifft
+    ctx.globalAlpha = (0.28 + 0.35 * hit) * fade;
+    ctx.strokeStyle = '#9ffff4';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const a = t * 1.6 + i * TAU / 6;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(a) * R * 0.30, p.y + Math.sin(a) * R * 0.30);
+      ctx.lineTo(p.x + Math.cos(a) * R * 0.92, p.y + Math.sin(a) * R * 0.92);
+      ctx.stroke();
+    }
+    // 4) Wandernde Glanzbögen
+    ctx.globalAlpha = (0.5 + 0.3 * Math.sin(t * 5)) * fade;
+    ctx.strokeStyle = '#c8fff8';
+    ctx.lineWidth = 2.5;
+    const sweep = t * 2.4;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.0, sweep, sweep + 0.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.0, sweep + Math.PI, sweep + Math.PI + 0.55); ctx.stroke();
+    ctx.restore();
+  }
+
   /* ---------- Loop ---------- */
   _frame(t) {
     requestAnimationFrame(this._frame);
@@ -645,6 +756,8 @@ class Game {
     }
     if (this.wingman) this.wingman.update(dt, this);
     if (this.laserT > 0 && this.player && !this.player.dead) this._updateLaser(dt);
+    if (this.shieldT > 0) this.shieldT = Math.max(0, this.shieldT - dt);
+    if (this.shieldHitT > 0) this.shieldHitT = Math.max(0, this.shieldHitT - dt);
 
     this.director.update(dt);
 
@@ -726,6 +839,9 @@ class Game {
     if (!p || p.dead) return;
     const pInv = p.invuln <= 0;
 
+    // Aktive türkise Blase: Kugeln abprallen, Ramm-Gegner entladen sich
+    this._shieldCollide();
+
     // feindliche Kugeln vs. Spieler
     if (pInv) {
       for (let i = 0; i < bullets.length; i++) {
@@ -739,8 +855,8 @@ class Game {
       }
     }
 
-    // Gegner-Körper vs. Spieler (Ramm-Schaden)
-    if (p.invuln <= 0) {
+    // Gegner-Körper vs. Spieler (Ramm-Schaden) — türkise Blase frisst den Kontakt
+    if (this.shieldT <= 0 && p.invuln <= 0) {
       for (let j = 0; j < enemies.length; j++) {
         const e = enemies[j];
         if (e.dead) continue;
@@ -786,6 +902,8 @@ class Game {
     // Laserstrahl brennt über Gegnern/Boss, hinter Jet & Partikel
     if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaser(ctx);
     if (this.player && this.state !== 'menu') this.player.draw(ctx);
+    // Türkise Schildblase schließt wie eine Blase um den Jet
+    if (this.shieldT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawShield(ctx);
     for (let i = 0; i < this.bullets.length; i++) this.bullets[i].draw(ctx);
     this.particles.draw(ctx);
     ctx.restore();
@@ -872,6 +990,23 @@ class Game {
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(bx + 2, byy - 5); ctx.lineTo(bx + 5, byy - 9); ctx.stroke();
       }
+    }
+
+    // --- Schild-Timer (unten Mitte, gestapelt über Laser & Wingman) ---
+    if (this.shieldT > 0 && this.state !== 'menu') {
+      const sfrac = this.shieldT / CONFIG.SHIELD_DURATION;
+      const sbx = CONFIG.W / 2 - 64;
+      const sby = CONFIG.H - 58;
+      ctx.save();
+      ctx.fillStyle = 'rgba(64,224,208,0.14)';
+      ctx.fillRect(sbx - 1, sby - 1, 130, 8);
+      ctx.fillStyle = CONFIG.SHIELD_COLOR;
+      ctx.fillRect(sbx, sby, 128 * sfrac, 6);
+      ctx.fillStyle = CONFIG.SHIELD_COLOR;
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SCHILD ' + Math.ceil(this.shieldT) + 's', CONFIG.W / 2, sby - 5);
+      ctx.restore();
     }
 
     // --- Laser-Timer (unten Mitte, gestapelt über dem Wingman-Balken) ---

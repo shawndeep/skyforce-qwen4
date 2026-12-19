@@ -266,6 +266,7 @@ class Player {
 
   damage(amount, game) {
     if (this.invuln > 0 || this.dead) return;
+    if (game.shieldT > 0) return;   // türkises Schild: kein Schaden schlägt durch
     this.hp -= amount;
     this.invuln = 0.7;
     SoundFX.hit();
@@ -2030,7 +2031,7 @@ class Boss {
 /* ============================================================
    PICKUP  (coin / weapon / health / bomb / wingman)
    ============================================================ */
-const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d', wingman: '#ffd23f', laser: CONFIG.LASER_COLOR };
+const PICKUP_COLORS = { coin: '#ffd23f', weapon: '#35e0ff', health: '#49f7a1', bomb: '#ff9d5d', wingman: '#ffd23f', laser: CONFIG.LASER_COLOR, shield: CONFIG.SHIELD_COLOR };
 
 class Pickup {
   constructor(type, x, y) {
@@ -2154,6 +2155,53 @@ class Pickup {
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#eafff0';
       ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
+      ctx.restore();
+    } else if (this.type === 'shield') {
+      // Türkises Schild-Symbol: Wappenform mit innerer Kontur und
+      // pulsierendem Kern — Vorglühen über additiven Umrissstrich
+      const pulse = 0.7 + 0.3 * Math.sin(this.t * 6);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      // 1) Vorglühen: dicker, transparenter Umrissstrich (additiv)
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = this.color;
+      ctx.globalAlpha = 0.3 * pulse;
+      ctx.lineWidth = r * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.62, -r * 0.55);
+      ctx.quadraticCurveTo(0, -r * 0.78, r * 0.62, -r * 0.55);
+      ctx.lineTo(r * 0.62, r * 0.05);
+      ctx.quadraticCurveTo(r * 0.55, r * 0.6, 0, r * 0.88);
+      ctx.quadraticCurveTo(-r * 0.55, r * 0.6, -r * 0.62, r * 0.05);
+      ctx.closePath();
+      ctx.stroke();
+      // 2) Gefülltes Schild: dunkles Türkis, heller Rahmen
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#0a3330';
+      ctx.strokeStyle = this.color; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.62, -r * 0.55);
+      ctx.quadraticCurveTo(0, -r * 0.78, r * 0.62, -r * 0.55);
+      ctx.lineTo(r * 0.62, r * 0.05);
+      ctx.quadraticCurveTo(r * 0.55, r * 0.6, 0, r * 0.88);
+      ctx.quadraticCurveTo(-r * 0.55, r * 0.6, -r * 0.62, r * 0.05);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // 3) Innere Kontur + pulsierender Kern
+      ctx.globalAlpha = 0.45 + 0.4 * pulse;
+      ctx.strokeStyle = this.color; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.38, -r * 0.32);
+      ctx.quadraticCurveTo(0, -r * 0.48, r * 0.38, -r * 0.32);
+      ctx.lineTo(r * 0.38, r * 0.02);
+      ctx.quadraticCurveTo(r * 0.33, r * 0.4, 0, r * 0.6);
+      ctx.quadraticCurveTo(-r * 0.33, r * 0.4, -r * 0.38, r * 0.02);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#9ffff4';
+      ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.13 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
       ctx.restore();
     } else { // bomb
       ctx.fillStyle = '#241a06';

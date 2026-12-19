@@ -1246,6 +1246,15 @@ class Sound {
     this._noise({ filterType: 'highpass', filterFreq: 900, filterTo: 3600, dur: 0.35, gain: 0.05, time: t0 + 0.05 });
   }
 
+  shieldOn() { // Spieler-Schild: doppelter Aufwärts-Chime + Schimmer
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._tone({ type: 'sine', freq: 440, slideTo: 660, dur: 0.18, gain: 0.11, time: t0 });
+    this._tone({ type: 'sine', freq: 660, slideTo: 990, dur: 0.22, gain: 0.11, time: t0 + 0.12 });
+    this._tone({ type: 'triangle', freq: 1320, slideTo: 1760, dur: 0.3, gain: 0.05, time: t0 + 0.2 });
+    this._noise({ filterType: 'highpass', filterFreq: 2400, filterTo: 5200, dur: 0.4, gain: 0.035, time: t0 + 0.05 });
+  }
+
   deflect() {   // Schuss prallt vom Schild ab (gedrosselt)
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
