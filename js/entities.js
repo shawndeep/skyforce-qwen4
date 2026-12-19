@@ -2121,9 +2121,13 @@ class Pickup {
       ctx.beginPath(); ctx.arc(0, -s * 0.38, s * 0.14, 0, TAU); ctx.fill();
       ctx.restore();
     } else if (this.type === 'laser') {
-      // Grünes Laser-Symbol: Emitter-Raute unten, pulsierender Strahl
-      // senkrecht nach oben, Flaren-Kreuz an der Spitze — keine Crate,
-      // sondern das Symbol selbst (wie beim Wingman das Jet-Icon)
+      // Crate mit grünem Rahmen + Laser-Symbol — wie beim Wingman:
+      // dunkle Crate, farbiger Rahmen, Symbol mittig
+      ctx.fillStyle = '#0c2b16';
+      ctx.strokeStyle = this.color; ctx.lineWidth = 2;
+      this._roundRect(ctx, -r, -r, r * 2, r * 2, 4); ctx.fill(); ctx.stroke();
+      ctx.save();
+      ctx.scale(0.8, 0.8);   // Symbol in die Crate einpassen
       const pulse = 0.7 + 0.3 * Math.sin(this.t * 7);
       // Emitter (dunkle Raute mit grünem Rahmen)
       ctx.fillStyle = '#0c2b16';
@@ -2156,11 +2160,17 @@ class Pickup {
       ctx.fillStyle = '#eafff0';
       ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
       ctx.restore();
+      ctx.restore();   // Scale-Wrapper
     } else if (this.type === 'shield') {
+      // Crate mit türkisen Rahmen + Wappen — wie beim Wingman
+      ctx.fillStyle = '#062422';
+      ctx.strokeStyle = this.color; ctx.lineWidth = 2;
+      this._roundRect(ctx, -r, -r, r * 2, r * 2, 4); ctx.fill(); ctx.stroke();
       // Türkises Schild-Symbol: Wappenform mit innerer Kontur und
       // pulsierendem Kern — Vorglühen über additiven Umrissstrich
       const pulse = 0.7 + 0.3 * Math.sin(this.t * 6);
       ctx.save();
+      ctx.scale(0.8, 0.8);   // Wappen in die Crate einpassen
       ctx.lineJoin = 'round';
       // 1) Vorglühen: dicker, transparenter Umrissstrich (additiv)
       ctx.globalCompositeOperation = 'lighter';

@@ -154,6 +154,9 @@ function drawWingmanPickup(ctx, r, t) {
 function drawLaserPickup(ctx, r, t) {
   ctx.translate(0, Math.sin(t * 4) * 3);
   glowCircle(ctx, 0, 0, r * 2.2, '#49ff7d', 0.35);
+  crateBase(ctx, r, '#0c2b16', '#49ff7d');
+  ctx.save();
+  ctx.scale(0.8, 0.8);   // Symbol in die Crate einpassen
   const pulse = 0.7 + 0.3 * Math.sin(t * 7);
   // Emitter-Raute (dunkelgrün mit grünem Rahmen)
   ctx.fillStyle = '#0c2b16';
@@ -186,12 +189,15 @@ function drawLaserPickup(ctx, r, t) {
   ctx.fillStyle = '#eafff0';
   ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.16 * (0.8 + 0.4 * pulse), 0, TAU); ctx.fill();
   ctx.restore();
+  ctx.restore();   // Scale-Wrapper
 }
 function drawShieldPickup(ctx, r, t) {
   ctx.translate(0, Math.sin(t * 4) * 3);
   glowCircle(ctx, 0, 0, r * 2.2, '#40e0d0', 0.35);
+  crateBase(ctx, r, '#062422', '#40e0d0');
   const pulse = 0.7 + 0.3 * Math.sin(t * 6);
   ctx.save();
+  ctx.scale(0.8, 0.8);   // Wappen in die Crate einpassen
   ctx.lineJoin = 'round';
   // 1) Vorglühen: dicker, transparenter Umrissstrich (additiv)
   ctx.globalCompositeOperation = 'lighter';
@@ -270,7 +276,7 @@ const BEUTE = [
   { id: '⌁', name: 'Laserstrahl', r: 30, fn: drawLaserPickup,
     desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln feuert der Jet für 5 Sekunden eine dicke Lasersäule senkrecht aus der Bugspitze nach oben — jeder Gegner in ihrer Bahn wird sofort zerstört, selbst Schwere überstehen den Strahl nicht. Am Boss zieht der Laser durchschlagend HP ab — selbst wenn dessen Energieschild aktiv ist, durchschlägt er es. Solange der Laser aktiv ist oder als Pickup fällt, droppt er nicht.' },
   { id: '🛡', name: 'Schutzschild', r: 30, fn: drawShieldPickup,
-    desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln umhüllt eine türkise Schutzblase für 5 Sekunden den Jet — unverwundbar gegen alles. Feindliche Kugeln prallen am Blasenrand radial ab (mit Abprall-Geräusch und Funkenfunkern), rammende Gegner entladen sich an der Blasenwand, und Body-Checks des Bosses tun nicht weh. Solange das Schild aktiv ist oder als Pickup fällt, droppt es nicht.' },
+    desc: 'Seltene Beute &mdash; 3 % Chance pro Gegner: Beim Einsammeln umhüllt eine türkise Schutzblase für 5 Sekunden den Jet — unverwundbar gegen alles. Feindliche Kugeln prallen am Blasenrand radial ab (mit Abprall-Geräusch und Funken), rammende Gegner entladen sich an der Blasenwand, und Body-Checks des Bosses tun nicht weh. Solange das Schild aktiv ist oder als Pickup fällt, droppt es nicht.' },
 ];
 const SHOP = [
   { id: '🔥', name: 'Feuerkraft', r: 30, fn: makeUpgradeDraw('🔥', '255,122,69'),
