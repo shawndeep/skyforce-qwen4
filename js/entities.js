@@ -1309,41 +1309,9 @@ function drawJetGoiso(ctx, r, t) {
   /* --- Drei Triebwerkskörbe (zentral etwas größer) --- */
   const engines = [
     { x: 0,          y: r * 1.14, w: r * 0.14,  power: 1.0 },
-    { x: -r * 0.44,  y: r * 1.06, w: r * 0.115, power: 0.85 },
-    { x: r * 0.44,   y: r * 1.06, w: r * 0.115, power: 0.85 },
+    { x: -r * 0.44,  y: r * 1.06, w: r * 0.115, power: 0.95 },
+    { x: r * 0.44,   y: r * 1.06, w: r * 0.115, power: 0.95 },
   ];
-
-  /* --- Afterburner: drei kräftige, intensiv blaue Plasmaflammen mit weißem Kern --- */
-  const flameBase = r * (0.6 + Math.sin(t * 42) * 0.16);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < engines.length; i++) {
-    const e = engines[i];
-    const len = (flameBase + r * 0.45) * e.power;
-    const fg = ctx.createLinearGradient(0, e.y, 0, e.y + len);
-    fg.addColorStop(0, 'rgba(245,252,255,0.98)');
-    fg.addColorStop(0.22, 'rgba(160,210,255,0.85)');
-    fg.addColorStop(0.55, 'rgba(60,130,255,0.55)');
-    fg.addColorStop(1, 'rgba(25,80,255,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [e.x - e.w * 1.1, e.y],
-      [e.x + e.w * 1.1, e.y],
-      [e.x + e.w * 0.4, e.y + len * 0.55],
-      [e.x, e.y + len],
-      [e.x - e.w * 0.4, e.y + len * 0.55],
-    ]);
-    ctx.fill();
-    /* weißer Kern */
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    poly(ctx, [
-      [e.x - e.w * 0.45, e.y],
-      [e.x + e.w * 0.45, e.y],
-      [e.x, e.y + len * 0.55],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
 
   /* --- Flügel: Sweepback mit zusammenfließenden Hinterkanten — durchgängige Dreiecks-Silhouette --- */
   const wingGrad = ctx.createLinearGradient(0, -r * 0.42, 0, r * 1.3);
@@ -1609,6 +1577,43 @@ function drawJetGoiso(ctx, r, t) {
     ctx.fillRect(-r * 0.024, -r * 0.1, r * 0.048, r * 0.2);
     ctx.restore();
   }
+
+  /* --- Afterburner: drei kräftige, intensiv blaue Plasmaflammen mit weißem Kern.
+     Wird als letztes gezeichnet (additiv), damit Flügel und Rumpf die Düsenaustritte
+     nicht verdecken — alle drei Düsen stoßen sichtbar Flammen. --- */
+  const flameBase = r * (0.62 + Math.sin(t * 42) * 0.16);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const fy = e.y + r * 0.12;   // Ansatz am Düsenaustritt
+    const len = (flameBase + r * 0.5) * e.power;
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + len);
+    fg.addColorStop(0, 'rgba(245,252,255,0.98)');
+    fg.addColorStop(0.22, 'rgba(160,210,255,0.85)');
+    fg.addColorStop(0.55, 'rgba(60,130,255,0.55)');
+    fg.addColorStop(1, 'rgba(25,80,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [e.x - e.w * 1.1, fy],
+      [e.x + e.w * 1.1, fy],
+      [e.x + e.w * 0.4, fy + len * 0.55],
+      [e.x, fy + len],
+      [e.x - e.w * 0.4, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    poly(ctx, [
+      [e.x - e.w * 0.45, fy],
+      [e.x + e.w * 0.45, fy],
+      [e.x, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, e.x, fy, e.w * 1.9, 'rgba(110,175,255,0.5)', 0.8);
+  }
+  ctx.restore();
 }
 
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
