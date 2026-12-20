@@ -1377,11 +1377,16 @@ class Sound {
     this._noise({ filterFreq: 3200, filterTo: 600, dur: 0.36, gain: 0.11 });
   }
 
-  rocketLaunch() {    // Raketen-Salve (Boss ab Tier 3): kurzer Whoosh + tiefes Sakken
+  rocketLaunch() {    // Raketen-Salve (Boss ab Tier 3): aggressiver Zünd-Brüller
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
-    this._noise({ filterType: 'bandpass', filterFreq: 420, filterTo: 1700, dur: 0.3, gain: 0.13 });
-    this._tone({ type: 'triangle', freq: 135, slideTo: 58, dur: 0.22, gain: 0.09 });
+    // harter Zünd-Knick (helles Aufrauschen)
+    this._noise({ filterType: 'highpass', filterFreq: 2200, filterTo: 500, dur: 0.1, gain: 0.17, time: t0 });
+    // Whoosh mit aufsteigendem Bandpass-Sweep
+    this._noise({ filterType: 'bandpass', filterFreq: 500, filterTo: 2800, dur: 0.35, gain: 0.15, time: t0 });
+    // brummendes Sakken: Säge-Sweep + tiefer Square-Sub
+    this._tone({ type: 'sawtooth', freq: 170, slideTo: 45, dur: 0.3, gain: 0.14, time: t0 });
+    this._tone({ type: 'square', freq: 88, slideTo: 38, dur: 0.26, gain: 0.09, time: t0 + 0.02 });
   }
 
   warning() {

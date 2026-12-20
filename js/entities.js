@@ -137,31 +137,41 @@ class Bullet {
     ctx.restore();
   }
 
-  // Gestreckte Rakete: helle Hülle, orangefarbene Spitze + Flossen, flackernde
-  // Abgasflamme (Rauchspur kommt als graue Partikel aus trailColor)
+  // Gestreckte Rakete in Bedrohungsoptik: dunkle Hülle mit rot umrandeten
+  // Kanten, Gluthof, glühend rote Spitze und heiße weiß-orange Abgasfahne
+  // (Rauchspur kommt als graue Partikel aus trailColor)
   _drawRocket(ctx) {
     const a = Math.atan2(this.vy, this.vx);
+    const pulse = 0.7 + 0.3 * Math.sin(this.age * 26);
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(a + Math.PI / 2);           // lokale -y = Flugrichtung
-    // Abgas-Flamme (additiv)
+    // Gluthof um den Körper (additiv, pulsiert)
+    glowCircle(ctx, 0, 0, 15, 'rgba(255,60,30,0.5)', 0.45 * pulse);
+    // Abgas: rot-orange Außenfahne + weißer Kern (beides flackernd)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    glowCircle(ctx, 0, 13, 6, 'rgba(255,150,60,0.85)', 0.7);
-    ctx.fillStyle = 'rgba(255,190,90,0.9)';
-    poly(ctx, [[-3, 10], [3, 10], [rand(-1.2, 1.2), 10 + 5 + rand(0, 5)]]);
+    glowCircle(ctx, 0, 14, 8, 'rgba(255,110,40,0.9)', 0.8 * pulse);
+    ctx.fillStyle = 'rgba(255,90,30,0.95)';
+    poly(ctx, [[-4, 10], [4, 10], [rand(-1.5, 1.5), 12 + 7 + rand(0, 6)]]);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,235,190,0.95)';
+    poly(ctx, [[-2, 10], [2, 10], [rand(-0.8, 0.8), 12 + 4 + rand(0, 4)]]);
     ctx.fill();
     ctx.restore();
-    // Hülle
-    ctx.fillStyle = '#d8dde6';
+    // Hülle: dunkles Gunmetall mit roter Kontur
+    ctx.fillStyle = '#2b3140';
     poly(ctx, [[-4, 10], [-4, -5], [0, -12], [4, -5], [4, 10]]);
     ctx.fill();
-    // Spitze
-    ctx.fillStyle = this.color;
+    ctx.strokeStyle = 'rgba(255,70,45,0.75)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Spitze: glühend rot
+    ctx.fillStyle = '#ff3b2a';
     poly(ctx, [[-4, -5], [0, -12], [4, -5]]);
     ctx.fill();
-    // Flossen
-    ctx.fillStyle = '#8a93a3';
+    // Flossen: dunkles Rot
+    ctx.fillStyle = '#7a1f1f';
     poly(ctx, [[-4, 3], [-8, 12], [-4, 10]]);
     ctx.fill();
     poly(ctx, [[4, 3], [8, 12], [4, 10]]);
@@ -2523,9 +2533,8 @@ class Boss {
       const perp = Math.abs(dx * diry - dy * dirx);    // Abstand zur Balken-Linie
       if (perp < 9 + p.r * 0.55) {
         const hp0 = p.hp;
-        // Laser streift schwer: 3× (Kontaktschaden + 1) — bei 10 Max-HP bleibt
-        // pro Streifer nur ein Lebenrest übrig
-        p.damage((CONFIG.CONTACT_DAMAGE + 1) * 3, game); // Respawn-Unverwundbarkeit greift
+        // Laser streift schwer: 2× (Kontaktschaden + 1)
+        p.damage((CONFIG.CONTACT_DAMAGE + 1) * 2, game); // Respawn-Unverwundbarkeit greift
         if (game._hitRumble) game._hitRumble(hp0);
         return;
       }
