@@ -2177,9 +2177,9 @@ class Enemy {
    seiner 4 Düsen verliert: 80 % -> 60 % -> 40 % -> 20 % */
 const BOSS_NOZZLE_THRESH = [0.8, 0.6, 0.4, 0.2];
 // Tier-Eskalation: Laser (Tier 2+) und Raketen-Pods (Tier 3+)
-const BOSS_LASER_CHARGE = 0.85;  // s Ladezeit, bevor der Streiflauf startet
-const BOSS_LASER_FIRE = 1.5;     // s Laufdauer des Streifens
-const BOSS_LASER_SWEEP = 0.55;   // rad Ausschlag um senkrecht (±)
+const BOSS_LASER_CHARGE = 1.2;   // s Ladezeit, bevor der Streiflauf startet
+const BOSS_LASER_FIRE = 2.2;     // s Laufdauer des Streifens
+const BOSS_LASER_SWEEP = 0.45;   // rad Ausschlag um senkrecht (±)
 const BOSS_POD_DEPLOY = 0.7;     // s Ausfahrzeit der Raketen-Pods nach Ankunft
 
 class Boss {
@@ -2478,9 +2478,9 @@ class Boss {
   }
 
   /* --- Tier 2+: roter Laser -------------------------------------------
-     Eigener Taktgeber (kein Teil des Bullet-Hellen-Pools): lädt ~0,85 s auf
+     Eigener Taktgeber (kein Teil des Bullet-Hellen-Pools): lädt ~1,2 s auf
      (dünner Faden + wachsender Glut am Sensor-Schlitz), dann streift der
-     Balken ~1,5 s lang langsam von der Spieler-Seite zur anderen (±0,55 rad
+     Balken ~2,2 s lang langsam von der Spieler-Seite zur anderen (±0,45 rad
      um senkrecht). Danach lange Pause (~6,5–8,5 s). Tier 4+: Doppellaser. */
   _laserStep(dt, game) {
     if (this.laserState === 'idle') {
