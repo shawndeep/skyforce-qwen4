@@ -200,7 +200,7 @@ class Game {
     this.wingman = null;
     this.laserT = 0;
     this.laserAcc = 0;
-    this.shieldT = 0;
+    this.shieldT = CONFIG.RESPAWN_INVULN;   // Start-Schutz: gleiche türkise Blase wie beim Pickup
     this.shieldHitT = 0;
     this.shakeMag = 0;
     this.flashT = 0;
@@ -487,6 +487,7 @@ class Game {
     // Respawn
     p.hp = p.maxHp;
     p.invuln = CONFIG.RESPAWN_INVULN;
+    this.shieldT = CONFIG.RESPAWN_INVULN;   // Respawn-Schutz: gleiche türkise Blase wie beim Pickup
     p.x = CONFIG.W / 2;
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
@@ -755,7 +756,7 @@ class Game {
   _shieldCollide() {
     const p = this.player;
     if (this.shieldT <= 0 || !p || p.dead) return;
-    const sr = p.r * CONFIG.SHIELD_RADIUS_MUL;
+    const sr = p.r * (p.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);   // gleicher Radius wie die gezeichnete Blase
     // 1) Kugeln: Kontakt am Blasenrand → reflektieren statt treffen
     for (const b of this.bullets) {
       if (b.friendly || b.dead) continue;
@@ -798,7 +799,7 @@ class Game {
   _drawShield(ctx) {
     const p = this.player;
     if (!p || p.dead) return;
-    const R = p.r * CONFIG.SHIELD_RADIUS_MUL;
+    const R = p.r * (p.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);   // Blasenradius an die Jet-Größe angepasst
     // Kurzes Ein-/Ausblenden an den Rändern der Laufzeit
     const fade = Math.min(1, this.shieldT * 2.5, (CONFIG.SHIELD_DURATION - this.shieldT) * 2.5);
     const hit = Math.max(0, this.shieldHitT);      // Aufblitzen bei Kugelkontakt

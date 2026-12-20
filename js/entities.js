@@ -276,8 +276,12 @@ class Player {
   }
 
   draw(ctx) {
-    // Blink bei Unverwundbarkeit
-    const blink = this.invuln > 0 && Math.floor(this.t * 18) % 2 === 0;
+    // Blink bei Unverwundbarkeit — außer die türkise Schutzblase zeigt schon
+    // (Schild-Pickup sowie Start/Respawn): dann ist die Blase das Visual, der
+    // Jet selbst bleibt ruhig (wie beim Schild-Pickup). Der kleine Cyan-Ring
+    // entfällt — die Schutzblase kommt jetzt aus Game._drawShield.
+    const shielded = this.game && this.game.shieldT > 0;
+    const blink = !shielded && this.invuln > 0 && Math.floor(this.t * 18) % 2 === 0;
 
     ctx.save();
     ctx.translate(this.x, this.y);
@@ -288,17 +292,6 @@ class Player {
     // 4. Argument = Skin-Hilfswert, z. B. die Steigrate für die Wildkatze)
     this.skin.draw(ctx, this.r, this.t, this.wing);
     ctx.restore();
-
-    // Schutzschild
-    if (this.invuln > 0) {
-      const pr = this.r * 2 + Math.sin(this.t * 10) * 2;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(120,230,255,0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(this.x, this.y, pr, 0, TAU); ctx.stroke();
-      ctx.restore();
-    }
   }
 }
 
@@ -1635,6 +1628,10 @@ function drawJetGoiso(ctx, r, t) {
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
    spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r,
    nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe).
+   shieldMul = Radius der türkisen Schutzblase in r (Schild-Pickup sowie
+   Start/Respawn-Unverwundbarkeit), an die gezeichnete Jet-Ausdehnung
+   angepasst — der Rumpf passt in die Blase, die Abgas-Flammen dürfen
+   herausragen. Fallback ohne Angabe: CONFIG.SHIELD_RADIUS_MUL.
    unlocked = spielbar; gesperrte Jets (unlocked: false) sind nur Vorschau
    im Menü („noch nicht verfügbar“, s. auch jet-varianten.html). */
 const JET_SKINS = {
@@ -1642,6 +1639,7 @@ const JET_SKINS = {
     name: 'Falke',
     desc: 'Silberner Interceptor mit Deltaflügeln — der ausgewogene Allrounder.',
     trail: '#39d3ff', spark: '#7df9ff', dx: 0.27, ty: 2.09, nose: -2.50,
+    shieldMul: 2.8,
     draw: drawJetFalke,
     unlocked: false,
   },
@@ -1649,6 +1647,7 @@ const JET_SKINS = {
     name: 'Nachtschatten',
     desc: 'Tarnkappen-Jäger mit Graphit-Facetten und Neon-Kanten.',
     trail: '#45e0ff', spark: '#7df9ff', dx: 0.31, ty: 2.06, nose: -2.44,
+    shieldMul: 2.75,
     draw: drawJetNachtschatten,
     unlocked: false,
   },
@@ -1656,6 +1655,7 @@ const JET_SKINS = {
     name: 'Medi',
     desc: 'Rennsport-Leichtbau: weiße Zelle, rote Streifen, warme Flammen.',
     trail: '#ff8a3d', spark: '#ffb37a', dx: 0.24, ty: 2.03, nose: -2.54,
+    shieldMul: 2.85,
     draw: drawJetMedi,
     unlocked: false,
   },
@@ -1663,6 +1663,7 @@ const JET_SKINS = {
     name: 'Donnerschlag',
     desc: 'Twin-Boom-Schwergewicht mit vier Düsen und goldenen Akzenten.',
     trail: '#ffd166', spark: '#ffd23f', dx: 1.24, ty: 2.02, nose: -2.40,
+    shieldMul: 2.7,
     draw: drawJetDonnerschlag,
     unlocked: false,
   },
@@ -1670,6 +1671,7 @@ const JET_SKINS = {
     name: 'Wildkatze',
     desc: 'Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.',
     trail: '#ff7a3a', spark: '#ffb37a', dx: 0.26, ty: 1.6, nose: -65 / 31,
+    shieldMul: 2.55,
     draw: drawJetWildkatze,
     unlocked: true,
   },
@@ -1677,6 +1679,7 @@ const JET_SKINS = {
     name: 'Dreizack',
     desc: 'Drei-Triebwerks-Interceptor mit Plasmflammen — Positionslichter blau links, rot rechts.',
     trail: '#4da6ff', spark: '#a8d4ff', dx: 0, ty: 1.74, nose: -2.54,
+    shieldMul: 2.95,
     draw: drawJetDreizack,
     unlocked: false,
   },
@@ -1684,6 +1687,7 @@ const JET_SKINS = {
     name: 'Goiso',
     desc: 'Space-Interceptor mit Dreiecks-Silhouette und drei blauen Plasmaflammen.',
     trail: '#3d8bff', spark: '#a8d4ff', dx: 0, ty: 1.35, nose: -2.0,
+    shieldMul: 2.75,
     draw: drawJetGoiso,
     unlocked: true,
   },

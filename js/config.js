@@ -62,7 +62,7 @@ const CONFIG = {
   // Schutzblase: unverwundbar, feindliche Kugeln prallen ab
   SHIELD_CHANCE: 0.03,         // 3 % pro besiegtem Gegner
   SHIELD_DURATION: 5,          // s Aktivdauer nach dem Einsammeln
-  SHIELD_RADIUS_MUL: 2.6,      // Blasenradius = Spieler-Radius × Faktor
+  SHIELD_RADIUS_MUL: 2.6,      // Fallback: Blasenradius = Spieler-Radius × Faktor, wenn ein Skin kein shieldMul hat
   SHIELD_COLOR: '#40e0d0',     // Türkis
 
   // Punkte
