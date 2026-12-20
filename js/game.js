@@ -286,7 +286,10 @@ class Game {
     // Musik im Run: wellenbasiert — pro Block aus CONFIG.BOSS_EVERY Wellen
     // (ein Boss-Kampf) läuft ein Track aus WAVE_TRACK_CYCLE (audio.js):
     // Welle 1-5 → Track 1, 6-10 → Track 2 usf., nach dem letzten Track von
-    // vorn. Gewechselt wird nach dem Boss, sobald die nächste Welle startet.
+    // vorn. Der Wechsel nach dem Boss erfolgt in der Wellen-Pause: Die Musik
+    // gehört ab dem Boss-Tod schon zum nächsten Block (kein kurzer Alt-Track
+    // mehr, der von vorn anläuft, bevor die Cycle-Regel greift) — der neue
+    // Track läuft dann nahtlos in die nächste Welle über.
     // Boss-Kampf und Game-Over unterbrechen; das Menü fährt die Playlist.
     if (this.state === 'playing' && this.boss && !this.boss.dead) {
       // Boss-Kampf: der bei spawnBoss() gezogene Boss-Track (Shuffle-Bag)
@@ -296,7 +299,14 @@ class Game {
     } else if (this.state === 'gameover') {
       SoundFX.setMusicMode('gameover');
     } else if (this.state === 'playing' || this.state === 'paused') {
-      SoundFX.setWaveMusic(this.director.wave);
+      // In der Wellen-Pause ('break') gehört die Musik schon zum Block der
+      // NÄCHSTEN Welle: sonst lief nach dem Boss-Tod der alte Block-Track
+      // noch einmal kurz von vorn (Blip), bevor die Cycle-Regel mit der
+      // nächsten Welle greift. Der Block wechselt zwischen Welle und Welle+1
+      // nur bei Boss-Wellen (5, 10, …) — alle übrigen Pausen klingen genau
+      // wie zuvor (Welle+1 liegt dann im selben Block).
+      const d = this.director;
+      SoundFX.setWaveMusic(d.phase === 'break' ? d.wave + 1 : d.wave);
     } else {
       SoundFX.setMusicMode('playlist');
     }
