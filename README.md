@@ -1,6 +1,6 @@
 # Sky Force — Browser Remake
 
-Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScript + HTML5 Canvas. Kein Build, keine Abhängigkeiten — Grafik und Sound werden vollständig prozedural zur Laufzeit generiert. Einzige Ausnahme: das Boss-Nebel-Bild (`assets/boss-nebula.webp`, NASA Roman-Weltraumteleskop, gemeinfrei).
+Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScript + HTML5 Canvas. Kein Build, keine Abhängigkeiten — Grafik und Sound werden vollständig prozedural zur Laufzeit generiert. Einzige Ausnahme: das Boss-Nebel-Bild (`assets/boss-nebula.webp`, [NASA Roman-Weltraumteleskop](https://science.nasa.gov/mission/roman-space-telescope/first-images/)).
 
 ## Spielen
 
@@ -10,7 +10,7 @@ Oder direkt online spielen: [**START**](https://shawndeep.github.io/skyforce-qwe
 
 Getestet in aktuellen Versionen von Chrome, Edge und Firefox.
 
-## Galerie + Audio Test 
+## Galerie + Audio Test
 
 Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelklick öffnen):
 
@@ -22,17 +22,17 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 ## Steuerung
 
 
-| Eingabe                                                      | Aktion                                                                                                                                                                  |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eingabe                                                                   | Aktion                                                                                                                                                                  |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ↑ / ↓ in allen Menüs (Hauptmenü, Pause, Game-Over, Upgrades, Bestenliste) | Auswahl verschieben (mit Umbruch) — beim Öffnen ist die erste Position markiert (im Shop: die erste Zeile „Feuerkraft"; nach einem Kauf bleibt dieselbe Zeile markiert) |
-| Enter / Leertaste                                            | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen)                                                          |
-| ← / → im Hauptmenü                                           | Jet wechseln (mit Sound) — nur wenn die Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar, 4. Punkt); Enter/Leertaste dort löst bewusst nichts aus               |
-| Pfeiltasten / WASD / Maus / Touch                            | Schiff bewegen                                                                                                                                                          |
-| —                                                            | Feuer ist automatisch                                                                                                                                                   |
-| Leertaste                                                    | Smart-Bombe                                                                                                                                                             |
-| Shift                                                        | Fokus-Modus (langsamer, präzise)                                                                                                                                        |
-| P / Esc                                                      | Pause (im Upgrade-Shop: schließen)                                                                                                                                      |
-| M                                                            | Ton an/aus                                                                                                                                                              |
+| Enter / Leertaste                                                         | Markierten Eintrag auslösen — ohne Markierung: Standardaktion (Spiel starten / Weiterspielen / Shop schließen)                                                          |
+| ← / → im Hauptmenü                                                        | Jet wechseln (mit Sound) — nur wenn die Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar, 4. Punkt); Enter/Leertaste dort löst bewusst nichts aus               |
+| Pfeiltasten / WASD / Maus / Touch                                         | Schiff bewegen                                                                                                                                                          |
+| —                                                                         | Feuer ist automatisch                                                                                                                                                   |
+| Leertaste                                                                 | Smart-Bombe                                                                                                                                                             |
+| Shift                                                                     | Fokus-Modus (langsamer, präzise)                                                                                                                                        |
+| P / Esc                                                                   | Pause (im Upgrade-Shop: schließen)                                                                                                                                      |
+| M                                                                         | Ton an/aus                                                                                                                                                              |
 
 
 ## Aktuelle Features
@@ -66,7 +66,7 @@ Die Versionsnummer steht in `js/version.js` (einzige Quelle der Wahrheit, wird v
 
 ## Entwicklung
 
-Komplett lokal:
+lokal mit:
 
-- STRATA mit Qwen4-35B-A3B-Ultra
-- Orca mit OpenCode Agents
+- STRATA (Qwen4-35B-A3B-Ultra)
+- Orca, Pi, OpenCode
