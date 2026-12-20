@@ -1019,7 +1019,8 @@ class Game {
             SoundFX.explosion(0.4);
           }
           const hp0 = p.hp;
-          p.damage(2, this);
+          // Raketen schlagen massiv zu: 90 % der Max-HP (lassen immer ~1 HP übrig)
+          p.damage(b.kind === 'rocket' ? Math.round(p.maxHp * 0.9) : 2, this);
           this._hitRumble(hp0);
           if (p.invuln > 0) return; // nach Treffer kurz unverwundbar
         }

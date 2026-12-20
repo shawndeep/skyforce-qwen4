@@ -76,7 +76,7 @@ class Bullet {
     this.kind = opts.kind || 'bolt';
     this.homing = opts.homing || 0;
     this.life = opts.life || 3.5;
-    this.hp = opts.hp || 0;                  // Interzeption: HP bis zum Abschuss (Rakete: 2)
+    this.hp = opts.hp || 0;                  // Interzeption: HP bis zum Abschuss (Rakete: 4)
     this.homingTime = opts.homingTime || 0;  // Lenkdauer in s (0 = unbegrenzt, dann geradeaus)
     this.trailColor = opts.trailColor || null; // Spurfarbe (Raketen: grauer Rauch)
     this.seekPlayer = !!opts.seekPlayer;     // Lenkziel: Spieler statt Gegner/Boss
@@ -2523,7 +2523,9 @@ class Boss {
       const perp = Math.abs(dx * diry - dy * dirx);    // Abstand zur Balken-Linie
       if (perp < 9 + p.r * 0.55) {
         const hp0 = p.hp;
-        p.damage(CONFIG.CONTACT_DAMAGE + 1, game);     // Respawn-Unverwundbarkeit greift
+        // Laser streift schwer: 3× (Kontaktschaden + 1) — bei 10 Max-HP bleibt
+        // pro Streifer nur ein Lebenrest übrig
+        p.damage((CONFIG.CONTACT_DAMAGE + 1) * 3, game); // Respawn-Unverwundbarkeit greift
         if (game._hitRumble) game._hitRumble(hp0);
         return;
       }
@@ -2533,7 +2535,8 @@ class Boss {
   /* --- Tier 3+: Raketen-Pods ------------------------------------------
      Salven mit eigenem Takt (~4,5–6,5 s): 2 Raketen (Tier 3) bzw. 4 (Tier 4+),
      abwechselnd aus beiden Pods. Langsam (210 vs. 340 Spieler-Speed), ~1,1 s
-     leichte Lenkung, dann geradeaus — und mit 2 HP abschießbar. */
+     leichte Lenkung, dann geradeaus — mit 4 HP abschießbar, aber der
+     Einschlag schlägt 90 % der Max-HP zu. */
   _rocketStep(dt, game) {
     this.rocketTimer -= dt;
     if (this.rocketTimer > 0) return;
@@ -2559,7 +2562,7 @@ class Boss {
         pod.x, pod.y + (pair ? 7 : -7), Math.cos(ang) * sp, Math.sin(ang) * sp,
         {
           r: 7, color: '#ff8c42', kind: 'rocket', damage: 2,
-          hp: 2, homing: 1.3, homingTime: 1.1, seekPlayer: true,
+          hp: 4, homing: 1.3, homingTime: 1.1, seekPlayer: true,
           trailColor: '#9aa2ad', life: 5,
         }
       ));
