@@ -308,6 +308,8 @@ class Player {
 
 // Skin „Falke": silberner Interceptor, Deltaflügel, cyan + orange Akzente
 function drawJetFalke(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.35, 1.35);
   /* --- Twin-Afterburner (hinter dem Rumpf) --- */
   const flame = 10 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -479,11 +481,14 @@ function drawJetFalke(ctx, r, t) {
   ctx.ellipse(-r * 0.05, -r * 0.7, r * 0.035, r * 0.13, -0.2, 0, TAU);
   ctx.fill();
 
+  ctx.restore();
 }
 
 // Skin „Nachtschatten": Tarnkappen-Jäger — facettierter Graphit-Rumpf,
 // verschmolzene Deltaflügel, W-Heck, neon-cyan-leuchtende Kanten
 function drawJetNachtschatten(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.42, 1.42);
   /* Kurze, scharfe Afterburner */
   const flame = 7 + Math.sin(t * 40) * 3;
   ctx.save();
@@ -596,11 +601,14 @@ function drawJetNachtschatten(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
   glowCircle(ctx, r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+  ctx.restore();
 }
 
 // Skin „Medi": Rennsport-Look — weiße Zelle, rote Streifen, Canards,
 // bernsteinfarbene Kanzel, warme Flammen
 function drawJetMedi(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.35, 1.35);
   /* Warme Zwilling-Flammen */
   const flame = 10 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -748,11 +756,14 @@ function drawJetMedi(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
   glowCircle(ctx, r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+  ctx.restore();
 }
 
 // Skin „Donnerschlag": Twin-Boom-Schwergewicht — zwei Außenbord-Triebwerke,
 // vier Düsen, Stahl-Teal mit goldenen Akzenten
 function drawJetDonnerschlag(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.55, 1.55);
   /* Vier Flammen: 2 große (Außenbord) + 2 kleine (Zentrale) */
   const flame = 9 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -897,6 +908,7 @@ function drawJetDonnerschlag(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
   glowCircle(ctx, r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
+  ctx.restore();
 }
 
 // Skin „Wildkatze": Nachbau des F-14 Tomcat — marinebasierter Interceptor
@@ -906,7 +918,8 @@ function drawJetDonnerschlag(ctx, r, t) {
 function drawJetWildkatze(ctx, r, t, wing) {
   // SVG-Vorlage (128×150, Ursprung = Rumpfmitte auf Höhe der Flügel-Dreh-
   // punkte): alle Werte unten sind SVG-Einheiten, u() rechnet sie auf r um.
-  const u = (v) => v * r / 37;
+  // Skalierung /31 (war /37): Wildkatze auf Goiso-Größe vergrößert (~+19%).
+  const u = (v) => v * r / 31;
 
   /* --- Afterburner (warm, liegen hinter allem) --- */
   const flame = u(15 + Math.sin(t * 40) * 5);
@@ -1131,6 +1144,8 @@ function drawJetWildkatze(ctx, r, t, wing) {
 // (bläulich-weiße Plasmflammen), Positionslichter blinkend
 // blau am linken / rot am rechten Flügel (Lauflicht-Effekt).
 function drawJetDreizack(ctx, r, t, wing) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.45, 1.45);
   /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
   const engines = [
     { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
@@ -1296,6 +1311,7 @@ function drawJetDreizack(ctx, r, t, wing) {
   ctx.moveTo(-r * 0.17, r * 0.2);  ctx.lineTo(r * 0.17, r * 0.2);
   ctx.moveTo(0, -r * 1.4);         ctx.lineTo(0, r * 0.9);
   ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 
@@ -1625,42 +1641,42 @@ const JET_SKINS = {
   falke: {
     name: 'Falke',
     desc: 'Silberner Interceptor mit Deltaflügeln — der ausgewogene Allrounder.',
-    trail: '#39d3ff', spark: '#7df9ff', dx: 0.2, ty: 1.55, nose: -1.85,
+    trail: '#39d3ff', spark: '#7df9ff', dx: 0.27, ty: 2.09, nose: -2.50,
     draw: drawJetFalke,
     unlocked: false,
   },
   nachtschatten: {
     name: 'Nachtschatten',
     desc: 'Tarnkappen-Jäger mit Graphit-Facetten und Neon-Kanten.',
-    trail: '#45e0ff', spark: '#7df9ff', dx: 0.22, ty: 1.45, nose: -1.72,
+    trail: '#45e0ff', spark: '#7df9ff', dx: 0.31, ty: 2.06, nose: -2.44,
     draw: drawJetNachtschatten,
     unlocked: false,
   },
   medi: {
     name: 'Medi',
     desc: 'Rennsport-Leichtbau: weiße Zelle, rote Streifen, warme Flammen.',
-    trail: '#ff8a3d', spark: '#ffb37a', dx: 0.18, ty: 1.5, nose: -1.88,
+    trail: '#ff8a3d', spark: '#ffb37a', dx: 0.24, ty: 2.03, nose: -2.54,
     draw: drawJetMedi,
     unlocked: false,
   },
   donnerschlag: {
     name: 'Donnerschlag',
     desc: 'Twin-Boom-Schwergewicht mit vier Düsen und goldenen Akzenten.',
-    trail: '#ffd166', spark: '#ffd23f', dx: 0.8, ty: 1.3, nose: -1.55,
+    trail: '#ffd166', spark: '#ffd23f', dx: 1.24, ty: 2.02, nose: -2.40,
     draw: drawJetDonnerschlag,
     unlocked: false,
   },
   wildkatze: {
     name: 'Wildkatze',
     desc: 'Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.',
-    trail: '#ff7a3a', spark: '#ffb37a', dx: 0.22, ty: 1.35, nose: -65 / 37,
+    trail: '#ff7a3a', spark: '#ffb37a', dx: 0.26, ty: 1.6, nose: -65 / 31,
     draw: drawJetWildkatze,
     unlocked: true,
   },
   dreizack: {
     name: 'Dreizack',
     desc: 'Drei-Triebwerks-Interceptor mit Plasmflammen — Positionslichter blau links, rot rechts.',
-    trail: '#4da6ff', spark: '#a8d4ff', dx: 0, ty: 1.2, nose: -1.75,
+    trail: '#4da6ff', spark: '#a8d4ff', dx: 0, ty: 1.74, nose: -2.54,
     draw: drawJetDreizack,
     unlocked: false,
   },

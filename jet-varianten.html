@@ -71,6 +71,8 @@ function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
    Silberner Interceptor, Deltaflügel, cyan + orange Akzente
    ============================================================ */
 function drawJetA(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.35, 1.35);
   /* Twin-Afterburner */
   const flame = 10 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -238,6 +240,7 @@ function drawJetA(ctx, r, t) {
   ctx.beginPath();
   ctx.ellipse(-r * 0.05, -r * 0.7, r * 0.035, r * 0.13, -0.2, 0, TAU);
   ctx.fill();
+  ctx.restore();
 }
 
 /* ============================================================
@@ -246,6 +249,8 @@ function drawJetA(ctx, r, t) {
    W-Heck, neon-cyan-leuchtende Kanten
    ============================================================ */
 function drawJetB(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.42, 1.42);
   /* Kurze, scharfe Afterburner */
   const flame = 7 + Math.sin(t * 40) * 3;
   ctx.save();
@@ -358,6 +363,7 @@ function drawJetB(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
   glowCircle(ctx, r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+  ctx.restore();
 }
 
 /* ============================================================
@@ -366,6 +372,8 @@ function drawJetB(ctx, r, t) {
    warme Flammen
    ============================================================ */
 function drawJetC(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.35, 1.35);
   /* Warme Zwilling-Flammen */
   const flame = 10 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -513,6 +521,7 @@ function drawJetC(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
   glowCircle(ctx, r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+  ctx.restore();
 }
 
 /* ============================================================
@@ -520,6 +529,8 @@ function drawJetC(ctx, r, t) {
    Zwei Außenbord-Triebwerke, vier Düsen, Stahl-Teal mit Gold
    ============================================================ */
 function drawJetD(ctx, r, t) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.55, 1.55);
   /* Vier Flammen: 2 große (Außenbord) + 2 kleine (Zentrale) */
   const flame = 9 + Math.sin(t * 40) * 4;
   ctx.save();
@@ -664,6 +675,7 @@ function drawJetD(ctx, r, t) {
   }
   glowCircle(ctx, -r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
   glowCircle(ctx, r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
+  ctx.restore();
 }
 
 /* ============================================================
@@ -676,7 +688,8 @@ function drawJetD(ctx, r, t) {
 function drawJetWildkatze(ctx, r, t, wing) {
   // SVG-Vorlage (128×150, Ursprung = Rumpfmitte auf Höhe der Flügel-Dreh-
   // punkte): alle Werte unten sind SVG-Einheiten, u() rechnet sie auf r um.
-  const u = (v) => v * r / 37;
+  // Skalierung /31 (war /37): Wildkatze auf Goiso-Größe vergrößert (~+19%).
+  const u = (v) => v * r / 31;
 
   /* --- Afterburner (warm, liegen hinter allem) --- */
   const flame = u(15 + Math.sin(t * 40) * 5);
@@ -901,6 +914,8 @@ function drawJetWildkatze(ctx, r, t, wing) {
 // (bläulich-weiße Plasmflammen), Positionslichter blinkend
 // blau am linken / rot am rechten Flügel (Lauflicht-Effekt).
 function drawJetDreizack(ctx, r, t, wing) {
+  /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
+  ctx.save(); ctx.scale(1.45, 1.45);
   /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
   const engines = [
     { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
@@ -1066,6 +1081,7 @@ function drawJetDreizack(ctx, r, t, wing) {
   ctx.moveTo(-r * 0.17, r * 0.2);  ctx.lineTo(r * 0.17, r * 0.2);
   ctx.moveTo(0, -r * 1.4);         ctx.lineTo(0, r * 0.9);
   ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 
