@@ -1116,11 +1116,12 @@ class Game {
       }
     }
 
-    // --- Schild-Timer (unten Mitte, gestapelt über Laser & Wingman) ---
+    // --- Schild-Timer (unten Mitte, gestapelt über Laser & Wingman;
+    //      pro Ebene Label + Balken mit Abstand, wie beim Wingman-Tier) ---
     if (this.shieldT > 0 && this.state !== 'menu') {
       const sfrac = this.shieldT / CONFIG.SHIELD_DURATION;
       const sbx = CONFIG.W / 2 - 64;
-      const sby = CONFIG.H - 58;
+      const sby = CONFIG.H - 78;
       ctx.save();
       ctx.fillStyle = 'rgba(64,224,208,0.14)';
       ctx.fillRect(sbx - 1, sby - 1, 130, 8);
@@ -1129,21 +1130,21 @@ class Game {
       ctx.fillStyle = CONFIG.SHIELD_COLOR;
       ctx.font = '700 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('SCHILD ' + Math.ceil(this.shieldT) + 's', CONFIG.W / 2, sby - 5);
+      ctx.fillText('SCHILD ' + Math.ceil(this.shieldT) + 's', CONFIG.W / 2, sby - 15);
       ctx.restore();
     }
 
     // --- Laser-Timer (unten Mitte, gestapelt über dem Wingman-Balken) ---
     if (this.laserT > 0) {
       const lfrac = clamp(this.laserT / CONFIG.LASER_DURATION, 0, 1);
-      const lbw = 128, lbh = 6, lbx = CONFIG.W / 2 - lbw / 2, lby = CONFIG.H - 44;
+      const lbw = 128, lbh = 6, lbx = CONFIG.W / 2 - lbw / 2, lby = CONFIG.H - 54;
       ctx.fillStyle = 'rgba(5,10,25,0.65)'; ctx.fillRect(lbx - 1, lby - 1, lbw + 2, lbh + 2);
       ctx.fillStyle = CONFIG.LASER_COLOR; ctx.fillRect(lbx, lby, lbw * lfrac, lbh);
       ctx.strokeStyle = 'rgba(73,255,125,0.55)'; ctx.lineWidth = 1;
       ctx.strokeRect(lbx + 0.5, lby + 0.5, lbw - 1, lbh - 1);
       ctx.font = '700 10px Consolas, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = CONFIG.LASER_COLOR;
-      ctx.fillText('LASER ' + Math.ceil(this.laserT) + 's', CONFIG.W / 2, lby - 5);
+      ctx.fillText('LASER ' + Math.ceil(this.laserT) + 's', CONFIG.W / 2, lby - 14);
       ctx.textAlign = 'left';
     }
 
