@@ -3,7 +3,32 @@
    particles.js — Partikel (Explosionen, Funken, Trails)
    Additives Blending ('lighter') => glow ohne teure shadowBlur.
    Swap-Remove statt splice => O(1) Entfernen.
+   Gezeichnet als weiche Radial-Glows (gespeicherte Sprites pro Farbe)
+   statt harter Quadrate — wirkt wie glühendes Gas, nicht wie
+   Pixel-Müll, gerade bei kleinen Jets (r=13) und Triebwerks-Trails.
    ============================================================ */
+
+/* Radial-Glow-Sprite pro Farbe anlegen und cachen (64×64, einmalig). */
+const _glowSprites = new Map();
+function glowSprite(color) {
+  let s = _glowSprites.get(color);
+  if (s) return s;
+  s = document.createElement('canvas');
+  s.width = s.height = 64;
+  const g = s.getContext('2d');
+  const m = /^#([0-9a-f]{6})$/i.exec(color || '');
+  const rgb = m
+    ? `${parseInt(m[1].substr(0, 2), 16)},${parseInt(m[1].substr(2, 2), 16)},${parseInt(m[1].substr(4, 2), 16)}`
+    : '255,255,255';
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, `rgba(${rgb},1)`);
+  grad.addColorStop(0.35, `rgba(${rgb},0.55)`);
+  grad.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  _glowSprites.set(color, s);
+  return s;
+}
 
 class ParticleSystem {
   constructor(max) {
@@ -65,12 +90,14 @@ class ParticleSystem {
     this.emit(x, y, { speed: rand(30, 120), life: rand(0.15, 0.35), size: rand(1.5, 3), color: color || '#9ff', drag: 0.85 });
   }
 
-  // Triebwerks-Trail (wirbelt nach hinten)
-  trail(x, y, color, vy) {
-    this.emit(x + rand(-2, 2), y, {
+  // Triebwerks-Trail (wirbelt nach hinten): enges Jitter-Fenster und weiche
+  // Glows (s. draw) statt loser Quadrate; sizeMul verkleinert z. B. die
+  // inneren Düsenstrahlen (Donnerschlag).
+  trail(x, y, color, vy, sizeMul) {
+    this.emit(x + rand(-0.8, 0.8), y, {
       angle: Math.PI / 2, speed: rand(20, 60),
       vy: vy || 60,
-      life: rand(0.18, 0.4), size: rand(2, 4),
+      life: rand(0.2, 0.42), size: rand(2.2, 3.6) * (sizeMul || 1),
       color: color || '#39d3ff', drag: 0.9, grav: 0,
     });
   }
@@ -106,8 +133,10 @@ class ParticleSystem {
       const a = clamp(t, 0, 1);
       const s = p.shrink ? p.size * (0.4 + 0.6 * t) : p.size;
       ctx.globalAlpha = a;
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+      // Weicher Radial-Glow (gespeichertes Sprite) statt hartem Quadrat —
+      // wirkt wie glühendes Gas; 2.6× Größe hält die Deckung wie vorher.
+      const d = s * 2.6;
+      ctx.drawImage(glowSprite(p.color), p.x - d / 2, p.y - d / 2, d, d);
     }
     ctx.restore();
     ctx.globalAlpha = 1;

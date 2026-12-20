@@ -216,6 +216,12 @@ class Player {
     if (chance(0.7)) {
       game.particles.trail(this.x - this.r * sk.dx, this.y + this.r * sk.ty, sk.trail, 90);
       game.particles.trail(this.x + this.r * sk.dx, this.y + this.r * sk.ty, sk.trail, 90);
+      // Jets mit zusätzlichem inneren Düsenpaar (Donnerschlag): dort ebenfalls
+      // trailen — leicht dünner, passend zu den kleineren Zentral-Flammen.
+      if (sk.dxInner) {
+        game.particles.trail(this.x - this.r * sk.dxInner, this.y + this.r * sk.ty, sk.trail, 90, 0.8);
+        game.particles.trail(this.x + this.r * sk.dxInner, this.y + this.r * sk.ty, sk.trail, 90, 0.8);
+      }
     }
 
     // Feuer
@@ -303,28 +309,6 @@ class Player {
 function drawJetFalke(ctx, r, t) {
   /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
   ctx.save(); ctx.scale(1.35, 1.35);
-  /* --- Twin-Afterburner (hinter dem Rumpf) --- */
-  const flame = 10 + Math.sin(t * 40) * 4;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let s = -1; s <= 1; s += 2) {
-    const nx = s * r * 0.2;
-    const fg = ctx.createLinearGradient(0, r * 1.0, 0, r * 1.16 + flame + 8);
-    fg.addColorStop(0, 'rgba(230,250,255,0.95)');
-    fg.addColorStop(0.4, 'rgba(90,210,255,0.6)');
-    fg.addColorStop(1, 'rgba(40,140,255,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [nx - r * 0.1, r * 1.0],
-      [nx + r * 0.1, r * 1.0],
-      [nx + r * 0.045, r * 1.16 + flame * 0.5],
-      [nx, r * 1.16 + flame + 8],
-      [nx - r * 0.045, r * 1.16 + flame * 0.5],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
-
   /* --- Twin-Leitwerke (von oben: schmale, nach außen gepfeilte Spitzen) --- */
   ctx.fillStyle = '#31415e';
   ctx.strokeStyle = 'rgba(10,18,32,0.8)';
@@ -442,20 +426,22 @@ function drawJetFalke(ctx, r, t) {
   ctx.lineTo(r * 0.24, r * 0.62);
   ctx.stroke();
 
-  /* --- Twin-Triebwerksdüsen mit Glut --- */
+  /* --- Twin-Triebwerksdüsen am Heckrand: Konse ragen über den Rumpf-Hinterrand,
+     die Glutkerne sitzen im Düsenaustritt (Flammen s. ganz am Ende) --- */
   for (let s = -1; s <= 1; s += 2) {
     const nx = s * r * 0.2;
     ctx.fillStyle = '#131c2c';
     ctx.beginPath();
-    ctx.ellipse(nx, r * 1.0, r * 0.11, r * 0.17, 0, 0, TAU);
+    ctx.ellipse(nx, r * 1.1, r * 0.105, r * 0.15, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(10,18,32,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = 'rgba(140,230,255,0.95)';
     ctx.beginPath();
-    ctx.ellipse(nx, r * 1.0, r * 0.055, r * 0.1, 0, 0, TAU);
+    ctx.ellipse(nx, r * 1.13, r * 0.05, r * 0.09, 0, 0, TAU);
     ctx.fill();
   }
-  glowCircle(ctx, -r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
-  glowCircle(ctx, r * 0.2, r * 1.05, r * 0.32, 'rgba(110,220,255,0.55)', 0.7);
 
   /* --- Cockpit: Glaskanzel mit Glanzlicht --- */
   const canGrad = ctx.createLinearGradient(0, -r * 0.95, 0, -r * 0.12);
@@ -474,6 +460,42 @@ function drawJetFalke(ctx, r, t) {
   ctx.ellipse(-r * 0.05, -r * 0.7, r * 0.035, r * 0.13, -0.2, 0, TAU);
   ctx.fill();
 
+  /* --- Twin-Afterburner: wird als letztes gezeichnet (additiv), damit Heck und
+     Leitwerke die Düsenaustritte nicht verdecken — die Flammen setzen genau an
+     den Düsen an und reichen r-relativ weit nach hinten. --- */
+  const flameBase = r * (0.55 + Math.sin(t * 40) * 0.12);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.2;
+    const fy = r * 1.22;   // Ansatz am Düsenaustritt
+    const len = flameBase;
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + len);
+    fg.addColorStop(0, 'rgba(235,250,255,0.95)');
+    fg.addColorStop(0.35, 'rgba(90,210,255,0.6)');
+    fg.addColorStop(1, 'rgba(40,140,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.1, fy],
+      [nx + r * 0.1, fy],
+      [nx + r * 0.045, fy + len * 0.55],
+      [nx, fy + len],
+      [nx - r * 0.045, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    poly(ctx, [
+      [nx - r * 0.045, fy],
+      [nx + r * 0.045, fy],
+      [nx, fy + len * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, nx, fy, r * 0.3, 'rgba(110,220,255,0.5)', 0.7);
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -482,26 +504,6 @@ function drawJetFalke(ctx, r, t) {
 function drawJetNachtschatten(ctx, r, t) {
   /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
   ctx.save(); ctx.scale(1.42, 1.42);
-  /* Kurze, scharfe Afterburner */
-  const flame = 7 + Math.sin(t * 40) * 3;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let s = -1; s <= 1; s += 2) {
-    const nx = s * r * 0.22;
-    const fg = ctx.createLinearGradient(0, r * 0.98, 0, r * 1.12 + flame + 6);
-    fg.addColorStop(0, 'rgba(210,250,255,0.9)');
-    fg.addColorStop(0.5, 'rgba(70,200,255,0.5)');
-    fg.addColorStop(1, 'rgba(30,120,255,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [nx - r * 0.08, r * 0.98],
-      [nx + r * 0.08, r * 0.98],
-      [nx, r * 1.12 + flame + 6],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
-
   /* Facettierter Rumpf mit verschmolzenen Flügeln (W-Heck) */
   const bodyGrad = ctx.createLinearGradient(-r, -r, r, r);
   bodyGrad.addColorStop(0, '#2e3850');
@@ -573,27 +575,59 @@ function drawJetNachtschatten(ctx, r, t) {
   ]);
   ctx.fill();
 
-  /* Eckige Düsen mit Glut */
+  /* Eckige Düsen mit Glut — am Heckrand: Konse ragen über den Rumpf-Hinterrand,
+     die Kerne sitzen im Düsenaustritt (Flammen s. ganz am Ende) */
   for (let s = -1; s <= 1; s += 2) {
     const nx = s * r * 0.22;
     ctx.fillStyle = '#05070d';
     poly(ctx, [
       [nx - r * 0.1, r * 0.95],
       [nx + r * 0.1, r * 0.95],
-      [nx + r * 0.07, r * 1.12],
-      [nx - r * 0.07, r * 1.12],
+      [nx + r * 0.075, r * 1.16],
+      [nx - r * 0.075, r * 1.16],
     ]);
     ctx.fill();
     ctx.fillStyle = 'rgba(120,225,255,0.9)';
     poly(ctx, [
       [nx - r * 0.05, r * 0.99],
       [nx + r * 0.05, r * 0.99],
-      [nx, r * 1.1],
+      [nx, r * 1.14],
     ]);
     ctx.fill();
   }
-  glowCircle(ctx, -r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
-  glowCircle(ctx, r * 0.22, r * 1.05, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+
+  /* Kurze, scharfe Afterburner: als letztes gezeichnet (additiv), damit das W-Heck
+     die Düsenaustritte nicht verdecken — die Flammen setzen genau an den Düsen an. */
+  const flameBase = r * (0.42 + Math.sin(t * 40) * 0.1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.22;
+    const fy = r * 1.14;   // Ansatz am Düsenaustritt
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + flameBase);
+    fg.addColorStop(0, 'rgba(235,252,255,0.95)');
+    fg.addColorStop(0.45, 'rgba(80,205,255,0.55)');
+    fg.addColorStop(1, 'rgba(30,120,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.07, fy],
+      [nx + r * 0.07, fy],
+      [nx, fy + flameBase],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    poly(ctx, [
+      [nx - r * 0.03, fy],
+      [nx + r * 0.03, fy],
+      [nx, fy + flameBase * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, nx, fy, r * 0.26, 'rgba(80,210,255,0.5)', 0.7);
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -602,28 +636,6 @@ function drawJetNachtschatten(ctx, r, t) {
 function drawJetMedi(ctx, r, t) {
   /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
   ctx.save(); ctx.scale(1.35, 1.35);
-  /* Warme Zwilling-Flammen */
-  const flame = 10 + Math.sin(t * 40) * 4;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let s = -1; s <= 1; s += 2) {
-    const nx = s * r * 0.18;
-    const fg = ctx.createLinearGradient(0, r * 1.0, 0, r * 1.14 + flame + 8);
-    fg.addColorStop(0, 'rgba(255,240,214,0.95)');
-    fg.addColorStop(0.45, 'rgba(255,150,60,0.6)');
-    fg.addColorStop(1, 'rgba(255,80,30,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [nx - r * 0.09, r * 1.0],
-      [nx + r * 0.09, r * 1.0],
-      [nx + r * 0.04, r * 1.14 + flame * 0.5],
-      [nx, r * 1.14 + flame + 8],
-      [nx - r * 0.04, r * 1.14 + flame * 0.5],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
-
   /* Hauptflügel (weit gepfeilt, rot gesäumte Bugkanten) */
   for (let s = -1; s <= 1; s += 2) {
     ctx.save();
@@ -735,20 +747,59 @@ function drawJetMedi(ctx, r, t) {
   ctx.ellipse(-r * 0.04, -r * 0.78, r * 0.03, r * 0.12, -0.2, 0, TAU);
   ctx.fill();
 
-  /* Düsen (warme Glut) */
+  /* Düsen (warme Glut) am Heckrand: Konse ragen über den Rumpf-Hinterrand,
+     die Kerne sitzen im Düsenaustritt (Flammen s. ganz am Ende) */
   for (let s = -1; s <= 1; s += 2) {
     const nx = s * r * 0.18;
     ctx.fillStyle = '#2a2118';
     ctx.beginPath();
-    ctx.ellipse(nx, r * 1.02, r * 0.1, r * 0.15, 0, 0, TAU);
+    ctx.ellipse(nx, r * 1.08, r * 0.095, r * 0.14, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(40,50,70,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = 'rgba(255,190,110,0.95)';
     ctx.beginPath();
-    ctx.ellipse(nx, r * 1.02, r * 0.05, r * 0.09, 0, 0, TAU);
+    ctx.ellipse(nx, r * 1.11, r * 0.048, r * 0.085, 0, 0, TAU);
     ctx.fill();
   }
-  glowCircle(ctx, -r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
-  glowCircle(ctx, r * 0.18, r * 1.06, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+
+  /* Warme Zwilling-Flammen: als letztes gezeichnet (additiv), damit Heck und
+     Streifen die Düsenaustritte nicht verdecken — die Flammen setzen genau an
+     den Düsen an und reichen r-relativ weit nach hinten. */
+  const flameBase = r * (0.55 + Math.sin(t * 40) * 0.12);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let s = -1; s <= 1; s += 2) {
+    const nx = s * r * 0.18;
+    const fy = r * 1.2;   // Ansatz am Düsenaustritt
+    const len = flameBase;
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + len);
+    fg.addColorStop(0, 'rgba(255,244,220,0.95)');
+    fg.addColorStop(0.4, 'rgba(255,150,60,0.6)');
+    fg.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [nx - r * 0.09, fy],
+      [nx + r * 0.09, fy],
+      [nx + r * 0.04, fy + len * 0.55],
+      [nx, fy + len],
+      [nx - r * 0.04, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    poly(ctx, [
+      [nx - r * 0.04, fy],
+      [nx + r * 0.04, fy],
+      [nx, fy + len * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, nx, fy, r * 0.28, 'rgba(255,160,70,0.5)', 0.7);
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -757,32 +808,6 @@ function drawJetMedi(ctx, r, t) {
 function drawJetDonnerschlag(ctx, r, t) {
   /* Groesse: einheitlicher Look - auf Goiso-Niveau skaliert */
   ctx.save(); ctx.scale(1.55, 1.55);
-  /* Vier Flammen: 2 große (Außenbord) + 2 kleine (Zentrale) */
-  const flame = 9 + Math.sin(t * 40) * 4;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const plumes = [
-    { x: -r * 0.8, w: r * 0.12, len: flame + 9 },
-    { x: r * 0.8, w: r * 0.12, len: flame + 9 },
-    { x: -r * 0.13, w: r * 0.07, len: flame * 0.6 + 5 },
-    { x: r * 0.13, w: r * 0.07, len: flame * 0.6 + 5 },
-  ];
-  for (let i = 0; i < plumes.length; i++) {
-    const p = plumes[i];
-    const fg = ctx.createLinearGradient(0, r * 1.02, 0, r * 1.12 + p.len);
-    fg.addColorStop(0, 'rgba(255,246,220,0.95)');
-    fg.addColorStop(0.45, 'rgba(255,205,90,0.55)');
-    fg.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [p.x - p.w, r * 1.02],
-      [p.x + p.w, r * 1.02],
-      [p.x, r * 1.12 + p.len],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
-
   /* Breiter Tragflügel (leicht gepfeilt) */
   const wingGrad = ctx.createLinearGradient(0, -r * 0.4, 0, r * 0.9);
   wingGrad.addColorStop(0, '#3d8a8a');
@@ -835,14 +860,17 @@ function drawJetDonnerschlag(ctx, r, t) {
     ctx.beginPath();
     ctx.ellipse(bx, -r * 0.52, r * 0.1, r * 0.16, 0, 0, TAU);
     ctx.stroke();
-    /* Düse (hinten) */
+    /* Düse (hinten): ragt über das Boom-Ende hinaus, Kern im Austritt */
     ctx.fillStyle = '#0a1a20';
     ctx.beginPath();
-    ctx.ellipse(bx, r * 1.05, r * 0.12, r * 0.16, 0, 0, TAU);
+    ctx.ellipse(bx, r * 1.14, r * 0.11, r * 0.15, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(8,25,30,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,130,0.95)';
     ctx.beginPath();
-    ctx.ellipse(bx, r * 1.05, r * 0.06, r * 0.09, 0, 0, TAU);
+    ctx.ellipse(bx, r * 1.17, r * 0.055, r * 0.085, 0, 0, TAU);
     ctx.fill();
   }
 
@@ -888,19 +916,58 @@ function drawJetDonnerschlag(ctx, r, t) {
   ctx.ellipse(-r * 0.055, -r * 0.84, r * 0.04, r * 0.12, -0.2, 0, TAU);
   ctx.fill();
 
-  /* Kleine zentrale Düsen */
+  /* Kleine zentrale Düsen: ragen über das Nacelle-Ende hinaus */
   for (let s = -1; s <= 1; s += 2) {
     ctx.fillStyle = '#0a1a20';
     ctx.beginPath();
-    ctx.ellipse(s * r * 0.13, r * 1.06, r * 0.07, r * 0.1, 0, 0, TAU);
+    ctx.ellipse(s * r * 0.13, r * 1.12, r * 0.065, r * 0.12, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(8,25,30,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,130,0.9)';
     ctx.beginPath();
-    ctx.ellipse(s * r * 0.13, r * 1.06, r * 0.035, r * 0.055, 0, 0, TAU);
+    ctx.ellipse(s * r * 0.13, r * 1.145, r * 0.032, r * 0.065, 0, 0, TAU);
     ctx.fill();
   }
-  glowCircle(ctx, -r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
-  glowCircle(ctx, r * 0.8, r * 1.08, r * 0.3, 'rgba(255,200,90,0.5)', 0.7);
+
+  /* Vier Flammen: 2 große (Außenbord) + 2 kleine (Zentrale) — als letztes
+     gezeichnet (additiv), damit Booms und Nacelle die Düsenaustritte nicht
+     verdecken; die Flammen setzen genau an den Düsen an (r-relativ). */
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const plumes = [
+    { x: -r * 0.8, fy: r * 1.26, w: r * 0.11, len: r * (0.6 + Math.sin(t * 40) * 0.12) },
+    { x: r * 0.8, fy: r * 1.26, w: r * 0.11, len: r * (0.6 + Math.sin(t * 40) * 0.12) },
+    { x: -r * 0.13, fy: r * 1.22, w: r * 0.065, len: r * (0.42 + Math.sin(t * 40) * 0.1) },
+    { x: r * 0.13, fy: r * 1.22, w: r * 0.065, len: r * (0.42 + Math.sin(t * 40) * 0.1) },
+  ];
+  for (let i = 0; i < plumes.length; i++) {
+    const p = plumes[i];
+    const fg = ctx.createLinearGradient(0, p.fy, 0, p.fy + p.len);
+    fg.addColorStop(0, 'rgba(255,246,220,0.95)');
+    fg.addColorStop(0.45, 'rgba(255,205,90,0.55)');
+    fg.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [p.x - p.w, p.fy],
+      [p.x + p.w, p.fy],
+      [p.x, p.fy + p.len],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    poly(ctx, [
+      [p.x - p.w * 0.4, p.fy],
+      [p.x + p.w * 0.4, p.fy],
+      [p.x, p.fy + p.len * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, p.x, p.fy, p.w * 2.6, 'rgba(255,200,90,0.5)', 0.7);
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -1141,33 +1208,10 @@ function drawJetDreizack(ctx, r, t, wing) {
   ctx.save(); ctx.scale(1.45, 1.45);
   /* --- Triebwerke (zentral + 2 außen): für Flammen und Düsen --- */
   const engines = [
-    { x: 0,          y: r * 1.06,  w: r * 0.15,  power: 1.0 },
-    { x: -r * 0.34,  y: r * 1.0,   w: r * 0.12,  power: 0.85 },
-    { x: r * 0.34,   y: r * 1.0,   w: r * 0.12,  power: 0.85 },
+    { x: 0,          y: r * 1.1,   w: r * 0.15,  power: 1.0 },
+    { x: -r * 0.34,  y: r * 1.06,  w: r * 0.12,  power: 0.85 },
+    { x: r * 0.34,   y: r * 1.06,  w: r * 0.12,  power: 0.85 },
   ];
-
-  /* --- Afterburner: drei kräftige Plasmflammen (hinter allem) --- */
-  const flameBase = r * (0.5 + Math.sin(t * 40) * 0.13);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < engines.length; i++) {
-    const e = engines[i];
-    const len = (flameBase + r * 0.35) * e.power;
-    const fg = ctx.createLinearGradient(0, e.y, 0, e.y + len);
-    fg.addColorStop(0, 'rgba(235,248,255,0.95)');
-    fg.addColorStop(0.4, 'rgba(130,190,255,0.6)');
-    fg.addColorStop(1, 'rgba(45,110,255,0)');
-    ctx.fillStyle = fg;
-    poly(ctx, [
-      [e.x - e.w, e.y],
-      [e.x + e.w, e.y],
-      [e.x + e.w * 0.35, e.y + len * 0.55],
-      [e.x, e.y + len],
-      [e.x - e.w * 0.35, e.y + len * 0.55],
-    ]);
-    ctx.fill();
-  }
-  ctx.restore();
 
   /* --- Flügel (scharf gepfeilt, dunkles Stahlblau) --- */
   const wingGrad = ctx.createLinearGradient(0, -r * 0.4, 0, r * 0.75);
@@ -1305,6 +1349,43 @@ function drawJetDreizack(ctx, r, t, wing) {
   ctx.moveTo(0, -r * 1.4);         ctx.lineTo(0, r * 0.9);
   ctx.stroke();
   ctx.restore();
+
+  /* --- Afterburner: drei kräftige Plasmflammen — als letztes gezeichnet
+     (additiv), damit die Düsenringe die helle Kern-Partie nicht verdecken;
+     die Flammen setzen an den Düsenaustritten an und flackern r-relativ. --- */
+  const flameBase = r * (0.5 + Math.sin(t * 40) * 0.13);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < engines.length; i++) {
+    const e = engines[i];
+    const fy = e.y + e.w * 1.25;   // Ansatz am Düsenaustritt
+    const len = (flameBase + r * 0.3) * e.power;
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + len);
+    fg.addColorStop(0, 'rgba(235,248,255,0.95)');
+    fg.addColorStop(0.4, 'rgba(130,190,255,0.6)');
+    fg.addColorStop(1, 'rgba(45,110,255,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [e.x - e.w, fy],
+      [e.x + e.w, fy],
+      [e.x + e.w * 0.35, fy + len * 0.55],
+      [e.x, fy + len],
+      [e.x - e.w * 0.35, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    poly(ctx, [
+      [e.x - e.w * 0.45, fy],
+      [e.x + e.w * 0.45, fy],
+      [e.x, fy + len * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, e.x, fy, e.w * 1.9, 'rgba(120,185,255,0.5)', 0.75);
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -1627,6 +1708,8 @@ function drawJetGoiso(ctx, r, t) {
 
 /* Registry: alle wählbaren Jets. trail = Triebwerks-Partikelfarbe,
    spark = Explosionsfarbe beim Treffer, dx/ty = Trail-Position in r,
+   dxInner (optional) = Trail-Position des inneren Düsenpaars in r
+   (Donnerschlag mit vier Düsen: außen dx, innen dxInner),
    nose = Y der Nasenspitze in r (negativ = vorn; Mündung der Hauptwaffe).
    shieldMul = Radius der türkisen Schutzblase in r (Schild-Pickup sowie
    Start/Respawn-Unverwundbarkeit), an die gezeichnete Jet-Ausdehnung
@@ -1662,7 +1745,7 @@ const JET_SKINS = {
   donnerschlag: {
     name: 'Donnerschlag',
     desc: 'Twin-Boom-Schwergewicht mit vier Düsen und goldenen Akzenten.',
-    trail: '#ffd166', spark: '#ffd23f', dx: 1.24, ty: 2.02, nose: -2.40,
+    trail: '#ffd166', spark: '#ffd23f', dx: 1.24, ty: 2.02, dxInner: 0.2, nose: -2.40,
     shieldMul: 2.7,
     draw: drawJetDonnerschlag,
     unlocked: false,
@@ -2827,10 +2910,18 @@ class Wingman {
       }
     }
 
-    // Triebwerksspur in Skin-Farbe
+    // Triebwerksspur in Skin-Farbe — wie beim Spieler an beiden Düsen
+    // (früher nur links: rechte Düse blieb ohne Abgas-Schweif)
     const sk = this.skin;
     if (chance(0.55)) {
       game.particles.trail(this.x - this.r * sk.dx, this.y + this.r * sk.ty, sk.trail, 80);
+      game.particles.trail(this.x + this.r * sk.dx, this.y + this.r * sk.ty, sk.trail, 80);
+      // Jets mit zusätzlichem inneren Düsenpaar (Donnerschlag): dort ebenfalls
+      // trailen — leicht dünner, passend zu den kleineren Zentral-Flammen.
+      if (sk.dxInner) {
+        game.particles.trail(this.x - this.r * sk.dxInner, this.y + this.r * sk.ty, sk.trail, 80, 0.8);
+        game.particles.trail(this.x + this.r * sk.dxInner, this.y + this.r * sk.ty, sk.trail, 80, 0.8);
+      }
     }
   }
 
