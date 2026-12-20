@@ -978,6 +978,26 @@ class Game {
         this.hitBoss(b.damage, b);
         hit = true;
       }
+      // Spieler-Kugeln vs. abschießbare feindliche Projektile (Raketen ab
+      // Boss-Tier 3): hp abtragen, bei 0 kleine Detonation
+      if (!hit) {
+        for (let j = 0; j < bullets.length; j++) {
+          const eb = bullets[j];
+          if (eb.dead || eb.friendly || !eb.hp) continue;
+          if (circleHit(b.x, b.y, b.r, eb.x, eb.y, eb.r + 2)) {
+            eb.hp -= b.damage;
+            hit = true;
+            if (eb.hp <= 0) {
+              eb.dead = true;
+              this.particles.explosion(eb.x, eb.y, '#ff8c42', 10, 0.55);
+              SoundFX.explosion(0.3);
+            } else {
+              SoundFX.hit();
+            }
+            break;
+          }
+        }
+      }
       if (hit) b.dead = true;
     }
 
@@ -994,6 +1014,10 @@ class Game {
         if (b.dead || b.friendly) continue;
         if (circleHit(b.x, b.y, b.r, p.x, p.y, p.r * 0.8)) {
           b.dead = true;
+          if (b.kind === 'rocket') {   // Rakete detoniert am Jet
+            this.particles.explosion(b.x, b.y, '#ff8c42', 12, 0.6);
+            SoundFX.explosion(0.4);
+          }
           const hp0 = p.hp;
           p.damage(2, this);
           this._hitRumble(hp0);

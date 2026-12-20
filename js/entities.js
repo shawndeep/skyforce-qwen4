@@ -76,14 +76,26 @@ class Bullet {
     this.kind = opts.kind || 'bolt';
     this.homing = opts.homing || 0;
     this.life = opts.life || 3.5;
+    this.hp = opts.hp || 0;                  // Interzeption: HP bis zum Abschuss (Rakete: 2)
+    this.homingTime = opts.homingTime || 0;  // Lenkdauer in s (0 = unbegrenzt, dann geradeaus)
+    this.trailColor = opts.trailColor || null; // Spurfarbe (Raketen: grauer Rauch)
+    this.seekPlayer = !!opts.seekPlayer;     // Lenkziel: Spieler statt Gegner/Boss
     this.age = 0;
     this.dead = false;
   }
 
   update(dt, game) {
     this.age += dt;
-    if (this.homing > 0) {
-      const tgt = nearestTarget(game, this.x, this.y);
+    // Lenkung nur solange homingTime läuft (Raketen: ~1,1 s, dann geradeaus)
+    if (this.homing > 0 && (this.homingTime <= 0 || this.age < this.homingTime)) {
+      // feindliche Raketen (seekPlayer) suchen den Jet, Lenkwaffen sonst ihr Gegner-Ziel
+      let tgt;
+      if (this.seekPlayer) {
+        const p = game.player;
+        if (p && !p.dead) tgt = p;
+      } else {
+        tgt = nearestTarget(game, this.x, this.y);
+      }
       if (tgt) {
         const cur = Math.atan2(this.vy, this.vx);
         const want = angleTo(this.x, this.y, tgt.x, tgt.y);
@@ -91,7 +103,7 @@ class Bullet {
         const sp = Math.hypot(this.vx, this.vy);
         this.vx = Math.cos(na) * sp;
         this.vy = Math.sin(na) * sp;
-        if (chance(0.5)) game.particles.trail(this.x, this.y, '#ffd23f', 0);
+        if (chance(0.5)) game.particles.trail(this.x, this.y, this.trailColor || '#ffd23f', 0);
       }
     }
     this.x += this.vx * dt;
@@ -103,6 +115,7 @@ class Bullet {
   }
 
   draw(ctx) {
+    if (this.kind === 'rocket') { this._drawRocket(ctx); return; }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Spur
@@ -121,6 +134,38 @@ class Bullet {
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 0.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // Gestreckte Rakete: helle Hülle, orangefarbene Spitze + Flossen, flackernde
+  // Abgasflamme (Rauchspur kommt als graue Partikel aus trailColor)
+  _drawRocket(ctx) {
+    const a = Math.atan2(this.vy, this.vx);
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(a + Math.PI / 2);           // lokale -y = Flugrichtung
+    // Abgas-Flamme (additiv)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowCircle(ctx, 0, 13, 6, 'rgba(255,150,60,0.85)', 0.7);
+    ctx.fillStyle = 'rgba(255,190,90,0.9)';
+    poly(ctx, [[-3, 10], [3, 10], [rand(-1.2, 1.2), 10 + 5 + rand(0, 5)]]);
+    ctx.fill();
+    ctx.restore();
+    // Hülle
+    ctx.fillStyle = '#d8dde6';
+    poly(ctx, [[-4, 10], [-4, -5], [0, -12], [4, -5], [4, 10]]);
+    ctx.fill();
+    // Spitze
+    ctx.fillStyle = this.color;
+    poly(ctx, [[-4, -5], [0, -12], [4, -5]]);
+    ctx.fill();
+    // Flossen
+    ctx.fillStyle = '#8a93a3';
+    poly(ctx, [[-4, 3], [-8, 12], [-4, 10]]);
+    ctx.fill();
+    poly(ctx, [[4, 3], [8, 12], [4, 10]]);
+    ctx.fill();
     ctx.restore();
   }
 }
@@ -2121,6 +2166,11 @@ class Enemy {
 /* HP-Schwellen (Anteile), bei denen der Boss nacheinander eine zufällige
    seiner 4 Düsen verliert: 80 % -> 60 % -> 40 % -> 20 % */
 const BOSS_NOZZLE_THRESH = [0.8, 0.6, 0.4, 0.2];
+// Tier-Eskalation: Laser (Tier 2+) und Raketen-Pods (Tier 3+)
+const BOSS_LASER_CHARGE = 0.85;  // s Ladezeit, bevor der Streiflauf startet
+const BOSS_LASER_FIRE = 1.5;     // s Laufdauer des Streifens
+const BOSS_LASER_SWEEP = 0.55;   // rad Ausschlag um senkrecht (±)
+const BOSS_POD_DEPLOY = 0.7;     // s Ausfahrzeit der Raketen-Pods nach Ankunft
 
 class Boss {
   constructor(wave, game) {
@@ -2129,6 +2179,7 @@ class Boss {
     this.y = -160;
     this.r = 62;
     const tier = Math.max(1, Math.round(wave / CONFIG.BOSS_EVERY));
+    this.tier = tier;      // Begegnungs-Stufe — schaltet Flugverhalten + Spezialwaffen frei
     this.maxHp = Math.round(CONFIG.BOSS_BASE_HP * (1 + (tier - 1) * 0.7));
     this.hp = this.maxHp;
     this.phase = 0;
@@ -2153,6 +2204,22 @@ class Boss {
     this.dying = false;      // Ketten-Tod aktiv
     this.dieT = 0;           // Sekunden seit Todesstoß
     this.deathAcc = 0;       // Takt-Timer für die Detonations-Kette
+    // --- Tier-Eskalation (deterministisch pro Begegnung) ---
+    // Flug: Tier 1 schwingt (sway), Tier 2 gleitet auf den Spieler + Ausfallschritt
+    // (hunter), Tier 3+ fliegt Acht (figure8). Tier 4+ = 30 % schnelleres Tempo.
+    this.fly = this.tier >= 3 ? 'figure8' : (this.tier === 2 ? 'hunter' : 'sway');
+    this.flyTempo = this.tier >= 4 ? 1.3 : 1;
+    this.dashT = 0;          // hunter: Restzeit des aktuellen Ausfallschritts
+    this.dashCd = 1.5;       // hunter: Countdown bis zum nächsten Ausfallschritt
+    // Laser (Tier 2+): erster Streiflauf kurz nach Ankunft, dann lange Pause
+    this.laserTimer = this.tier >= 2 ? rand(4, 6) : 0;
+    this.laserState = 'idle';   // idle | charge | fire
+    this.laserT = 0;
+    this.laserAng = Math.PI / 2;
+    this.laserDir = 1;          // Streif-Richtung: startet auf der Spieler-Seite
+    // Raketen-Pods (Tier 3+): fahren nach Ankunft aus, Salven mit eigenem Takt
+    this.podsOut = 0;
+    this.rocketTimer = this.tier >= 3 ? rand(3.5, 5) : 0;
   }
 
   // Schild-Zyklus nach Waffenstufe wuerfeln: niedrige Stufen (unter 5 noch
@@ -2400,6 +2467,112 @@ class Boss {
     else if (atk === 'spiral') this.attackSpiral(phase);
   }
 
+  /* --- Tier 2+: roter Laser -------------------------------------------
+     Eigener Taktgeber (kein Teil des Bullet-Hellen-Pools): lädt ~0,85 s auf
+     (dünner Faden + wachsender Glut am Sensor-Schlitz), dann streift der
+     Balken ~1,5 s lang langsam von der Spieler-Seite zur anderen (±0,55 rad
+     um senkrecht). Danach lange Pause (~6,5–8,5 s). Tier 4+: Doppellaser. */
+  _laserStep(dt, game) {
+    if (this.laserState === 'idle') {
+      this.laserTimer -= dt;
+      const p = game.player;
+      if (this.laserTimer <= 0 && p && !p.dead) {
+        this.laserState = 'charge';
+        this.laserT = 0;
+        this.laserDir = (p.x >= this.x) ? 1 : -1;   // Streife startet Spieler-Seite
+        SoundFX.bossLaserCharge();
+      }
+      return;
+    }
+    this.laserT += dt;
+    if (this.laserState === 'charge') {
+      if (this.laserT >= BOSS_LASER_CHARGE) {
+        this.laserState = 'fire';
+        this.laserT = 0;
+        SoundFX.bossLaserFire();
+      }
+      return;
+    }
+    // fire: langsamer Streiflauf von -SWEEP nach +SWEEP (Richtung startet Spieler-Seite)
+    const k = clamp(this.laserT / BOSS_LASER_FIRE, 0, 1);
+    this.laserAng = Math.PI / 2 - BOSS_LASER_SWEEP * this.laserDir
+                   + 2 * BOSS_LASER_SWEEP * this.laserDir * k;
+    if (k >= 1) {
+      this.laserState = 'idle';
+      this.laserTimer = rand(6.5, 8.5);
+      return;
+    }
+    this._laserDamage(game);
+  }
+
+  // Aktive Balken-Winkel (Tier 4+: zwei versetzte Säulen)
+  _laserBeams() {
+    if (this.tier >= 4) return [this.laserAng - 0.16, this.laserAng + 0.16];
+    return [this.laserAng];
+  }
+
+  _laserDamage(game) {
+    const p = game.player;
+    if (!p || p.dead || p.invuln > 0) return;
+    const ex = this.x, ey = this.y + this.r * 0.42;   // Emitter = Sensor-Schlitz
+    for (const a of this._laserBeams()) {
+      const dx = p.x - ex, dy = p.y - ey;
+      const dirx = Math.cos(a), diry = Math.sin(a);
+      const proj = dx * dirx + dy * diry;
+      if (proj < 0) continue;                          // hinter dem Emitter
+      const perp = Math.abs(dx * diry - dy * dirx);    // Abstand zur Balken-Linie
+      if (perp < 9 + p.r * 0.55) {
+        const hp0 = p.hp;
+        p.damage(CONFIG.CONTACT_DAMAGE + 1, game);     // Respawn-Unverwundbarkeit greift
+        if (game._hitRumble) game._hitRumble(hp0);
+        return;
+      }
+    }
+  }
+
+  /* --- Tier 3+: Raketen-Pods ------------------------------------------
+     Salven mit eigenem Takt (~4,5–6,5 s): 2 Raketen (Tier 3) bzw. 4 (Tier 4+),
+     abwechselnd aus beiden Pods. Langsam (210 vs. 340 Spieler-Speed), ~1,1 s
+     leichte Lenkung, dann geradeaus — und mit 2 HP abschießbar. */
+  _rocketStep(dt, game) {
+    this.rocketTimer -= dt;
+    if (this.rocketTimer > 0) return;
+    const p = game.player;
+    if (this.podsOut < 1 || !p || p.dead) { this.rocketTimer = 0.4; return; }
+    this.attackRockets(game);
+    this.rocketTimer = rand(4.5, 6.5) / this.flyTempo;
+  }
+
+  attackRockets(game) {
+    const n = this.tier >= 4 ? 4 : 2;
+    SoundFX.rocketLaunch();
+    for (let i = 0; i < n; i++) {
+      const side = (i % 2 === 0) ? -1 : 1;
+      const pod = this._podPos(side);
+      // Tier 4+: zwei Raketen je Pod nacheinander versetzt (Fächer + Reihen-
+      // versatz), damit die Salve lesbar statt als Deckung zu fliegen scheint
+      const pair = Math.floor(i / 2);
+      const spread = this.tier >= 4 ? 0.14 + pair * 0.2 : 0.22;
+      const ang = Math.PI / 2 + side * spread + rand(-0.06, 0.06);
+      const sp = 210;
+      game.bullets.push(new Bullet(
+        pod.x, pod.y + (pair ? 7 : -7), Math.cos(ang) * sp, Math.sin(ang) * sp,
+        {
+          r: 7, color: '#ff8c42', kind: 'rocket', damage: 2,
+          hp: 2, homing: 1.3, homingTime: 1.1, seekPlayer: true,
+          trailColor: '#9aa2ad', life: 5,
+        }
+      ));
+      game.particles.explosion(pod.x, pod.y, '#ffb347', 5, 0.4);   // Start-Feuer
+    }
+    game.shake(3);
+  }
+
+  // Weltposition eines ausgefahrenen Pods an der Flügelspitze (wie in draw)
+  _podPos(side) {
+    return { x: this.x + side * this.r * 1.42, y: this.y + this.r * 0.34 };
+  }
+
   update(dt, game) {
     this.t += dt;
     if (this.flash > 0) this.flash -= dt * 14;
@@ -2428,16 +2601,43 @@ class Boss {
       if (this.y >= 140) { this.y = 140; this.entering = false; }
       return;
     }
-    this.moveT += dt;
+    // Nach Ankunft: Raketen-Pods fahren aus (nur ab Tier 3 vorhanden)
+    if (this.tier >= 3 && this.podsOut < 1) {
+      this.podsOut = Math.min(1, this.podsOut + dt / BOSS_POD_DEPLOY);
+    }
+    this.moveT += dt * this.flyTempo;
     const range = CONFIG.W / 2 - 90;
-    this.x = CONFIG.W / 2 + Math.sin(this.moveT * 0.6) * range;
-    this.y = 140 + Math.sin(this.moveT * 1.3) * 12;
+    if (this.fly === 'hunter') {
+      // Jäger (Tier 2): gleitet auf die Spieler-X zu; alle ~2,2–3,4 s ein
+      // ruckartiger Ausfallschritt-Burst — drückend, aber sehbar
+      const p = game.player;
+      const tx = (p && !p.dead) ? clamp(p.x, 60, CONFIG.W - 60) : CONFIG.W / 2;
+      this.dashCd -= dt;
+      if (this.dashCd <= 0) { this.dashT = 0.4; this.dashCd = rand(2.2, 3.4); }
+      if (this.dashT > 0) this.dashT -= dt;
+      const sp = (this.dashT > 0 ? 250 : 75) * this.flyTempo;
+      const dx = tx - this.x;
+      this.x += clamp(dx, -sp * dt, sp * dt);
+      this.y = 140 + Math.sin(this.moveT * 1.1) * 16;
+    } else if (this.fly === 'figure8') {
+      // Acht (Tier 3+): x schwingt langsam, y doppelt so schnell → 8-Muster
+      this.x = CONFIG.W / 2 + Math.sin(this.moveT * 0.55) * range;
+      this.y = 140 + Math.sin(this.moveT * 1.1) * 30;
+    } else {
+      // sway (Tier 1) — unveränderte Basis-Schaukel
+      this.x = CONFIG.W / 2 + Math.sin(this.moveT * 0.6) * range;
+      this.y = 140 + Math.sin(this.moveT * 1.3) * 12;
+    }
 
     this.attackTimer -= dt;
     if (this.attackTimer <= 0 && game.player && !game.player.dead) {
       this.doAttack(game);
-      this.attackTimer = Math.max(0.55, 1.5 - this.phase * 0.35) * rand(0.85, 1.15);
+      this.attackTimer = Math.max(0.55, 1.5 - this.phase * 0.35) * rand(0.85, 1.15) / this.flyTempo;
     }
+
+    // Spezialwaffen nach Tier-Freischaltung (eigene Taktgeber, lange Telegraphen)
+    if (this.tier >= 2) this._laserStep(dt, game);
+    if (this.tier >= 3) this._rocketStep(dt, game);
 
     // Zufällige Schild-Zyklen: kurze Zeit aktiv, laenger Pause — nur Raketen
     // (kind 'missile') durchschlagen den Schild, alles andere wird abgewehrt.
@@ -2532,6 +2732,44 @@ class Boss {
     ctx.moveTo(-r * 0.3, r * 0.27); ctx.lineTo(-r * 0.2, r * 0.7);
     ctx.moveTo(r * 0.3, r * 0.27); ctx.lineTo(r * 0.2, r * 0.7);
     ctx.stroke();
+
+    // Raketen-Pods (ab Tier 3): Startkästen gleiten nach Ankunft aus den
+    // Flügeln; 4 Rohrmündungen glühen rot, kurz bevor eine Salve geht
+    if (this.podsOut > 0.02) {
+      const k = this.podsOut * this.podsOut * (3 - 2 * this.podsOut);   // smoothstep
+      const tubeGlow = (!this.entering && this.rocketTimer > 0 && this.rocketTimer < 0.7)
+        ? 0.5 + 0.5 * Math.sin(this.t * 30) : 0;
+      for (let s = -1; s <= 1; s += 2) {
+        ctx.save();
+        ctx.translate(s * r * (0.8 + 0.62 * k), r * 0.34);
+        // Ausfahr-Schatten zur Flügelseite
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-s * r * 0.55, 0); ctx.lineTo(0, 0); ctx.stroke();
+        // Startkasten (eckig, wie der Rumpf-Stil)
+        ctx.fillStyle = col || '#1a2029';
+        ctx.strokeStyle = ACC(0.35); ctx.lineWidth = 1.5;
+        poly(ctx, [
+          [-r * 0.26, -r * 0.15], [r * 0.26, -r * 0.15], [r * 0.3, 0],
+          [r * 0.26, r * 0.15], [-r * 0.26, r * 0.15], [-r * 0.3, 0],
+        ]);
+        ctx.fill(); ctx.stroke();
+        // 4 Rohrmündungen (2×2)
+        for (let ry = -1; ry <= 1; ry += 2) {
+          for (let rx = -1; rx <= 1; rx += 2) {
+            const tx = rx * r * 0.12, ty = ry * r * 0.062;
+            ctx.fillStyle = '#05070a';
+            ctx.beginPath(); ctx.arc(tx, ty, r * 0.045, 0, TAU); ctx.fill();
+            if (tubeGlow > 0) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              glowCircle(ctx, tx, ty, r * 0.075, 'rgba(255,80,40,0.95)', tubeGlow * 0.8);
+              ctx.restore();
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
 
     // Rücken-Wirbelfaden (glüht, pulsiert — heißer + unruhiger mit der Phase,
     // schwillt beim Angriff an und flackert)
@@ -2631,6 +2869,52 @@ class Boss {
       ctx.restore();
     }
 
+    ctx.restore();
+
+    // Roter Laser (Tier 2+) in Weltkoordinaten — über dem Rumpf, damit der
+    // Balken scheinbar aus dem Sensor-Schlitz kommt
+    if (!this.dying && !this.dead && this.laserState !== 'idle') this._drawLaser(ctx);
+  }
+
+  _drawLaser(ctx) {
+    const ex = this.x, ey = this.y + this.r * 0.42;   // Emitter = Sensor-Schlitz
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    if (this.laserState === 'charge') {
+      // Telegraph: dünner roter Faden, schießt nach unten + Glut schwillt
+      const k = clamp(this.laserT / BOSS_LASER_CHARGE, 0, 1);
+      const flick = 0.7 + 0.3 * Math.sin(this.t * 42);
+      const len = (CONFIG.H - this.y + 200) * (0.25 + 0.75 * k);
+      ctx.strokeStyle = 'rgba(255,60,50,' + ((0.2 + 0.5 * k) * flick).toFixed(3) + ')';
+      ctx.lineWidth = 1 + 2.5 * k;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex, ey + len);
+      ctx.stroke();
+      glowCircle(ctx, ex, ey, 6 + 16 * k, 'rgba(255,70,50,0.95)', (0.3 + 0.55 * k) * flick);
+    } else {
+      // Streif-Balken: weißer Kern + rote Glutschicht, sanft ein-/ausblending
+      const fade = clamp(Math.min(this.laserT * 8, (BOSS_LASER_FIRE - this.laserT) * 6), 0, 1);
+      const flick = 0.85 + 0.15 * Math.sin(this.t * 55);
+      const len = CONFIG.H + 240;
+      for (const a of this._laserBeams()) {
+        const tx = ex + Math.cos(a) * len, ty = ey + Math.sin(a) * len;
+        ctx.strokeStyle = 'rgba(255,40,30,' + (0.22 * fade * flick).toFixed(3) + ')';
+        ctx.lineWidth = 26;
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,80,55,' + (0.5 * fade).toFixed(3) + ')';
+        ctx.lineWidth = 13;
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,190,170,' + (0.85 * fade).toFixed(3) + ')';
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * fade).toFixed(3) + ')';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke();
+      }
+      glowCircle(ctx, ex, ey, 24, 'rgba(255,70,50,0.95)', 0.85 * fade * flick);
+    }
     ctx.restore();
   }
 }
