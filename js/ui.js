@@ -18,13 +18,15 @@ class JetPreview {
     this.game = game;
     this.ctx = canvas ? canvas.getContext('2d') : null;
     this.W = 210;
-    this.H = 140;
+    /* Hoehe 192: gleiches Mase wie jet-varianten.html (r = H/6, dort 240/40)
+       — oben/unten bleibt wie in der Galerie Luft zum Rand */
+    this.H = 192;
     this._raf = 0;
     this._stars = [];
     this._starJet = null;   // Merkt, für welchen Jet die Sterne erzeugt wurden
     this._frame = this._frame.bind(this);
 
-    // Scharfe Darstellung auf High-DPI-Displays (CSS-Größe bleibt 210×140)
+    // Scharfe Darstellung auf High-DPI-Displays (CSS-Größe bleibt 210×192)
     if (this.ctx) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = this.W * dpr;
