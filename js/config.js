@@ -41,10 +41,10 @@ const CONFIG = {
   // Wingman-Pickup: eigener Wurf, ausserhalb der Crate-Tabelle —
   // ein begleitender Jet fliegt WINGMAN_DURATION Sekunden mit
   WINGMAN_CHANCE: 0.03,        // 3 % pro besiegtem Gegner
-  WINGMAN_DURATION: 60,        // s Flugzeit (1 Minute)
+  WINGMAN_DURATION: 30,        // s Flugzeit (halbe Minute)
   WINGMAN_FIRE_INTERVAL: 0.24, // s zwischen Salven
   WINGMAN_BULLET_DMG: 3,       // Schaden pro Bolzen — staerker als jedes
-                               // Spieler-Level; Trade-off fuer die 60 s
+                               // Spieler-Level; Trade-off fuer die 30 s
 
   // Laser-Pickup: eigener seltener Wurf (wie der Wingman) — beim
   // Einsammeln feuert der Jet für LASER_DURATION Sekunden eine dicke
