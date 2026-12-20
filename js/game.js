@@ -606,7 +606,7 @@ class Game {
     } else {
       this.wingman = new Wingman(this, id);
     }
-    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 1 Minute', 1.5);
+    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 1 Minute, stärkere Waffen', 1.5);
     SoundFX.announce('wingman');
   }
 

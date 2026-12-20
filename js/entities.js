@@ -2741,10 +2741,11 @@ class Pickup {
 }
 
 /* ============================================================
-   WINGMAN  (begleitender JPEG — per Pickup beschworen)
+   WINGMAN  (begleitender Jet — per Pickup beschworen)
    Fliegt CONFIG.WINGMAN_DURATION Sekunden in der Formation
-   neben dem Spieler und feuert mit fester Stärke (2 Salven,
-   Basis-Schaden — unabhängig von allen Upgrades). Der Wingman
+   neben dem Spieler und feuert stärkere Waffen als der Spieler
+   (2 Salven, dreifacher Basisschaden — unabhängig von allen
+   Upgrades). Der Wingman
    ist unverwundbar: Gegner und feindliches Feuer ignorieren ihn —
    ein aktiver Schild (sichtbare Puls-Blase) macht das kenntlich.
    Läuft die Zeit ab, steigt er senkrecht aus dem Bild.
@@ -2798,7 +2799,7 @@ class Wingman {
       this.x = lerp(this.x, tx, k);
       this.y = lerp(this.y, ty, k);
       this.tilt = lerp(this.tilt, clamp((tx - this.x) / 70, -1, 1) * 0.35, 0.12);
-      // Feuer — feste Stärke, unabhängig von Upgrades
+      // Feuer — feste, starke Munition, unabhängig von Upgrades
       this.fireTimer -= dt;
       if (this.fireTimer <= 0) {
         this.shoot(game);
@@ -2822,12 +2823,14 @@ class Wingman {
     // bei Tilt gegenläufig
     const mx = this.x - ny * Math.sin(this.tilt);
     const my = this.y + ny * Math.cos(this.tilt);
+    // Stärkere Waffen als der Spieler: größere Bolzen (r 4.4) mit
+    // dreifachem Basisschaden — Trade-off für die begrenzte Flugzeit
     for (let i = 0; i < 2; i++) {
       const off = i === 0 ? -5 : 5;
       game.bullets.push(new Bullet(
         mx + off, my,
         0, -spd,
-        { friendly: true, r: 3.2, damage: CONFIG.PLAYER_BULLET_DMG, color: this.skin.trail, kind: 'bolt' }
+        { friendly: true, r: 4.4, damage: CONFIG.WINGMAN_BULLET_DMG, color: this.skin.trail, kind: 'bolt' }
       ));
     }
     game.particles.spark(mx, my, this.skin.trail);
