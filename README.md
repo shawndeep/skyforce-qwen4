@@ -33,6 +33,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 | Shift                                                                     | Fokus-Modus (langsamer, präzise)                                                                                                                                        |
 | P / Esc                                                                   | Pause (im Upgrade-Shop: schließen)                                                                                                                                      |
 | M                                                                         | Ton an/aus                                                                                                                                                              |
+| Gamepad (Standard-Mapping)                                                | Links-Stick / D-Pad: Schiff bewegen — A: bestätigen, B: Bombe im Spiel / zurück in Menüs, Start: Pause, Select: Ton, LT: Fokus-Modus; dezenter Rumble bei Treffer und Bombe, kurzer Hinweis unten bei Verbindung |
 
 
 ## Aktuelle Features

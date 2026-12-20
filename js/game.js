@@ -45,6 +45,9 @@ class Game {
     this.bannerSub = '';
     this.bannerT = 0;
     this.bannerDur = 1;
+    this.padHintT = 0;        // Gamepad-Verbindungs-Hinweis: Restlaufzeit in s
+    this.padHintText = '';
+    this.padHintColor = '#7dffb0';
     this._criticalSpoken = false; // Funkspruch "Energieschild kritisch!" bereits ausgelöst?
     this.shopFrom = 'menu';
 
@@ -158,6 +161,16 @@ class Game {
       if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop' || this.state === 'gameover' || this.state === 'records') {
         this.ui.navMove(dir);
       }
+    };
+    // Gamepad: B ist im Run die Bombe und sonst "Zurück" — Input fragt den
+    // aktuellen State über das Prädikat ab
+    inp.isPlaying = () => this.state === 'playing';
+    // Gamepad an-/abgesteckt: kurzer Hinweis am unteren Bildrand, unabhängig
+    // vom zentrierten Banner-System
+    inp.onPadConnect = (connected) => {
+      this.padHintText = connected ? 'GAMEPAD VERBUNDEN' : 'GAMEPAD GETRENNT';
+      this.padHintColor = connected ? '#7dffb0' : '#ff9d9d';
+      this.padHintT = 2.2;
     };
   }
 
@@ -404,6 +417,7 @@ class Game {
     SoundFX.bomb();
     this.shake(16);
     this.flashT = 0.35;
+    this.input.rumble(0.5, 0.85, 220);   // dezenter Rumble (nur wenn Pad mit Motor)
 
     // feindliche Kugeln -> Punkte + Funken
     for (let i = 0; i < this.bullets.length; i++) {
@@ -423,6 +437,13 @@ class Game {
       this.hitBoss(30);
     }
     this.particles.explosion(p.x, p.y - 40, '#ffffff', 40, 1.4);
+  }
+
+  // Dezenter Rumble, wenn der Spieler wirklich Schaden nimmt — HP-Vergleich,
+  // denn damage() kann durch Unverwundbarkeit oder Schild geblockt sein
+  _hitRumble(hpBefore) {
+    const p = this.player;
+    if (p && p.hp < hpBefore) this.input.rumble(0.55, 0.8, 130);
   }
 
   /* ---------- Treffer / Tode ---------- */
@@ -863,6 +884,7 @@ class Game {
     this.background.update(dt, bgSpeed);
     this.particles.update(dt);
     if (this.bannerT > 0) this.bannerT -= dt;
+    if (this.padHintT > 0) this.padHintT -= dt;
     if (this.flashT > 0) this.flashT -= dt;
     this.shakeMag = Math.max(0, this.shakeMag - 26 * dt);
 
@@ -972,7 +994,9 @@ class Game {
         if (b.dead || b.friendly) continue;
         if (circleHit(b.x, b.y, b.r, p.x, p.y, p.r * 0.8)) {
           b.dead = true;
+          const hp0 = p.hp;
           p.damage(2, this);
+          this._hitRumble(hp0);
           if (p.invuln > 0) return; // nach Treffer kurz unverwundbar
         }
       }
@@ -985,13 +1009,17 @@ class Game {
         if (e.dead) continue;
         if (circleHit(e.x, e.y, e.r * 0.9, p.x, p.y, p.r * 0.8)) {
           this.hitEnemy(e, 4, true);
+          const hp0 = p.hp;
           p.damage(CONFIG.CONTACT_DAMAGE, this);
+          this._hitRumble(hp0);
           if (p.invuln > 0) return;
         }
       }
       if (boss && !boss.dead && !boss.dying && !boss.entering &&
           circleHit(boss.x, boss.y, boss.r * 0.85, p.x, p.y, p.r * 0.8)) {
+        const hp0 = p.hp;
         p.damage(CONFIG.CONTACT_DAMAGE + 1, this);
+        this._hitRumble(hp0);
       }
     }
 
@@ -1046,6 +1074,7 @@ class Game {
       this._drawHUD(ctx);
     }
     this._drawBanner(ctx);
+    this._drawPadHint(ctx);
   }
 
   _drawHUD(ctx) {
@@ -1217,6 +1246,25 @@ class Game {
       ctx.strokeText(this.bannerSub, CONFIG.W / 2, cy + 30);
       ctx.fillText(this.bannerSub, CONFIG.W / 2, cy + 30);
     }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  // Kurzer Gamepad-Hinweis am unteren Bildrand (verbunden = grün,
+  // getrennt = rot); klingt in den letzten 0.6 s aus
+  _drawPadHint(ctx) {
+    if (this.padHintT <= 0 || !this.padHintText) return;
+    let a = 1;
+    if (this.padHintT < 0.6) a = this.padHintT / 0.6;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center';
+    ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = this.padHintColor;
+    ctx.strokeText(this.padHintText, CONFIG.W / 2, CONFIG.H - 10);
+    ctx.fillText(this.padHintText, CONFIG.W / 2, CONFIG.H - 10);
     ctx.restore();
     ctx.globalAlpha = 1;
   }
