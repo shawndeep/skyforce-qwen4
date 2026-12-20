@@ -2864,9 +2864,12 @@ class Wingman {
     glowCircle(ctx, 0, 0, this.r * 2, this.skin.trail, 0.16);
     this.skin.draw(ctx, this.r, this.t, 0);
     // Aktiver Schild — der Wingman ist unverwundbar; die pulsierende Blase
-    // macht das sichtbar (stilgleich zum Boss-Schild, nur rund)
+    // macht das sichtbar (stilgleich zum Boss-Schild, nur rund). Der Radius
+    // folgt dem shieldMul des jeweiligen Jet-Skins (wie beim Spieler-Schild),
+    // damit die Blase den Rumpf einschließt — Nase und Flügelspitzen ragten
+    // bei dem bisherigen Fixwert 1.8 r noch heraus.
     const sa = 0.5 + 0.22 * Math.sin(this.t * 9);
-    const sr = this.r * 1.8;
+    const sr = this.r * (this.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);
     const sg = ctx.createRadialGradient(0, 0, this.r * 0.3, 0, 0, sr);
     sg.addColorStop(0, 'rgba(53,224,255,0)');
     sg.addColorStop(0.78, 'rgba(53,224,255,' + (sa * 0.06).toFixed(3) + ')');
