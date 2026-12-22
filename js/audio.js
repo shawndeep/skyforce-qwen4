@@ -994,6 +994,22 @@ const VOICE_VOLUME = 0.55;   // Sprechlautstaerke 0..1 (Browserspeech-Skalierung
 const COMMS_DUCK = 0.45;     // Musik-Faktor 0..1, waehrend eine Ansage spricht
 const COMMS_STATIC = 0.028;  // Statik-Bett unter der Stimme (sehr zurueckhaltend)
 
+// Firefox unter macOS: Der System-Sprachsynthesizer wirft nach JEDEM Satz
+// einen lauten Knall/Ploenker (use-after-free in Apples TextToSpeech-
+// Framework; Firefox' jemalloc fuellt freigegebene Puffer mit Poison-
+// Bytes, die der Audio-Endfade dann liest — Mozilla-Bug 2057741 u.a.).
+// Chrome/Safari sind sauber, ein Apple-Fix kommt per macOS-Update; im Web
+// ist der Knall nicht herauszufiltern. Bis dahin bleibt die Stimme auf
+// Firefox+Mac stumm — Radiomotiv + Banner uebermitteln die Information
+// weiterhin (wie bei fehlender deutscher Stimme). Der UA jedes Macs
+// enthaelt "Macintosh", Firefox zeichnet sich zusaetzlich mit "Firefox/" aus.
+function isFirefoxOnMac() {
+  try {
+    var ua = (window.navigator && window.navigator.userAgent) || '';
+    return ua.indexOf('Firefox/') >= 0 && /Macintosh|Mac OS X/i.test(ua);
+  } catch (e) { return false; }
+}
+
 // Text + Stimm-Parameter pro Ereignis (rate/pitch = Charakter der Ansage,
 // zertaenelt: boss dringend/hoch, over tief und gravitaetlich, record
 // hell, weapon sachlich-mechanisch). Zusaetzlich gibt _pumpSpeech() jeder
@@ -1054,6 +1070,7 @@ class Sound {
     this._speechId = 0;
     this._speechTimer = 0;
     this._noVoiceWarned = false;
+    this._ffMacWarned = false; // Firefox/Mac-Hinweis nur einmal ausgeben
     this._bedSrc = null;    // Statik-Bett unter der Stimme (loopendes Rauschen)
     this._bedGain = null;
     this._laserDrone = null; //-bed des Laser-Dauerton (siehe laserDroneOn)
@@ -1184,12 +1201,18 @@ class Sound {
       f.frequency.setValueAtTime(opts.filterFreq || 1000, t);
       if (opts.filterTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, opts.filterTo), t + (opts.dur || 0.2));
       const g = this.ctx.createGain();
-      const peak = opts.gain != null ? opts.gain : 0.3;
-      g.gain.setValueAtTime(peak, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (opts.dur || 0.2));
+      const peak = Math.max(0.0001, opts.gain != null ? opts.gain : 0.3);
+      const dur = opts.dur || 0.2;
+      // Kurze Attack-Rampe: ein harter Sprung auf t=0 waere ein Klick
+      // (Diskontinuitaet) — und Firefox zuckt mit AudioParam-Werten auf
+      // currentTime (Mozilla-Bug 1895569)
+      const atk = Math.min(0.003, dur * 0.4);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + atk);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(f); f.connect(g); g.connect(opts.dest || this.sfxGain);
       src.start(t);
-      src.stop(t + (opts.dur || 0.2) + 0.05);
+      src.stop(t + dur + 0.05);
     } catch (e) {}
   }
 
@@ -1594,6 +1617,15 @@ class Sound {
   // opts.fx = false schaltet den Funk-Rahmen um die Stimme ab)
   speak(text, opts) {
     if (this.muted) return;
+    // Firefox+macOS: System-Stimme kaputt (Knall nach jedem Satz, Mozilla-
+    // Bug 2057741) — komplett umgehen, Funk+Banner tragen die Info.
+    if (isFirefoxOnMac()) {
+      if (!this._ffMacWarned) {
+        this._ffMacWarned = true;
+        if (window.console && console.info) console.info('Firefox unter macOS: Sprachausgabe stumm (OS-Bug mit Lautstaerke-Knick) — Funk-Modus + Banner bleiben.');
+      }
+      return;
+    }
     try {
       if (!('speechSynthesis' in window)) return;
       if (!this._pickVoice()) {
@@ -1667,13 +1699,21 @@ class Sound {
 
   // Alle Ansagen stoppen (Run-Start/Ende, Stumm, Modus aus, Hintergrund-Tab)
   clearSpeech() {
+    let busy = this._speaking || this._speechQueue.length > 0;
+    if (!busy) {
+      // Fallback: der Synth spricht vllt. noch (States driften mal) — dann
+      // ist cancel legitim
+      try { busy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending); } catch (e) {}
+    }
     this._speechQueue.length = 0;
     this._speechSeq++;            // offene Callbacks unschoedlich machen
     this._speaking = false;
     if (this._speechTimer) { clearTimeout(this._speechTimer); this._speechTimer = 0; }
     this._commsBedOff();          // Statik-Bett sofort stoppen (kein Schuss-Klick)
     this._commsDuck(false);       // Musik-Duck zuruecknehmen
-    try { window.speechSynthesis.cancel(); } catch (e) {}
+    // cancel() nur wenn ueberhaupt etwas lief: ein idle Synth neu zu starten,
+    // loest unter macOS einen Klick aus (upstream Read-Aloud: cancelIfBusy)
+    if (busy) { try { window.speechSynthesis.cancel(); } catch (e) {} }
   }
 
   /* ---------- Ansagen (einheitlicher Einstieg) ----------
@@ -1690,8 +1730,9 @@ class Sound {
     if (fn) {
       let d = opts.delay || 0;
       // beim Rekord wartet das Motiv, bis die Vor-Ansage als Sprache
-      // durch ist
-      if (kind === 'record') d = Math.max(d, 3.2);
+      // durch ist — auf Firefox+Mac gibt es keine Stimme, da reicht der
+      // Motiv-Overhang (radioRecord endet bei ~0,98 s)
+      if (kind === 'record') d = Math.max(d, isFirefoxOnMac() ? 1.0 : 3.2);
       this[fn](d);
     }
     if (!line) return;
