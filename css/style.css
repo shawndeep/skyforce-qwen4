@@ -92,6 +92,12 @@ html, body {
   max-width: 360px;
   max-height: 100%;
   overflow-y: auto;
+  /* body setzt touch-action: none (Touch-Pan waehrend des Spiels sperren). Damit
+     das Panel auf Touch-Geraeten per Finger scrollbar bleibt, hier das
+     vertikale Panning wieder erlauben; overscroll laeuft nicht weiter
+     ueber das Panel hinaus (kein Page-Rubber-Band auf dem Handy) */
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 16px;
@@ -126,9 +132,9 @@ html, body {
 .btn {
   display: block;
   width: 100%;
-  margin: 10px 0;
-  padding: 13px 16px;
-  font-size: 15px;
+  margin: 6px 0;
+  padding: 9px 14px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;   /* einheitliche Grossschreibung, auch bei dynamischen Labels */
@@ -177,6 +183,25 @@ html, body {
   color: #eafcff;
   text-shadow: 0 0 8px rgba(53, 224, 255, 0.40);
   box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.50), 0 0 22px rgba(53, 224, 255, 0.55);
+}
+
+/* Settings-Dreier-Reihe (Musik / Ansage / Ton im Hauptmenü): drei Buttons
+   nebeneinander statt drei Zeilen — spart gut 80px Panelhöhe. Laengere
+   Labels (z. B. „Musik: Cinematic Pulse") duerfen zweizeilig umbrechen. */
+.btn-row {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+.btn-row .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 6px;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  line-height: 1.3;
 }
 
 /* ---------- Jet-Wahl (Hauptmenü) ---------- */
@@ -276,13 +301,36 @@ html, body {
               inset 0 0 24px rgba(53, 224, 255, 0.06);
 }
 
-/* ---------- Controls-Hilfe ---------- */
-.controls {
-  margin: 20px 0 6px;
+/* ---------- Controls-Hilfe (einklappbar) ---------- */
+/* Als <details>: standardmaessig eingeklappt (spart ~200px im Hauptmenü).
+   Der Summary-Header wirkt wie eine dezente Zeile, der Pfeil dreht sich
+   beim Aufklappen. Reines HTML — kein JS noetig. */
+details.controls {
+  margin: 16px 0 4px;
   text-align: left;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-top: 14px;
 }
+details.controls > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;                 /* nativen Details-Marker ausblenden */
+}
+details.controls > summary::-webkit-details-marker { display: none; }
+details.controls > summary::after {
+  content: '\25B8';                 /* ▸ */
+  color: var(--accent);
+  transition: transform 0.15s ease;
+}
+details.controls[open] > summary::after { transform: rotate(90deg); }
 .ctrl {
   display: flex;
   justify-content: space-between;
@@ -494,6 +542,7 @@ html, body {
   .panel { padding: 18px 16px; }
   .title { font-size: 34px; }
   .controls { margin-top: 12px; }
+  details.controls > summary { padding: 7px 2px; }
   .ctrl { padding: 3px 2px; font-size: 12px; }
   .jet-select { margin: 8px 0 4px; }
   .records-list { max-height: 220px; }

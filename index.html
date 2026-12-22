@@ -25,9 +25,13 @@
             <button class="btn" id="btn-coop">2 SPIELER: <span id="coop-state">AUS</span></button>
             <button class="btn" id="btn-shop-menu">UPGRADES</button>
             <button class="btn" id="btn-records-menu">BESTENLISTE</button>
-            <button class="btn" id="btn-music" title="Zum nächsten Track springen (Intro / Fred Again / Warm Flow / Höhenflug / Cinematic Pulse / Nachtfunk)">Musik: Intro</button>
-            <button class="btn" id="btn-comms" title="Kommando-Ansagen an/aus (AN = Stimme + Funk, AUS = aus)">Ansage: An</button>
-            <button class="btn" id="btn-mute-menu">Ton: an</button>
+            <!-- Settings-Buttons als kompakte Dreier-Reihe (spart zwei Zeilen;
+                 IDs unveraendert -> Tastaturnavigation laeuft weiter) -->
+            <div class="btn-row">
+              <button class="btn" id="btn-music" title="Zum nächsten Track springen (Intro / Fred Again / Warm Flow / Höhenflug / Cinematic Pulse / Nachtfunk)">Musik: Intro</button>
+              <button class="btn" id="btn-comms" title="Kommando-Ansagen an/aus (AN = Stimme + Funk, AUS = aus)">Ansage: An</button>
+              <button class="btn" id="btn-mute-menu">Ton: an</button>
+            </div>
 
             <div class="jet-select" id="jet-select">
               <div class="jet-row">
@@ -42,7 +46,10 @@
               <div class="jet-desc" id="jet-desc">Marine-Interceptor mit schwenkbaren Doppelflügeln und warmen Afterburnern.</div>
             </div>
 
-            <div class="controls">
+            <!-- Steuerungs-Hilfe: standardmaessig eingeklappt (spart ~200px im
+                 Hauptmenue), per Klick auf die Zeile aufgeklappt (reines HTML) -->
+            <details class="controls">
+              <summary>Steuerung</summary>
               <div class="ctrl"><b>Menü</b><span>&uarr;&darr; &larr;&rarr; w&auml;hlen &middot; Enter/Leer best&auml;tigen</span></div>
               <div class="ctrl"><b>Bewegen</b><span>&uarr;&darr; &larr;&rarr; / WASD</span></div>
               <div class="ctrl"><b>Feuern</b><span>automatisch</span></div>
@@ -50,7 +57,7 @@
               <div class="ctrl"><b>Fokus (langsam)</b><span>Shift</span></div>
               <div class="ctrl"><b>Pause</b><span>P / Esc</span></div>
               <div class="ctrl"><b>Ton an/aus</b><span>M</span></div>
-            </div>
+            </details>
 
             <div class="menu-stats">
               <span>Highscore: <b id="menu-hiscore">0</b></span>
