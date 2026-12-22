@@ -353,7 +353,9 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 .menu-stats b { color: var(--accent-3); }
 
 .menu-version {
-  margin-bottom: 10px;              /* ganz oben im Panel: Abstand nach unten */
+  /* ganz oben im Panel: negatives margin-top zieht die Zeile Richtung
+     Panelkante (oben wirksam ~16px statt 26px), unten nur 4px zum Titel */
+  margin: -10px 0 4px;
   text-align: center;
   font-size: 11px;
   letter-spacing: 0.08em;
