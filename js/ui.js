@@ -134,6 +134,8 @@ class UI {
       btnRecClear: document.getElementById('btn-records-clear'),
       btnMute: document.getElementById('btn-mute'),
       btnMuteMenu: document.getElementById('btn-mute-menu'),
+      btnCoop: document.getElementById('btn-coop'),
+      coopState: document.getElementById('coop-state'),
       btnMusic: document.getElementById('btn-music'),
       btnComms: document.getElementById('btn-comms'),
       btnCommsPause: document.getElementById('btn-comms-pause'),
@@ -201,6 +203,8 @@ class UI {
       });
     };
     on('btn-start', () => g.startRun());
+    // 2-Spieler-Modus (nur Hauptmenü): Label zeigt AN/AUS des laufenden States
+    on('btn-coop', () => g.toggleTwoPlayer());
     // Verlassen des Game-Over-Screens: Namen still speichern, damit die
     // Eintragung nicht verloren geht (leer = Name bleibt leer/anonym)
     on('btn-retry', () => { this._flushGoName(); g.startRun(); });
@@ -339,6 +343,13 @@ class UI {
     if (this.el.btnMuteMenu) this.el.btnMuteMenu.textContent = text;
   }
 
+  // Label des 2-Spieler-Buttons (Hauptmenü): nur der State-Teil hinter
+  // "2 SPIELER:" wechselt — AN/AUS
+  setCoopLabel() {
+    const text = this.game.twoPlayer ? 'AN' : 'AUS';
+    if (this.el.coopState) this.el.coopState.textContent = text;
+  }
+
   // Label des Musik-Buttons (nur Hauptmenü — in der Pause entfällt er):
   // zeigt den Track, der gerade läuft (Playlist-Position oder Unterbrechung)
   setMusicLabel() {
@@ -375,7 +386,7 @@ class UI {
   // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-coop', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') {
       ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];

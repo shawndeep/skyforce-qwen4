@@ -88,11 +88,11 @@ class Bullet {
     this.age += dt;
     // Lenkung nur solange homingTime läuft (Raketen: ~1,1 s, dann geradeaus)
     if (this.homing > 0 && (this.homingTime <= 0 || this.age < this.homingTime)) {
-      // feindliche Raketen (seekPlayer) suchen den Jet, Lenkwaffen sonst ihr Gegner-Ziel
+      // feindliche Raketen (seekPlayer) suchen den nächsten Jet (2P),
+      // Lenkwaffen sonst ihr Gegner-Ziel
       let tgt;
       if (this.seekPlayer) {
-        const p = game.player;
-        if (p && !p.dead) tgt = p;
+        tgt = game.nearestPlayer(this.x, this.y);
       } else {
         tgt = nearestTarget(game, this.x, this.y);
       }
@@ -184,12 +184,15 @@ class Bullet {
    PLAYER
    ============================================================ */
 class Player {
-  constructor(game) {
+  constructor(game, slot) {
     this.game = game;
+    this.slot = slot || 1;   // 1 = P1, 2 = P2 (2-Spieler-Modus)
     // Gesperrte Jets sind nur Menü-Vorschau — der Spieler fliegt immer einen
-    // freigeschalteten Jet (aktuell: Wildkatze und Goiso)
-    this.skin = getJetSkin(getPlayableJet(game.save && game.save.jet));
-    this.x = CONFIG.W / 2;
+    // freigeschalteten Jet. P2 (2P-Modus) fliegt den anderen freigeschalteten
+    // Jet als P1 (getAltJet), damit beide optisch unterscheidbar sind.
+    const saved = game.save && game.save.jet;
+    this.skin = getJetSkin(this.slot === 2 ? getAltJet(saved) : getPlayableJet(saved));
+    this.x = this.slot === 2 ? CONFIG.W / 2 + 70 : CONFIG.W / 2;
     this.y = CONFIG.H - 130;
     this.r = CONFIG.PLAYER_RADIUS;
     this.weaponLevel = 1;
@@ -202,6 +205,12 @@ class Player {
     this.wing = 0;       // geglättete Steigrate (-1..1; negativ = steigt) — reine Optik (Wildkatzen-Flügel)
     this.hp = CONFIG.PLAYER_BASE_HP;
     this.maxHp = CONFIG.PLAYER_BASE_HP;
+    // Laufzeit-Status, der bisher am Game haengte — pro Spieler (2P):
+    this.laserT = 0;           // Laser-Restlauf (s)
+    this.laserAcc = 0;         // Laser-Schadens-Tick-Akkumulator
+    this.shieldT = CONFIG.RESPAWN_INVULN;   // Start-Schild wie bisher (Respawn-Unverwundbarkeit)
+    this.shieldHitT = 0;       // Schild-Treffer-Blitz (Optik)
+    this.criticalSpoken = false; // Funkspruch „Schild kritisch" pro Durchfall nur einmal
     this.applyUpgrades(true);
     this.hp = this.maxHp;
   }
@@ -235,14 +244,20 @@ class Player {
     this.t += dt;
     if (this.invuln > 0) this.invuln -= dt;
     const input = game.input;
-    const speed = input.focus ? CONFIG.PLAYER_FOCUS_SPEED : CONFIG.PLAYER_SPEED;
+    // 2P: P2 liest die zweite Achse (Pfeile/Pad 2) und eigenen Fokus
+    const two = this.slot === 2;
+    const focus = two ? input.focus2 : input.focus;
+    const ax = two ? input.axis2X : input.axisX;
+    const ay = two ? input.axis2Y : input.axisY;
+    const speed = focus ? CONFIG.PLAYER_FOCUS_SPEED : CONFIG.PLAYER_SPEED;
     const prevY = this.y;   // für die Skin-Optik: reale Vertikalbewegung messen
 
-    if (input.axisX || input.axisY) {
-      this.x += input.axisX * speed * dt;
-      this.y += input.axisY * speed * dt;
-      this.tilt = lerp(this.tilt, input.axisX * 0.35, 0.2);
-    } else if (input.pointerActive) {
+    if (ax || ay) {
+      this.x += ax * speed * dt;
+      this.y += ay * speed * dt;
+      this.tilt = lerp(this.tilt, ax * 0.35, 0.2);
+    } else if (input.pointerActive && !two) {
+      // Pointer-Steuerung bleibt P1 vorbehalten (Maus/Touch am geteilten Schirm)
       const off = input.pointerType === 'touch' ? -48 : 0;
       const dx = input.pointerX - this.x;
       const dy = (input.pointerY + off) - this.y;
@@ -327,13 +342,13 @@ class Player {
 
   damage(amount, game) {
     if (this.invuln > 0 || this.dead) return;
-    if (game.shieldT > 0) return;   // türkises Schild: kein Schaden schlägt durch
+    if (this.shieldT > 0) { this.shieldHitT = 0.18; return; }   // türkises Schild: kein Schaden schlägt durch
     this.hp -= amount;
     this.invuln = 0.7;
     SoundFX.hit();
     game.shake(7);
     game.particles.explosion(this.x, this.y, this.skin.spark, 10, 0.5);
-    if (this.hp <= 0) { this.hp = 0; game.onPlayerDeath(); }
+    if (this.hp <= 0) { this.hp = 0; game.onPlayerDeath(this); }
   }
 
   draw(ctx) {
@@ -341,7 +356,7 @@ class Player {
     // (Schild-Pickup sowie Start/Respawn): dann ist die Blase das Visual, der
     // Jet selbst bleibt ruhig (wie beim Schild-Pickup). Der kleine Cyan-Ring
     // entfällt — die Schutzblase kommt jetzt aus Game._drawShield.
-    const shielded = this.game && this.game.shieldT > 0;
+    const shielded = this.shieldT > 0;
     const blink = !shielded && this.invuln > 0 && Math.floor(this.t * 18) % 2 === 0;
 
     ctx.save();
@@ -1850,6 +1865,16 @@ function getPlayableJet(id) {
   return isJetUnlocked(id) ? id : 'wildkatze';
 }
 
+// Jet für P2 im 2-Spieler-Modus: ein anderer freigeschalteter Jet als der
+// von P1. Gibt es keinen zweiten freigeschalteten Jet, fliegt P2 denselben.
+function getAltJet(id) {
+  const main = getPlayableJet(id);
+  for (let i = 0; i < JET_ORDER.length; i++) {
+    if (JET_ORDER[i] !== main && isJetUnlocked(JET_ORDER[i])) return JET_ORDER[i];
+  }
+  return main;
+}
+
 /* ============================================================
    ENEMY
    ============================================================ */
@@ -1896,7 +1921,8 @@ class Enemy {
     this.t += dt;
     if (this.flash > 0) this.flash -= dt * 5;
     if (this.muzzle > 0) this.muzzle -= dt * 5;
-    const p = game.player;
+    // Ziel: nächster lebender Jet (2P: einer von zwei)
+    const p = game.nearestPlayer(this.x, this.y);
 
     switch (this.pattern) {
       case 'sine':
@@ -2238,7 +2264,13 @@ class Boss {
   // ab Stufe 5 (Raketen durchschlagen den Schild) wird der Rhythmus laenger
   // und dichter — der Schild wird zum taktischen Element statt zur Mauer
   _rollShieldCycle() {
-    const wl = (this.game && this.game.player) ? this.game.player.weaponLevel : 1;   // 1..6
+    // 2P: die hoehere Waffenstufe der beiden piloten zaehlt (Team-Wert)
+    let wl = 1;
+    if (this.game) {
+      const p1 = this.game.player, p2 = this.game.player2;
+      if (p1) wl = Math.max(wl, p1.weaponLevel);
+      if (p2) wl = Math.max(wl, p2.weaponLevel);
+    }
     // aktiv: Stufe 1 ~2,5–3,5s ... Stufe 5 ~4,5–5,5s ... Stufe 6 ~5,0–6,0s
     this.shield = clamp(2.5 + wl * 0.5 + rand(-0.5, 0.5), 2.0, 6.5);
     // Pause: Stufe 1 ~2,4–3,4s ... Stufe 5 ~1,4–2,4s ... Stufe 6 ~1,1–2,1s
@@ -2463,7 +2495,7 @@ class Boss {
   }
 
   doAttack(game) {
-    const p = game.player;
+    const p = game.nearestPlayer(this.x, this.y);   // 2P: der naechste Jet
     const phase = this.phase;
     let pool;
     if (phase === 0) pool = ['fan', 'aimed'];
@@ -2485,7 +2517,7 @@ class Boss {
   _laserStep(dt, game) {
     if (this.laserState === 'idle') {
       this.laserTimer -= dt;
-      const p = game.player;
+      const p = game.nearestPlayer(this.x, this.y);   // 2P: der naechste Jet
       if (this.laserTimer <= 0 && p && !p.dead) {
         this.laserState = 'charge';
         this.laserT = 0;
@@ -2522,21 +2554,24 @@ class Boss {
   }
 
   _laserDamage(game) {
-    const p = game.player;
-    if (!p || p.dead || p.invuln > 0) return;
     const ex = this.x, ey = this.y + this.r * 0.42;   // Emitter = Sensor-Schlitz
-    for (const a of this._laserBeams()) {
-      const dx = p.x - ex, dy = p.y - ey;
-      const dirx = Math.cos(a), diry = Math.sin(a);
-      const proj = dx * dirx + dy * diry;
-      if (proj < 0) continue;                          // hinter dem Emitter
-      const perp = Math.abs(dx * diry - dy * dirx);    // Abstand zur Balken-Linie
-      if (perp < 9 + p.r * 0.55) {
-        const hp0 = p.hp;
-        // Laser streift schwer: 2× (Kontaktschaden + 1)
-        p.damage((CONFIG.CONTACT_DAMAGE + 1) * 2, game); // Respawn-Unverwundbarkeit greift
-        if (game._hitRumble) game._hitRumble(hp0);
-        return;
+    // 2P: beide Piloten werden gegen den Balken geprueft
+    const pilots = [game.player, game.player2];
+    for (const p of pilots) {
+      if (!p || p.dead || p.invuln > 0) continue;
+      for (const a of this._laserBeams()) {
+        const dx = p.x - ex, dy = p.y - ey;
+        const dirx = Math.cos(a), diry = Math.sin(a);
+        const proj = dx * dirx + dy * diry;
+        if (proj < 0) continue;                          // hinter dem Emitter
+        const perp = Math.abs(dx * diry - dy * dirx);    // Abstand zur Balken-Linie
+        if (perp < 9 + p.r * 0.55) {
+          const hp0 = p.hp;
+          // Laser streift schwer: 2× (Kontaktschaden + 1)
+          p.damage((CONFIG.CONTACT_DAMAGE + 1) * 2, game); // Respawn-Unverwundbarkeit greift
+          if (game._hitRumble) game._hitRumble(hp0, p);
+          return;
+        }
       }
     }
   }
@@ -2549,8 +2584,7 @@ class Boss {
   _rocketStep(dt, game) {
     this.rocketTimer -= dt;
     if (this.rocketTimer > 0) return;
-    const p = game.player;
-    if (this.podsOut < 1 || !p || p.dead) { this.rocketTimer = 0.4; return; }
+    if (this.podsOut < 1 || !game.anyPlayerAlive()) { this.rocketTimer = 0.4; return; }
     this.attackRockets(game);
     this.rocketTimer = rand(4.5, 6.5) / this.flyTempo;
   }
@@ -2621,8 +2655,9 @@ class Boss {
     const range = CONFIG.W / 2 - 90;
     if (this.fly === 'hunter') {
       // Jäger (Tier 2): gleitet auf die Spieler-X zu; alle ~2,2–3,4 s ein
-      // ruckartiger Ausfallschritt-Burst — drückend, aber sehbar
-      const p = game.player;
+      // ruckartiger Ausfallschritt-Burst — drückend, aber sehbar.
+      // 2P: folgt dem naechsten lebenden Piloten
+      const p = game.nearestPlayer(this.x, this.y);
       const tx = (p && !p.dead) ? clamp(p.x, 60, CONFIG.W - 60) : CONFIG.W / 2;
       this.dashCd -= dt;
       if (this.dashCd <= 0) { this.dashT = 0.4; this.dashCd = rand(2.2, 3.4); }
@@ -2642,7 +2677,7 @@ class Boss {
     }
 
     this.attackTimer -= dt;
-    if (this.attackTimer <= 0 && game.player && !game.player.dead) {
+    if (this.attackTimer <= 0 && game.anyPlayerAlive()) {
       this.doAttack(game);
       this.attackTimer = Math.max(0.55, 1.5 - this.phase * 0.35) * rand(0.85, 1.15) / this.flyTempo;
     }
@@ -2944,23 +2979,28 @@ class Pickup {
     this.vy = 95;
     this.t = rand(0, 10);
     this.dead = false;
-    this.magnet = false;
+    this.magnetTarget = null;   // Spieler, dem der Magnet gehört (2P: Neusuch bei dessen Tod)
     this.color = PICKUP_COLORS[type] || '#fff';
   }
 
   update(dt, game) {
     this.t += dt;
-    const p = game.player;
-    if (p && !p.dead) {
-      const d = dist(this.x, this.y, p.x, p.y);
-      if (d < game.magnetRadius) this.magnet = true;
-      if (this.magnet) {
-        const a = angleTo(this.x, this.y, p.x, p.y);
-        const sp = 420;
-        this.x += Math.cos(a) * sp * dt;
-        this.y += Math.sin(a) * sp * dt;
-        return;
-      }
+    // Magnet: zieht zum Einsammler. 2P-Latch: einmal ausgewählter Spieler;
+    // stirbt er, sucht der Magnet bei dem anderen weiter.
+    let p = this.magnetTarget;
+    if (p && p.dead) p = this.magnetTarget = null;
+    if (!p) {
+      const p1 = game.player;
+      const p2 = game.player2;
+      if (p1 && !p1.dead && dist(this.x, this.y, p1.x, p1.y) < p1.magnetRadius) p = this.magnetTarget = p1;
+      else if (p2 && !p2.dead && dist(this.x, this.y, p2.x, p2.y) < p2.magnetRadius) p = this.magnetTarget = p2;
+    }
+    if (p) {
+      const a = angleTo(this.x, this.y, p.x, p.y);
+      const sp = 420;
+      this.x += Math.cos(a) * sp * dt;
+      this.y += Math.sin(a) * sp * dt;
+      return;
     }
     this.y += this.vy * dt;
     this.x += Math.sin(this.t * 3) * 20 * dt;
@@ -3150,9 +3190,10 @@ class Pickup {
    Läuft die Zeit ab, steigt er senkrecht aus dem Bild.
    ============================================================ */
 class Wingman {
-  constructor(game, skinId) {
+  constructor(game, skinId, owner) {
     this.skin = getJetSkin(skinId);
-    const p = game.player;
+    this.owner = owner || game.player;   // Spieler, dem der Wingman gehört (2P)
+    const p = this.owner;
     this.r = 13;   // gleiche Größe wie der Spieler-Jet
     this.side = (p && p.x > CONFIG.W / 2) ? -1 : 1;   // Flugposition: ruhigere Bildschirmhälfte
     this.x = (p ? p.x : CONFIG.W / 2) - this.side * 170; // Start außerhalb → Flug in die Formation
@@ -3168,7 +3209,13 @@ class Wingman {
 
   update(dt, game) {
     this.t += dt;
-    const p = game.player;
+    const p = this.owner;
+
+    // Owner tot → Formation loest sich auf (2P: nur der eigene Wingman)
+    if (p && p.dead && !this.leaving) {
+      this.leaving = true;
+      this.vy = -170;
+    }
 
     if (this.leaving) {
       // Flug-Off: beschleunigt senkrecht nach oben, driftet leicht nach außen

@@ -5,6 +5,8 @@
    logischen Canvas-Koordinaten. Einmal-Aktionen (Bombe, Pause,
    Mute, Bestätigen) laufen über Callbacks. Gamepads werden über
    die native Gamepad API abgefragt (Standard-Mapping).
+   2-Spieler-Modus: Achse 1 = P1 (WASD + Pad 0), Achse 2 = P2
+   (Pfeile + Pad 1); splitArrows schaltet die Pfeile frei.
    ============================================================ */
 
 class Input {
@@ -13,7 +15,11 @@ class Input {
     this.keys = Object.create(null);   // gedrückt gehaltene Codes
     this.axisX = 0;
     this.axisY = 0;
+    this.axis2X = 0;                   // P2-Achsen (nur im 2-Spieler-Modus belegt)
+    this.axis2Y = 0;
     this.focus = false;                // Shift = langsamer/präzise
+    this.focus2 = false;               // Fokus für P2 (rechtes Shift / LT von Pad 2)
+    this.splitArrows = false;          // 2P: Pfeile gehören P2, WASD bleibt P1
     this.pointerActive = false;
     this.pointerType = 'mouse';
     this.pointerX = CONFIG.W / 2;
@@ -21,7 +27,8 @@ class Input {
 
     // Callbacks (vom Game gesetzt)
     this.onInteract = null;  // erste beliebige Geste (Audio unlock)
-    this.onBomb = null;
+    this.onBomb = null;      // P1: Leertaste / B von Pad 1
+    this.onBomb2 = null;     // P2: Enter / B von Pad 2 (nur 2-Spieler-Modus)
     this.onPause = null;
     this.onMute = null;
     this.onConfirm = null;
@@ -31,9 +38,9 @@ class Input {
     this.isPlaying = null;    // Prädikat des Game: läuft ein Run? (Routing der B-Taste)
 
     this._interacted = false;
-    this._padPrev = [];        // Pad-Buttons im letzten Frame (Kanten-Erkennung)
-    this._navXLatched = false; // Left-Stick links/rechts hat bereits gefeuert
-    this._navYLatched = false; // Left-Stick hoch/runter hat bereits gefeuert
+    this._padPrev = [[], []];        // Pad-Buttons je Slot im letzten Frame (Kanten-Erkennung)
+    this._navXLatched = [false, false]; // Left-Stick links/rechts hat bereits gefeuert
+    this._navYLatched = [false, false]; // Left-Stick hoch/runter hat bereits gefeuert
     this._bind();
   }
 
@@ -54,7 +61,12 @@ class Input {
         if (e.code === 'Space' && this.onBomb) this.onBomb();
         else if ((e.code === 'KeyP' || e.code === 'Escape') && this.onPause) this.onPause();
         else if (e.code === 'KeyM' && this.onMute) this.onMute();
-        else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && this.onConfirm) this.onConfirm();
+        else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+          // Enter/NumpadEnter: im laufenden Run schießt P2 seine Bombe,
+          // sonst bestätigt die Taste wie bisher (Menüs, Shop, Game Over)
+          if (this.isPlaying && this.isPlaying() && this.onBomb2) this.onBomb2();
+          else if (this.onConfirm) this.onConfirm();
+        }
         else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && this.onMenuSide) this.onMenuSide(-1);
         else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && this.onMenuSide) this.onMenuSide(1);
         else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && this.onMenuNav) this.onMenuNav(-1);
@@ -95,7 +107,7 @@ class Input {
     // Rand. Beim Anstecken die Kanten-Merkliste leeren, damit ein frischer
     // Pad keine erfundenen "gedrückt"-Kanten von einem alten Pad erbt.
     window.addEventListener('gamepadconnected', () => {
-      this._padPrev = [];
+      this._padPrev = [[], []];
       if (this.onPadConnect) this.onPadConnect(true);
     });
     window.addEventListener('gamepaddisconnected', () => {
@@ -120,39 +132,66 @@ class Input {
 
   // Jede Frame aufrufen: Achsen + Fokus aus Tasten und Gamepad ableiten
   update() {
+    // Tasten: WASD gehört immer P1. Die Pfeiltasten steuern in 1P weiter
+    // P1 (regressionssicher), im 2-Spieler-Modus fliegen sie P2.
     let x = 0, y = 0;
-    if (this.isDown('ArrowLeft') || this.isDown('KeyA')) x -= 1;
-    if (this.isDown('ArrowRight') || this.isDown('KeyD')) x += 1;
-    if (this.isDown('ArrowUp') || this.isDown('KeyW')) y -= 1;
-    if (this.isDown('ArrowDown') || this.isDown('KeyS')) y += 1;
+    if (this.isDown('KeyA')) x -= 1;
+    if (this.isDown('KeyD')) x += 1;
+    if (this.isDown('KeyW')) y -= 1;
+    if (this.isDown('KeyS')) y += 1;
+    let x2 = 0, y2 = 0;
+    if (this.isDown('ArrowLeft')) { if (this.splitArrows) x2 -= 1; else x -= 1; }
+    if (this.isDown('ArrowRight')) { if (this.splitArrows) x2 += 1; else x += 1; }
+    if (this.isDown('ArrowUp')) { if (this.splitArrows) y2 -= 1; else y -= 1; }
+    if (this.isDown('ArrowDown')) { if (this.splitArrows) y2 += 1; else y += 1; }
     // Diagonal normalisieren
     if (x !== 0 && y !== 0) { const inv = 1 / Math.SQRT2; x *= inv; y *= inv; }
+    if (x2 !== 0 && y2 !== 0) { const inv = 1 / Math.SQRT2; x2 *= inv; y2 *= inv; }
 
-    // Gamepad: erster verbundener Pad; Achsen zu den Tasten mergen
-    const pad = this._activePad();
-    let lt = false;
-    if (pad) {
-      const ax = this._pollGamepad(pad);
+    // Gamepads: 1. Pad → P1, 2. Pad → P2; Achsen zu den Tasten mergen.
+    // Slot 1 wird auch außerhalb eines Runs abgefragt (Menü-Navigation,
+    // saubere Kanten-Merkliste), seine Achsen nutzt nur P2.
+    const pad1 = this._padAt(0);
+    let lt1 = false;
+    if (pad1) {
+      const ax = this._pollGamepad(pad1, 0);
       x = clamp(x + ax.x, -1, 1);
       y = clamp(y + ax.y, -1, 1);
-      lt = this._padLT(pad);
+      lt1 = this._padLT(pad1);
+    }
+    const pad2 = this._padAt(1);
+    let lt2 = false;
+    if (pad2) {
+      const ax2 = this._pollGamepad(pad2, 1);
+      x2 = clamp(x2 + ax2.x, -1, 1);
+      y2 = clamp(y2 + ax2.y, -1, 1);
+      lt2 = this._padLT(pad2);
     }
 
     this.axisX = x;
     this.axisY = y;
-    this.focus = this.isDown('ShiftLeft') || this.isDown('ShiftRight') || lt;
+    this.axis2X = x2;
+    this.axis2Y = y2;
+    // Fokus: 1P — beide Shifts ziehen P1 (wie bisher); 2P — P1 = linkes
+    // Shift / LT von Pad 1, P2 = rechtes Shift / LT von Pad 2
+    this.focus = this.isDown('ShiftLeft') || (!this.splitArrows && this.isDown('ShiftRight')) || lt1;
+    this.focus2 = this.splitArrows && (this.isDown('ShiftRight') || lt2);
   }
 
   /* ---------- Gamepad (native Gamepad API, Standard-Mapping) ---------- */
 
-  // Erster aktuell verbundener Pad; null, wenn keiner verbunden ist oder
-  // die API fehlt bzw. wirft (ältere Browser)
-  _activePad() {
+  // Der i-te aktuell verbundene Pad (Slot 0 = 1. Pad, Slot 1 = 2. Pad);
+  // null, wenn keiner (oder die API fehlt bzw. wirft — ältere Browser)
+  _padAt(i) {
     if (!navigator.getGamepads) return null;
     let pads;
     try { pads = navigator.getGamepads(); } catch (e) { return null; }
-    for (let i = 0; i < pads.length; i++) {
-      if (pads[i] && pads[i].connected) return pads[i];
+    let n = 0;
+    for (let j = 0; j < pads.length; j++) {
+      if (pads[j] && pads[j].connected) {
+        if (n === i) return pads[j];
+        n++;
+      }
     }
     return null;
   }
@@ -183,7 +222,9 @@ class Input {
   // Hysterese-Latch (feuert bei |Wert| > 0.55, Reset unter 0.30), damit
   // nicht pro Frame gewechselt wird. Gibt die Achsen zurück (Stick +
   // D-Pad gemergt, -1..1); das Game filtert die Aktionen nach State.
-  _pollGamepad(pad) {
+  // slot 0 = 1. Pad (P1): B feuert P1s Bombe; slot 1 = 2. Pad (P2): B
+  // feuert P2s Bombe. Menüs bleiben bei beiden Pads gleich belegt.
+  _pollGamepad(pad, slot) {
     // Left-Stick (Achsen 0/1) — reine Stick-Werte für die Navigation
     let sx = 0, sy = 0;
     if (pad.axes && pad.axes.length >= 2) {
@@ -201,8 +242,9 @@ class Input {
     x = clamp(x, -1, 1);
     y = clamp(y, -1, 1);
 
-    // Kanten-Erkennung: was diesen Frame neu gedrückt wurde
-    const prev = this._padPrev;
+    // Kanten-Erkennung: was diesen Frame neu gedrückt wurde (je Slot
+    // eigene Merkliste, damit zwei Pads sich nicht in die Quere kommen)
+    const prev = this._padPrev[slot] || [];
     const now = [];
     const nb = (pad.buttons && pad.buttons.length) || 0;
     let anyEdge = false;
@@ -213,9 +255,10 @@ class Input {
     const edge = (i) => now[i] && !prev[i];
 
     if (edge(0) && this.onConfirm) this.onConfirm();   // A = Bestätigen
-    if (edge(1)) {                                      // B = Bombe im Run,
-      if (this.isPlaying && this.isPlaying()) {         // sonst "Zurück"
-        if (this.onBomb) this.onBomb();
+    if (edge(1)) {                                      // B = eigener Bomben-Slot
+      if (this.isPlaying && this.isPlaying()) {         // im Run, sonst "Zurück"
+        const bombCb = slot === 1 ? this.onBomb2 : this.onBomb;
+        if (bombCb) bombCb();
       } else if (this.onPause) this.onPause();
     }
     if (edge(9) && this.onPause) this.onPause();        // Start = Pause
@@ -226,29 +269,33 @@ class Input {
     if (down && !prev[13] && this.onMenuNav) this.onMenuNav(1);
     if (left && !prev[14] && this.onMenuSide) this.onMenuSide(-1);
     if (right && !prev[15] && this.onMenuSide) this.onMenuSide(1);
-    // Left-Stick: einmal pro Ausschlag (Latch)
-    if (!this._navXLatched) {
-      if (sx > 0.55) { this._navXLatched = true; if (this.onMenuSide) this.onMenuSide(1); }
-      else if (sx < -0.55) { this._navXLatched = true; if (this.onMenuSide) this.onMenuSide(-1); }
+    // Left-Stick: einmal pro Ausschlag (Latch, je Slot)
+    const xLatched = this._navXLatched[slot], yLatched = this._navYLatched[slot];
+    let nxLatched = xLatched, nyLatched = yLatched;
+    if (!xLatched) {
+      if (sx > 0.55) { nxLatched = true; if (this.onMenuSide) this.onMenuSide(1); }
+      else if (sx < -0.55) { nxLatched = true; if (this.onMenuSide) this.onMenuSide(-1); }
     } else if (sx > -0.3 && sx < 0.3) {
-      this._navXLatched = false;
+      nxLatched = false;
     }
-    if (!this._navYLatched) {
-      if (sy > 0.55) { this._navYLatched = true; if (this.onMenuNav) this.onMenuNav(1); }
-      else if (sy < -0.55) { this._navYLatched = true; if (this.onMenuNav) this.onMenuNav(-1); }
+    if (!yLatched) {
+      if (sy > 0.55) { nyLatched = true; if (this.onMenuNav) this.onMenuNav(1); }
+      else if (sy < -0.55) { nyLatched = true; if (this.onMenuNav) this.onMenuNav(-1); }
     } else if (sy > -0.3 && sy < 0.3) {
-      this._navYLatched = false;
+      nyLatched = false;
     }
+    this._navXLatched[slot] = nxLatched;
+    this._navYLatched[slot] = nyLatched;
 
-    this._padPrev = now;
+    this._padPrev[slot] = now;
     if (anyEdge) this._fireInteract();   // erste Pad-Geste schaltet Audio frei
     return { x: x, y: y };
   }
 
-  // Dezente Vibration über den ersten verbundenen Pad (falls vorhanden);
-  // ohne Motor bleibt es still. strong/weak = 0..1, ms = Dauer.
-  rumble(strong, weak, ms) {
-    const pad = this._activePad();
+  // Dezente Vibration über den Pad des Slots (falls vorhanden); ohne Motor
+  // bleibt es still. strong/weak = 0..1, ms = Dauer. slot 0 = P1, 1 = P2.
+  rumble(strong, weak, ms, slot) {
+    const pad = this._padAt(slot || 0);
     if (!pad || !pad.vibrationActuator || !pad.vibrationActuator.playEffect) return;
     try {
       const r = pad.vibrationActuator.playEffect('dual-rumble', {

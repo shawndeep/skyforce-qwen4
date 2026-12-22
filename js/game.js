@@ -29,12 +29,9 @@ class Game {
     this.pickups = [];
     this.boss = null;
     this.player = null;
-    this.wingman = null;
-    this.laserT = 0;        // Laser-Pickup: Restlaufzeit in Sekunden (0 = aus)
-    this.laserAcc = 0;      // Akkumulator für die Schadens-Ticks
-    this.shieldT = 0;       // Schild-Pickup: Restlaufzeit in Sekunden (0 = aus)
-    this.shieldHitT = 0;    // Aufblitz-Timer bei Kugelkontakt ans Schild
-    this.magnetRadius = CONFIG.MAGNET_BASE;
+    this.player2 = null;      // 2-Spieler-Modus: zweiter Pilot (1P: null)
+    this.twoPlayer = false;   // Coop am geteilten Bildschirm
+    this.wingmen = [];        // Wingmen (2P: max. einer pro Pilot)
 
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
@@ -48,7 +45,6 @@ class Game {
     this.padHintT = 0;        // Gamepad-Verbindungs-Hinweis: Restlaufzeit in s
     this.padHintText = '';
     this.padHintColor = '#7dffb0';
-    this._criticalSpoken = false; // Funkspruch "Energieschild kritisch!" bereits ausgelöst?
     this.shopFrom = 'menu';
 
     this._musicShownTrack = null; // zuletzt am Musik-Button angezeigter Track
@@ -143,6 +139,12 @@ class Game {
       else if (this.state === 'records') this.closeRecords(); // Esc schließt die Bestenliste
     };
     inp.onMute = () => this.toggleMute();
+    // 2P: P2 bommt mit Enter/NumpadEnter (im Run) bzw. B vom zweiten Pad —
+    // input.js routet die Enter-Kante ueber isPlaying, ausserhalb des Runs
+    // bleibt Enter "Bestaetigen" (onConfirm)
+    inp.onBomb2 = () => {
+      if (this.state === 'playing') this.useBomb2();
+    };
     inp.onConfirm = () => {
       if (this.state === 'menu') this._menuConfirm();
       else if (this.state === 'paused') this._pauseConfirm();
@@ -197,6 +199,13 @@ class Game {
   }
 
   /* ---------- Zustandswechsel ---------- */
+  // 2-Spieler-Modus umschalten (nur im Hauptmenü sinnvoll): geteilter
+  // Bildschirm, gemeinsamer Leben-Pool, eigene Waffen pro Pilot
+  toggleTwoPlayer() {
+    this.twoPlayer = !this.twoPlayer;
+    this.ui.setCoopLabel();
+  }
+
   startRun() {
     SoundFX.unlock();
     SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
@@ -210,17 +219,15 @@ class Game {
     this.pickups.length = 0;
     this.particles.clear();
     this.boss = null;
-    this.wingman = null;
-    this.laserT = 0;
-    this.laserAcc = 0;
-    this.shieldT = CONFIG.RESPAWN_INVULN;   // Start-Schutz: gleiche türkise Blase wie beim Pickup
-    this.shieldHitT = 0;
+    this.wingmen.length = 0;
     this.shakeMag = 0;
     this.flashT = 0;
     this.bannerT = 0;
-    this._criticalSpoken = false;
 
-    this.player = new Player(this);
+    // 2P: Pfeile gehören P2 (WASD bleibt P1); 1P steuert P1 mit beidem
+    this.input.splitArrows = this.twoPlayer;
+    this.player = new Player(this, 1);
+    this.player2 = this.twoPlayer ? new Player(this, 2) : null;
     this.director.reset();
 
     this.state = 'playing';
@@ -245,11 +252,7 @@ class Game {
     this.enemies.length = 0;
     this.pickups.length = 0;
     this.boss = null;
-    this.wingman = null;
-    this.laserT = 0;
-    this.laserAcc = 0;
-    this.shieldT = 0;
-    this.shieldHitT = 0;
+    this.wingmen.length = 0;
     this.bannerT = 0;
     SoundFX.laserDroneOff();  // keine Drohne soll ins Menü hineinrattern
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
@@ -375,7 +378,9 @@ class Game {
 
   buyUpgrade(id) {
     if (this.upgrades.buy(id)) {
+      // 2P: beide Piloten tragen die permanenten Upgrades/team
       if (this.player) this.player.applyUpgrades(false);
+      if (this.player2) this.player2.applyUpgrades(false);
       return true;
     }
     return false;
@@ -405,19 +410,26 @@ class Game {
 
   /* ---------- Bombe ---------- */
   useBomb() {
-    const p = this.player;
+    this._useBombFor(this.player);
+  }
+  // 2P: Bombe von P2 (Leertaste/Enter-Edge geht ueber isPlaying hierher)
+  useBomb2() {
+    this._useBombFor(this.player2);
+  }
+  _useBombFor(p) {
     if (!p || p.dead || p.bombs <= 0) return;
     p.bombs--;
-    this._bombBlast();
+    this._bombBlast(p);
   }
 
   // Bombe-Explosion ohne Abzug (wird auch bei Überfüllung durch Pickups genutzt)
-  _bombBlast() {
-    const p = this.player;
+  // 2P: Explosion am Auslöser des eigenen Jets
+  _bombBlast(p) {
+    if (!p) return;
     SoundFX.bomb();
     this.shake(16);
     this.flashT = 0.35;
-    this.input.rumble(0.5, 0.85, 220);   // dezenter Rumble (nur wenn Pad mit Motor)
+    this.input.rumble(0.5, 0.85, 220, p.slot === 2 ? 1 : 0);   // dezenter Rumble (nur wenn Pad mit Motor)
 
     // feindliche Kugeln -> Punkte + Funken
     for (let i = 0; i < this.bullets.length; i++) {
@@ -440,10 +452,11 @@ class Game {
   }
 
   // Dezenter Rumble, wenn der Spieler wirklich Schaden nimmt — HP-Vergleich,
-  // denn damage() kann durch Unverwundbarkeit oder Schild geblockt sein
-  _hitRumble(hpBefore) {
-    const p = this.player;
-    if (p && p.hp < hpBefore) this.input.rumble(0.55, 0.8, 130);
+  // denn damage() kann durch Unverwundbarkeit oder Schild geblockt sein.
+  // 2P: p ist der getroffene Pilot (P1 oder P2); ohne p gilt P1.
+  _hitRumble(hpBefore, p) {
+    const pilot = p || this.player;
+    if (pilot && pilot.hp < hpBefore) this.input.rumble(0.55, 0.8, 130, pilot.slot === 2 ? 1 : 0);
   }
 
   /* ---------- Treffer / Tode ---------- */
@@ -494,26 +507,48 @@ class Game {
     }
   }
 
-  onPlayerDeath() {
-    const p = this.player;
+  // 2P-Helfer: naechster lebender Pilot zu (x, y); 1P nur der eine Jet
+  nearestPlayer(x, y) {
+    const p1 = this.player, p2 = this.player2;
+    if (!p1 || p1.dead) return (p2 && !p2.dead) ? p2 : null;
+    if (!p2 || p2.dead) return p1;
+    return dist(x, y, p1.x, p1.y) <= dist(x, y, p2.x, p2.y) ? p1 : p2;
+  }
+  // Irgendein Pilot lebt noch? (Gegner/Boss schiessen nur, wenn ja)
+  anyPlayerAlive() {
+    return !!(this.player && !this.player.dead) || !!(this.player2 && !this.player2.dead);
+  }
+
+  // Piloten-Tod: gemeinsamer Leben-Pool (3 fuer das Team). Game Over erst,
+  // wenn der letzte Pilot ohne Leben geht.
+  onPlayerDeath(p) {
+    if (!p) return;
     SoundFX.explosion(1);
     this.shake(14);
     this.particles.explosion(p.x, p.y, '#7df9ff', 44, 1.5);
     this.lives--;
     if (this.lives <= 0) {
       p.dead = true;   // sonst könnte p.damage() in derselben Frame nochmal durchschlagen
+      // 2P: auch der andere Pilot ist damit draussen
+      if (this.player2 && !this.player2.dead) { this.player2.dead = true; this.player2.x = -999; }
       this.gameOver();
       return;
     }
-    // Respawn
+    // Respawn vom selben Piloten (Slot-getrennte Spawn-Position)
     p.hp = p.maxHp;
     p.invuln = CONFIG.RESPAWN_INVULN;
-    this.shieldT = CONFIG.RESPAWN_INVULN;   // Respawn-Schutz: gleiche türkise Blase wie beim Pickup
-    p.x = CONFIG.W / 2;
+    p.shieldT = CONFIG.RESPAWN_INVULN;   // Respawn-Schutz: gleiche türkise Blase wie beim Pickup
+    p.x = p.slot === 2 ? CONFIG.W / 2 + 70 : CONFIG.W / 2;
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
-    this.banner('LOS GEHT WEITER', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' übrig', 1.2);
-    SoundFX.announce('hit', { lives: this.lives });   // Funk/Stimme: Flugzeug zerstoert
+    if (this.twoPlayer && this.anyPlayerAlive()) {
+      // 2P: der andere Pilot fliegt weiter — kein Spielaus, nur Pilot-Ausfall
+      this.banner('PILOT AUSGESCHALTET', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' für das Team übrig', 1.2);
+      SoundFX.announce('hit', { lives: this.lives });
+    } else {
+      this.banner('LOS GEHT WEITER', 'Noch ' + this.lives + (this.lives === 1 ? ' Leben' : ' Leben') + ' übrig', 1.2);
+      SoundFX.announce('hit', { lives: this.lives });   // Funk/Stimme: Flugzeug zerstoert
+    }
   }
 
   gameOver() {
@@ -555,30 +590,36 @@ class Game {
       this.pickups.push(new Pickup(type, x, y));
     }
     // Wingman: seltener, eigener Wurf außerhalb der Crate-Tabellen —
-    // droppt nur, wenn gerade keiner aktiv ist und keiner als Pickup
-    // fällt, damit die seltene Beute nicht verpufft
-    const wmBusy = (this.wingman && !this.wingman.dead) ||
+    // droppt nur, wenn bei keinem Piloten einer aktiv ist und keiner als
+    // Pickup fällt, damit die seltene Beute nicht verpufft
+    const wmBusy = this.wingmen.some(wm => !wm.dead) ||
       this.pickups.some(pk => pk.type === 'wingman' && !pk.dead);
     if (!wmBusy && chance(CONFIG.WINGMAN_CHANCE)) {
       this.pickups.push(new Pickup('wingman', x, y));
     }
     // Laser-Pickup: ebenfalls ein eigener, unabhängiger Wurf mit
-    // Seltenheit wie der Wingman — kein Drop, solange der Laser selbst
-    // aktiv ist oder als Pickup am Boden liegt
-    const laserBusy = this.laserT > 0 || this.pickups.some(pk => pk.type === 'laser' && !pk.dead);
+    // Seltenheit wie der Wingman — kein Drop, solange bei einem Piloten
+    // der Laser selbst aktiv ist oder als Pickup am Boden liegt
+    const laserBusy = ((this.player && this.player.laserT > 0) ||
+                       (this.player2 && this.player2.laserT > 0)) ||
+      this.pickups.some(pk => pk.type === 'laser' && !pk.dead);
     if (!laserBusy && chance(CONFIG.LASER_CHANCE)) {
       this.pickups.push(new Pickup('laser', x, y));
     }
     // Türkises Schild: ebenfalls ein eigener Wurf — kein zweiter, solange
-    // der Schild aktiv oder als Pickup am Boden liegt
-    const shieldBusy = this.shieldT > 0 || this.pickups.some(pk => pk.type === 'shield' && !pk.dead);
+    // der Schild bei einem Piloten aktiv oder als Pickup am Boden liegt
+    const shieldBusy = ((this.player && this.player.shieldT > 0) ||
+                        (this.player2 && this.player2.shieldT > 0)) ||
+      this.pickups.some(pk => pk.type === 'shield' && !pk.dead);
     if (!shieldBusy && chance(CONFIG.SHIELD_CHANCE)) {
       this.pickups.push(new Pickup('shield', x, y));
     }
   }
 
-  _applyPickup(pk) {
-    const p = this.player;
+  // Pickup wird vom Piloten p eingesammelt (2P: der Berührende bekommt
+  // Waffen/Leben/Bomben; Laser/Schild/Wingman gelten ebenfalls nur für ihn)
+  _applyPickup(pk, p) {
+    if (!p || p.dead) return;
     if (pk.type === 'coin') SoundFX.coin();
     else SoundFX.powerup();
     if (pk.type === 'coin') {
@@ -598,45 +639,50 @@ class Game {
     } else if (pk.type === 'bomb') {
       if (p.bombs >= p.bombCap) {
         // Bomben-Leiste voll: die Bombe zündet direkt beim Überfliegen
-        this._bombBlast();
+        this._bombBlast(p);
         this.banner('BOMBE GEZÜNDET', '', 0.9);
       } else {
         p.bombs++;
       }
     } else if (pk.type === 'wingman') {
-      this._spawnWingman();
+      this._spawnWingman(p);
     } else if (pk.type === 'laser') {
-      this._activateLaser();
+      this._activateLaser(p);
     } else if (pk.type === 'shield') {
-      this._activateShield();
+      this._activateShield(p);
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
   }
 
-  // Wingman-Pickup: zufälliger Freundes-Jet — ein bestehender Wingman
-  // wird aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein
-  _spawnWingman() {
+  // Wingman-Pickup: zufälliger Freundes-Jet — der eigene Wingman wird
+  // aufgefrischt (Zeit + neuer Jet), sonst fliegt einer neu ein.
+  // 2P: max. einer pro Pilot; der fremde fliegt ungestört weiter
+  _spawnWingman(p) {
+    if (!p) return;
     // Bewusst alle 7 Jets: der Spieler fliegt Wildkatze oder Goiso, aber der
     // Wingman-Pickup darf auch gesperrte Jets zufällig zeigen
     const id = pick(JET_ORDER);
     const skin = getJetSkin(id);
-    if (this.wingman && !this.wingman.dead) {
-      this.wingman.skin = skin;
-      this.wingman.ttl = CONFIG.WINGMAN_DURATION;
-      this.wingman.leaving = false;   // Auffrischung mitten im Fly-off einfangen
-      this.wingman.vy = 0;
+    const own = this.wingmen.find(wm => wm.owner === p && !wm.dead);
+    if (own) {
+      own.skin = skin;
+      own.ttl = CONFIG.WINGMAN_DURATION;
+      own.leaving = false;   // Auffrischung mitten im Fly-off einfangen
+      own.vy = 0;
     } else {
-      this.wingman = new Wingman(this, id);
+      this.wingmen.push(new Wingman(this, id, p));
     }
-    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt dich — 30 Sekunden, stärkere Waffen', 1.5);
+    this.banner('VERSTÄRKUNG', skin.name + ' unterstützt ' +
+      (this.twoPlayer ? 'das Team' : 'dich') + ' — 30 Sekunden, stärkere Waffen', 1.5);
     SoundFX.announce('wingman');
   }
 
   // Laser-Pickup: für CONFIG.LASER_DURATION Sekunden feuert der Jet eine
-  // dicke Lasersäule aus der Bugspitze senkrecht nach oben
-  _activateLaser() {
-    this.laserT = CONFIG.LASER_DURATION;
-    this.laserAcc = 0;
+  // dicke Lasersäule aus der Bugspitze senkrecht nach oben (2P: pro Pilot)
+  _activateLaser(p) {
+    if (!p) return;
+    p.laserT = CONFIG.LASER_DURATION;
+    p.laserAcc = 0;
     this.banner('LASER STRAHL', '5 Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
     SoundFX.laserOn();
     SoundFX.laserDroneOn(CONFIG.LASER_DURATION); // bedrohlicher Dauerton
@@ -646,18 +692,19 @@ class Game {
   // Schadens-Tick alle LASER_TICK Sekunden: normale Gegner nehmen LASER_DMG
   // (Sofort-Kill, auch für Schwere), der Boss nimmt LASER_BOSS_DMG direkt
   // auf die HP — hitBoss ohne Projektil-Referenz durchschlägt den Schild
-  _updateLaser(dt) {
-    const p = this.player;
-    if (!p) { this.laserT = 0; return; }
-    this.laserT -= dt;
-    this.laserAcc += dt;
-    if (this.laserT <= 0) {
-      // Der letzte Tick wirkt noch — dann endet Laser und Drohne
-      this.laserT = 0;
-      SoundFX.laserDroneOff();
+  // 2P: pro Pilot (p.laserT/laserAcc), Säule aus dessen Bugspitze
+  _updateLaser(dt, p) {
+    if (!p) return;
+    p.laserT -= dt;
+    p.laserAcc += dt;
+    if (p.laserT <= 0) {
+      // Der letzte Tick wirkt noch — dann endet dieser Laser; die Drohne
+      // stoppt erst, wenn bei keinem Piloten mehr ein Laser läuft
+      p.laserT = 0;
+      this._laserDroneCheck();
     }
-    if (this.laserAcc < CONFIG.LASER_TICK) return;
-    this.laserAcc -= CONFIG.LASER_TICK;
+    if (p.laserAcc < CONFIG.LASER_TICK) return;
+    p.laserAcc -= CONFIG.LASER_TICK;
 
     const halfW = CONFIG.LASER_HALF_W;
     for (let i = 0; i < this.enemies.length; i++) {
@@ -673,21 +720,28 @@ class Game {
     }
   }
 
+  // Laser-Drohne nur verstummen lassen, wenn KEIN Pilot mehr feuert
+  // (audio.js stoppt die alte Drohne selbst, wenn ein zweiter Pilot startet)
+  _laserDroneCheck() {
+    const p1 = this.player, p2 = this.player2;
+    if (!((p1 && p1.laserT > 0) || (p2 && p2.laserT > 0))) SoundFX.laserDroneOff();
+  }
+
   // Dicke grüne Laser-Säule von der Bugspitze des Jets bis zum oberen
   // Bildschirmrand: breites Außenglühen, Mittelstrahl, weiß-glühender Kern
   // und aufwärts wandernde Energiepulse — additives Blending ('lighter'),
   // damit der Strahl sich wirklich in die Szene einbrennt
-  _drawLaser(ctx) {
-    const p = this.player;
+  _drawLaser(ctx, p) {
+    if (!p) return;
     // Mündung exakt wie Player.shoot: Nasenspitze, bei Tilt mitgerotiert —
     // so wirkt der Strahl aus der Bugspitze statt aus der Jet-Mitte
     const ny = p.skin.nose * p.r;
     const x = p.x - ny * Math.sin(p.tilt);
     const baseY = p.y + ny * Math.cos(p.tilt);
-    const age = CONFIG.LASER_DURATION - this.laserT;
+    const age = CONFIG.LASER_DURATION - p.laserT;
     // schneller Doppelflackerern + kurzer Auf-/Abschalt-Blitz
     const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
-    const k = clamp(age * 6, 0, 1) * clamp(this.laserT * 4, 0, 1) * flick;
+    const k = clamp(age * 6, 0, 1) * clamp(p.laserT * 4, 0, 1) * flick;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Strahlschicht: von oben voll breit, läuft in den letzten 46 px auf
@@ -732,14 +786,14 @@ class Game {
   // Mündungs-Glühen über dem Jet: wird NACH player.draw gerufen, damit die
   // Bugspitze selbst zu leuchten scheint und der Strahl visuell aus ihr
   // herauskommt — heißer Kern + Halo + Emissions-Ring + Lichtspange
-  _drawLaserMuzzle(ctx) {
-    const p = this.player;
+  _drawLaserMuzzle(ctx, p) {
+    if (!p) return;
     const ny = p.skin.nose * p.r;
     const x = p.x - ny * Math.sin(p.tilt);
     const y = p.y + ny * Math.cos(p.tilt);
-    const age = CONFIG.LASER_DURATION - this.laserT;
+    const age = CONFIG.LASER_DURATION - p.laserT;
     const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
-    const k = clamp(age * 6, 0, 1) * clamp(this.laserT * 4, 0, 1) * flick;
+    const k = clamp(age * 6, 0, 1) * clamp(p.laserT * 4, 0, 1) * flick;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Grüner Halo um die Spitze
@@ -763,10 +817,11 @@ class Game {
     ctx.restore();
   }
 
-  // Türkises Schild-Pickup: Schutzblase um den Jet
-  _activateShield() {
-    this.shieldT = CONFIG.SHIELD_DURATION;
-    this.shieldHitT = 0;
+  // Türkises Schild-Pickup: Schutzblase um den Jet (2P: pro Pilot)
+  _activateShield(p) {
+    if (!p) return;
+    p.shieldT = CONFIG.SHIELD_DURATION;
+    p.shieldHitT = 0;
     this.banner('SCHUTZSCHILD', '5 Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
     SoundFX.shieldOn();
     SoundFX.announce('shield');
@@ -774,9 +829,8 @@ class Game {
 
   // Aktive türkise Blase: feindliche Kugeln werden radial abgeprallt,
   // rammende Gegner entladen sich an der Blasenwand
-  _shieldCollide() {
-    const p = this.player;
-    if (this.shieldT <= 0 || !p || p.dead) return;
+  _shieldCollide(p) {
+    if (!p || p.dead || p.shieldT <= 0) return;
     const sr = p.r * (p.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);   // gleicher Radius wie die gezeichnete Blase
     // 1) Kugeln: Kontakt am Blasenrand → reflektieren statt treffen
     for (const b of this.bullets) {
@@ -795,7 +849,7 @@ class Game {
       b.y = p.y + ny * (sr + b.r + 2);
       b.life = Math.max(b.life, 0.5);   // Restlaufzeit statt Sofort-Tod
       SoundFX.deflect();
-      this.shieldHitT = 0.12;
+      p.shieldHitT = 0.12;
       for (let i = 0; i < 4; i++) {
         const a = Math.atan2(ny, nx) + rand(-0.6, 0.6);
         this.particles.emit(b.x, b.y, {
@@ -817,13 +871,12 @@ class Game {
   }
 
   // Türkise Schutzblase um den Jet — schließt wie eine gläserne Blase
-  _drawShield(ctx) {
-    const p = this.player;
-    if (!p || p.dead) return;
+  _drawShield(ctx, p) {
+    if (!p || p.dead || p.shieldT <= 0) return;
     const R = p.r * (p.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);   // Blasenradius an die Jet-Größe angepasst
     // Kurzes Ein-/Ausblenden an den Rändern der Laufzeit
-    const fade = Math.min(1, this.shieldT * 2.5, (CONFIG.SHIELD_DURATION - this.shieldT) * 2.5);
-    const hit = Math.max(0, this.shieldHitT);      // Aufblitzen bei Kugelkontakt
+    const fade = Math.min(1, p.shieldT * 2.5, (CONFIG.SHIELD_DURATION - p.shieldT) * 2.5);
+    const hit = Math.max(0, p.shieldHitT);      // Aufblitzen bei Kugelkontakt
     const t = p.t;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -894,15 +947,25 @@ class Game {
   }
 
   _update(dt) {
-    const p = this.player;
-    if (p) {
-      this.magnetRadius = p.magnetRadius;
-      p.update(dt, this);
+    // 2P: beide Piloten fliegen parallel (geteilter Bildschirm, kein Split)
+    const pilots = [this.player, this.player2];
+    for (const p of pilots) {
+      if (p && !p.dead) p.update(dt, this);
     }
-    if (this.wingman) this.wingman.update(dt, this);
-    if (this.laserT > 0 && this.player && !this.player.dead) this._updateLaser(dt);
-    if (this.shieldT > 0) this.shieldT = Math.max(0, this.shieldT - dt);
-    if (this.shieldHitT > 0) this.shieldHitT = Math.max(0, this.shieldHitT - dt);
+    for (const wm of this.wingmen) wm.update(dt, this);
+    // Laser pro Pilot: Läuft er, tickt er weiter; stirbt der Pilot, ist der
+    // Laser sofort vorbei (sonst bliebe laserBusy/Drone für den ganzen Run hängen)
+    for (const p of pilots) {
+      if (p && p.laserT > 0) {
+        if (p.dead) { p.laserT = 0; this._laserDroneCheck(); }
+        else this._updateLaser(dt, p);
+      }
+    }
+    // Schild-Timer pro Pilot herunterzählen
+    for (const p of pilots) {
+      if (p && p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+      if (p && p.shieldHitT > 0) p.shieldHitT = Math.max(0, p.shieldHitT - dt);
+    }
 
     this.director.update(dt);
 
@@ -921,19 +984,20 @@ class Game {
   }
 
   // Funkspruch "Energieschild kritisch!": sobald die HP unter den Anteil
-  // CONFIG.CRITICAL_HP_FRAC fallen — pro Durchfall nur einmal (plus Banner
-  // als optisches Gegenstueck). Ueber dem Anteil — Heilung, Respawn, naechster
-  // Run — wird der Ausloeser wieder scharf geschaltet
+  // CONFIG.CRITICAL_HP_FRAC fallen — pro Pilot und Durchfall nur einmal (plus
+  // Banner als optisches Gegenstueck). Ueber dem Anteil — Heilung, Respawn,
+  // naechster Run — wird der Ausloeser wieder scharf geschaltet
   _checkCriticalHp() {
-    const p = this.player;
-    if (!p || p.dead) return;
-    if (p.hp / p.maxHp < CONFIG.CRITICAL_HP_FRAC) {
-      if (this._criticalSpoken) return;
-      this._criticalSpoken = true;
-      this.banner('⚠ ENERGIESCHILD ⚠', 'kritisch', 1.4);
-      SoundFX.announce('critical');
-    } else {
-      this._criticalSpoken = false;
+    for (const p of [this.player, this.player2]) {
+      if (!p || p.dead) continue;
+      if (p.hp / p.maxHp < CONFIG.CRITICAL_HP_FRAC) {
+        if (p.criticalSpoken) continue;
+        p.criticalSpoken = true;
+        this.banner('⚠ ENERGIESCHILD ⚠', 'kritisch', 1.4);
+        SoundFX.announce('critical');
+      } else {
+        p.criticalSpoken = false;
+      }
     }
   }
 
@@ -949,12 +1013,11 @@ class Game {
     rm(this.bullets);
     rm(this.enemies);
     rm(this.pickups);
+    rm(this.wingmen);
     if (this.boss && this.boss.dead) this.boss = null;
-    if (this.wingman && this.wingman.dead) this.wingman = null;
   }
 
   _collide() {
-    const p = this.player;
     const bullets = this.bullets;
     const enemies = this.enemies;
     const boss = this.boss;
@@ -1001,11 +1064,23 @@ class Game {
       if (hit) b.dead = true;
     }
 
+    // 2P: jeder Pilot wird einzeln gegen die Welt geprüft (kein Friendly
+    // Fire — Kugeln sind nur friendly oder feindlich, nie pilotspezifisch)
+    this._collidePlayer(this.player);
+    this._collidePlayer(this.player2);
+  }
+
+  // Kollisionen eines einzelnen Piloten: Schild-Abprall, feindliche Kugeln,
+  // Ramm-Schaden, Pickups. Tote Piloten sind übersprungen.
+  _collidePlayer(p) {
     if (!p || p.dead) return;
+    const bullets = this.bullets;
+    const enemies = this.enemies;
+    const boss = this.boss;
     const pInv = p.invuln <= 0;
 
     // Aktive türkise Blase: Kugeln abprallen, Ramm-Gegner entladen sich
-    this._shieldCollide();
+    this._shieldCollide(p);
 
     // feindliche Kugeln vs. Spieler
     if (pInv) {
@@ -1021,14 +1096,14 @@ class Game {
           const hp0 = p.hp;
           // Raketen schlagen massiv zu: 90 % der Max-HP (lassen immer ~1 HP übrig)
           p.damage(b.kind === 'rocket' ? Math.round(p.maxHp * 0.9) : 2, this);
-          this._hitRumble(hp0);
+          this._hitRumble(hp0, p);
           if (p.invuln > 0) return; // nach Treffer kurz unverwundbar
         }
       }
     }
 
     // Gegner-Körper vs. Spieler (Ramm-Schaden) — türkise Blase frisst den Kontakt
-    if (this.shieldT <= 0 && p.invuln <= 0) {
+    if (p.shieldT <= 0 && p.invuln <= 0) {
       for (let j = 0; j < enemies.length; j++) {
         const e = enemies[j];
         if (e.dead) continue;
@@ -1036,7 +1111,7 @@ class Game {
           this.hitEnemy(e, 4, true);
           const hp0 = p.hp;
           p.damage(CONFIG.CONTACT_DAMAGE, this);
-          this._hitRumble(hp0);
+          this._hitRumble(hp0, p);
           if (p.invuln > 0) return;
         }
       }
@@ -1044,17 +1119,18 @@ class Game {
           circleHit(boss.x, boss.y, boss.r * 0.85, p.x, p.y, p.r * 0.8)) {
         const hp0 = p.hp;
         p.damage(CONFIG.CONTACT_DAMAGE + 1, this);
-        this._hitRumble(hp0);
+        this._hitRumble(hp0, p);
       }
     }
 
-    // Pickups einsammeln (immer, auch bei Unverwundbarkeit)
+    // Pickups einsammeln (immer, auch bei Unverwundbarkeit; 2P: wer sie
+    // zuerst berührt, bekommt die Beute)
     for (let i = 0; i < this.pickups.length; i++) {
       const pk = this.pickups[i];
       if (pk.dead) continue;
       if (circleHit(pk.x, pk.y, pk.r + 6, p.x, p.y, p.r + 4)) {
         pk.dead = true;
-        this._applyPickup(pk);
+        this._applyPickup(pk, p);
       }
     }
   }
@@ -1074,14 +1150,26 @@ class Game {
     for (let i = 0; i < this.pickups.length; i++) this.pickups[i].draw(ctx);
     for (let i = 0; i < this.enemies.length; i++) this.enemies[i].draw(ctx);
     if (this.boss) this.boss.draw(ctx);
-    if (this.wingman && this.state !== 'menu') this.wingman.draw(ctx);
-    // Laserstrahl brennt über Gegnern/Boss, hinter Jet & Partikel
-    if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaser(ctx);
-    if (this.player && this.state !== 'menu') this.player.draw(ctx);
-    // Mündungs-Glühen liegt über dem Jet — der Strahl kommt aus der Bugspitze
-    if (this.laserT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawLaserMuzzle(ctx);
-    // Türkise Schildblase schließt wie eine Blase um den Jet
-    if (this.shieldT > 0 && this.player && !this.player.dead && this.state !== 'menu') this._drawShield(ctx);
+    // Wingmen (2P: max. einer pro Pilot)
+    for (const wm of this.wingmen) {
+      if (this.state !== 'menu') wm.draw(ctx);
+    }
+    // Laserstrahlen brennen über Gegnern/Boss, hinter Jets & Partikel
+    if (this.state !== 'menu') {
+      for (const p of [this.player, this.player2]) {
+        if (p && !p.dead && p.laserT > 0) this._drawLaser(ctx, p);
+      }
+      if (this.player) this.player.draw(ctx);
+      if (this.player2) this.player2.draw(ctx);
+      // Mündungs-Glühen liegt über den Jets — der Strahl kommt aus der Bugspitze
+      for (const p of [this.player, this.player2]) {
+        if (p && !p.dead && p.laserT > 0) this._drawLaserMuzzle(ctx, p);
+      }
+      // Türkise Schildblasen schließen wie eine Blase um die Jets
+      for (const p of [this.player, this.player2]) {
+        if (p && !p.dead && p.shieldT > 0) this._drawShield(ctx, p);
+      }
+    }
     for (let i = 0; i < this.bullets.length; i++) this.bullets[i].draw(ctx);
     this.particles.draw(ctx);
     ctx.restore();
@@ -1129,6 +1217,33 @@ class Game {
     ctx.font = '700 13px "Courier New", monospace';
     ctx.fillText('◉ ' + this.save.coins, CONFIG.W - 18, 33);
 
+    // --- 2P: P2-Statusbox oben Mitte (zwischen SCORE- und WELLE-Box) ---
+    if (this.twoPlayer && this.player2) {
+      const p2 = this.player2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(184, 8, 142, 44);
+      ctx.font = '700 12px "Courier New", monospace';
+      ctx.fillStyle = '#ffd9a0';
+      ctx.fillText('P2', 190, 12);
+      ctx.font = '700 11px "Courier New", monospace';
+      ctx.fillStyle = '#9ff';
+      ctx.fillText('WAFFE ' + p2.weaponLevel + '/6', 214, 13);
+      // HP-Balken
+      const f2 = clamp(p2.hp / p2.maxHp, 0, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(190, 30, 88, 8);
+      ctx.fillStyle = f2 > 0.5 ? '#49f7a1' : (f2 > 0.25 ? '#ffd23f' : '#ff5d5d');
+      ctx.fillRect(190, 30, 88 * f2, 8);
+      // Bomben als kleine Punkte
+      for (let i = 0; i < p2.bombs; i++) {
+        ctx.fillStyle = '#ff9d5d';
+        ctx.beginPath();
+        ctx.arc(290 + i * 7, 34, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     if (p) {
       // --- unten links: Leben + HP ---
       const by = CONFIG.H - 34;
@@ -1142,8 +1257,8 @@ class Game {
       ctx.strokeStyle = 'rgba(255,255,255,0.25)';
       ctx.lineWidth = 1;
       ctx.strokeRect(14.5, by + 0.5, bw - 1, 7);
-      // Leben als kleine Schiffe
-      for (let i = 0; i < this.lives; i++) {
+      // Leben als kleine Schiffe (gemeinsamer Team-Pool; Anzeige begrenzt)
+      for (let i = 0; i < Math.min(this.lives, 8); i++) {
         const lx = 22 + i * 20, ly = by - 14;
         ctx.fillStyle = '#7df9ff';
         ctx.beginPath();
@@ -1171,59 +1286,20 @@ class Game {
       }
     }
 
-    // --- Schild-Timer (unten Mitte, gestapelt über Laser & Wingman;
-    //      pro Ebene Label + Balken mit Abstand, wie beim Wingman-Tier) ---
-    if (this.shieldT > 0 && this.state !== 'menu') {
-      const sfrac = this.shieldT / CONFIG.SHIELD_DURATION;
-      const sbx = CONFIG.W / 2 - 64;
-      const sby = CONFIG.H - 78;
-      ctx.save();
-      ctx.fillStyle = 'rgba(64,224,208,0.14)';
-      ctx.fillRect(sbx - 1, sby - 1, 130, 8);
-      ctx.fillStyle = CONFIG.SHIELD_COLOR;
-      ctx.fillRect(sbx, sby, 128 * sfrac, 6);
-      ctx.fillStyle = CONFIG.SHIELD_COLOR;
-      ctx.font = '700 11px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('SCHILD ' + Math.ceil(this.shieldT) + 's', CONFIG.W / 2, sby - 15);
-      ctx.restore();
-    }
-
-    // --- Laser-Timer (unten Mitte, gestapelt über dem Wingman-Balken) ---
-    if (this.laserT > 0) {
-      const lfrac = clamp(this.laserT / CONFIG.LASER_DURATION, 0, 1);
-      const lbw = 128, lbh = 6, lbx = CONFIG.W / 2 - lbw / 2, lby = CONFIG.H - 54;
-      ctx.fillStyle = 'rgba(5,10,25,0.65)'; ctx.fillRect(lbx - 1, lby - 1, lbw + 2, lbh + 2);
-      ctx.fillStyle = CONFIG.LASER_COLOR; ctx.fillRect(lbx, lby, lbw * lfrac, lbh);
-      ctx.strokeStyle = 'rgba(73,255,125,0.55)'; ctx.lineWidth = 1;
-      ctx.strokeRect(lbx + 0.5, lby + 0.5, lbw - 1, lbh - 1);
-      ctx.font = '700 10px Consolas, monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = CONFIG.LASER_COLOR;
-      ctx.fillText('LASER ' + Math.ceil(this.laserT) + 's', CONFIG.W / 2, lby - 14);
-      ctx.textAlign = 'left';
-    }
-
-    // --- Wingman-Timer (unten Mitte) ---
-    if (this.wingman && !this.wingman.dead && !this.wingman.leaving) {
-      const w = this.wingman;
-      const wbw = 128, wbx = (CONFIG.W - wbw) / 2, wby = CONFIG.H - 30;
-      const wfrac = clamp(w.ttl / CONFIG.WINGMAN_DURATION, 0, 1);
-      ctx.textAlign = 'center';
-      ctx.font = '700 10px "Courier New", monospace';
-      ctx.fillStyle = 'rgba(159,216,255,0.9)';
-      ctx.fillText('WINGMAN · ' + w.skin.name.toUpperCase(), CONFIG.W / 2, wby - 13);
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(wbx, wby, wbw, 6);
-      ctx.fillStyle = wfrac > 0.25 ? '#7df9ff' : '#ffd23f';
-      ctx.fillRect(wbx, wby, wbw * wfrac, 6);
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(wbx + 0.5, wby + 0.5, wbw - 1, 5);
+    // --- Effekte-Timer (Schild / Laser / Wingman) ---
+    // 1P: gestapelt unten Mitte; 2P: je eine Spalte pro Pilot (P1 links,
+    // P2 rechts), mit Pilot-Kennung im Label
+    if (this.twoPlayer) {
+      this._drawPilotTimers(ctx, this.player, CONFIG.W / 4, 'P1 ');
+      this._drawPilotTimers(ctx, this.player2, CONFIG.W * 0.75, 'P2 ');
+    } else {
+      this._drawPilotTimers(ctx, this.player, CONFIG.W / 2, '');
     }
 
     // --- Boss-HP-Balken ---
     if (this.boss && !this.boss.dead && !this.boss.dying && !this.boss.entering) {
-      const bw = 300, bx = (CONFIG.W - bw) / 2, byy = 60;
+      // 2P: etwas tiefer, damit die P2-Statusbox oben Mitte nicht verdeckt wird
+      const bw = 300, bx = (CONFIG.W - bw) / 2, byy = this.twoPlayer ? 74 : 60;
       const frac = clamp(this.boss.hp / this.boss.maxHp, 0, 1);
       ctx.textAlign = 'center';
       ctx.font = '700 11px "Courier New", monospace';
@@ -1241,6 +1317,54 @@ class Game {
     }
 
     ctx.restore();
+  }
+
+  // Effekte-Timer eines Piloten (Schild oben, Laser Mitte, Wingman unten),
+  // horizontal um cx zentriert; tag = 'P1 '/'P2 ' im 2P-Modus, '' in 1P
+  _drawPilotTimers(ctx, p, cx, tag) {
+    if (!p || p.dead) return;
+    // Schild (oben)
+    if (p.shieldT > 0) {
+      const sfrac = p.shieldT / CONFIG.SHIELD_DURATION;
+      const sbw = 128, sbx = cx - sbw / 2, sby = CONFIG.H - 78;
+      ctx.fillStyle = 'rgba(64,224,208,0.14)';
+      ctx.fillRect(sbx - 1, sby - 1, sbw + 2, 8);
+      ctx.fillStyle = CONFIG.SHIELD_COLOR;
+      ctx.fillRect(sbx, sby, sbw * sfrac, 6);
+      ctx.fillStyle = CONFIG.SHIELD_COLOR;
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(tag + 'SCHILD ' + Math.ceil(p.shieldT) + 's', cx, sby - 15);
+    }
+    // Laser (Mitte)
+    if (p.laserT > 0) {
+      const lfrac = clamp(p.laserT / CONFIG.LASER_DURATION, 0, 1);
+      const lbw = 128, lbh = 6, lbx = cx - lbw / 2, lby = CONFIG.H - 54;
+      ctx.fillStyle = 'rgba(5,10,25,0.65)'; ctx.fillRect(lbx - 1, lby - 1, lbw + 2, lbh + 2);
+      ctx.fillStyle = CONFIG.LASER_COLOR; ctx.fillRect(lbx, lby, lbw * lfrac, lbh);
+      ctx.strokeStyle = 'rgba(73,255,125,0.55)'; ctx.lineWidth = 1;
+      ctx.strokeRect(lbx + 0.5, lby + 0.5, lbw - 1, lbh - 1);
+      ctx.font = '700 10px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = CONFIG.LASER_COLOR;
+      ctx.fillText(tag + 'LASER ' + Math.ceil(p.laserT) + 's', cx, lby - 14);
+    }
+    // Wingman (unten) — der eigene Wingman dieses Piloten
+    const w = this.wingmen.find(wm => wm.owner === p && !wm.dead && !wm.leaving);
+    if (w) {
+      const wbw = 128, wbx = cx - wbw / 2, wby = CONFIG.H - 30;
+      const wfrac = clamp(w.ttl / CONFIG.WINGMAN_DURATION, 0, 1);
+      ctx.textAlign = 'center';
+      ctx.font = '700 10px "Courier New", monospace';
+      ctx.fillStyle = 'rgba(159,216,255,0.9)';
+      ctx.fillText(tag + 'WINGMAN · ' + w.skin.name.toUpperCase(), cx, wby - 13);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(wbx, wby, wbw, 6);
+      ctx.fillStyle = wfrac > 0.25 ? '#7df9ff' : '#ffd23f';
+      ctx.fillRect(wbx, wby, wbw * wfrac, 6);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wbx + 0.5, wby + 0.5, wbw - 1, 5);
+    }
   }
 
   _drawBanner(ctx) {
