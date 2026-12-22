@@ -132,9 +132,9 @@ html, body {
 .btn {
   display: block;
   width: 100%;
-  margin: 6px 0;
-  padding: 9px 14px;
-  font-size: 14px;
+  margin: 10px 0;
+  padding: 13px 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;   /* einheitliche Grossschreibung, auch bei dynamischen Labels */
@@ -185,9 +185,9 @@ html, body {
   box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.50), 0 0 22px rgba(53, 224, 255, 0.55);
 }
 
-/* Settings-Dreier-Reihe (Musik / Ansage / Ton im Hauptmenü): drei Buttons
-   nebeneinander statt drei Zeilen — spart gut 80px Panelhöhe. Laengere
-   Labels (z. B. „Musik: Cinematic Pulse") duerfen zweizeilig umbrechen. */
+/* Ansage/Ton-Zweier-Reihe (Hauptmenü): zwei Buttons nebeneinander statt
+   zwei Zeilen — spart gut 40px Panelhöhe. Der Musik-Button bleibt ein
+   Einzel-Button in voller Breite (lange Track-Namen passen dort immer). */
 .btn-row {
   display: flex;
   gap: 8px;
