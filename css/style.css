@@ -353,7 +353,7 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 .menu-stats b { color: var(--accent-3); }
 
 .menu-version {
-  margin-top: 10px;
+  margin-bottom: 10px;              /* ganz oben im Panel: Abstand nach unten */
   text-align: center;
   font-size: 11px;
   letter-spacing: 0.08em;
