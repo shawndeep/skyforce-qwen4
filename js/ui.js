@@ -386,7 +386,7 @@ class UI {
   // die Jet-Wahl als eigener Punkt), Shop = Upgrade-Zeilen.
   _refreshNavItems() {
     let ids = [];
-    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-coop', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-comms', 'btn-mute-menu', 'jet-select'];
+    if (this._navScreen === 'menu') ids = ['btn-start', 'btn-coop', 'btn-shop-menu', 'btn-records-menu', 'btn-music', 'btn-mute-menu', 'btn-comms', 'jet-select'];
     else if (this._navScreen === 'pause') ids = ['btn-resume', 'btn-shop-pause', 'btn-comms-pause', 'btn-mute', 'btn-quit'];
     else if (this._navScreen === 'gameover') {
       ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
