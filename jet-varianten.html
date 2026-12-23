@@ -1478,6 +1478,298 @@ function drawJetGoiso(ctx, r, t) {
   ctx.restore();
 }
 
+function drawJetInferno(ctx, r, t) {
+  /* Inferno: schwarz-roter Interceptor — glühende Kanzel, rote Klauen-Striemen
+     auf den Tragflächen und ein Doppel-Düsen-Heck mit rot-orangem Afterburner.
+     Ohne Zusatz-Skalierung gezeichnet (Goiso-Niveau). */
+
+  /* --- Tragflügel: gepfeilte Deltaflügel in Schwarz mit silberner Vorderkante
+      und rot glühenden Klauen-Striemen --- */
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    /* Flügelfläche */
+    const wingGrad = ctx.createLinearGradient(0, -r * 0.3, 0, r * 1.2);
+    wingGrad.addColorStop(0, '#23262e');
+    wingGrad.addColorStop(1, '#101218');
+    ctx.fillStyle = wingGrad;
+    poly(ctx, [
+      [r * 0.24, -r * 0.34],   // Wurzel vorn
+      [r * 1.90, r * 0.96],    // Spitze vorn (~38° Sweep)
+      [r * 1.88, r * 1.24],    // Spitze hinten
+      [r * 0.30, r * 1.02],    // Wurzel hinten
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,16,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Silberne Vorderkanten-Bande */
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#8d97aa';
+    ctx.lineWidth = r * 0.10;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.24, -r * 0.34);
+    ctx.lineTo(r * 1.90, r * 0.96);
+    ctx.stroke();
+    ctx.strokeStyle = '#dfe6ef';
+    ctx.lineWidth = r * 0.04;
+    ctx.stroke();
+    /* Rote Klauen-Striemen (parallel zur Sweep-Kante, additiv glühend) */
+    const slashes = [
+      { x: 0.92, y: 0.32 },
+      { x: 1.32, y: 0.62 },
+    ];
+    for (let k = 0; k < slashes.length; k++) {
+      const sx = r * slashes[k].x, sy = r * slashes[k].y;
+      glowCircle(ctx, sx, sy, r * 0.17, 'rgba(255,60,30,0.45)', 0.7);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(0.66);   // ≈38° — parallel zur Vorderkante
+      ctx.fillStyle = 'rgba(255,48,28,0.95)';
+      ctx.fillRect(-r * 0.20, -r * 0.035, r * 0.40, r * 0.07);
+      ctx.fillStyle = 'rgba(255,200,170,0.9)';
+      ctx.fillRect(-r * 0.20, -r * 0.012, r * 0.40, r * 0.024);
+      ctx.restore();
+    }
+    /* Winglet-Pod an der Flügelspitze: silberne Box mit rotem LED-Streifen */
+    const podGrad = ctx.createLinearGradient(r * 1.86, 0, r * 2.06, 0);
+    podGrad.addColorStop(0, '#97a2b4');
+    podGrad.addColorStop(0.5, '#e6ecf4');
+    podGrad.addColorStop(1, '#8d97aa');
+    ctx.fillStyle = podGrad;
+    poly(ctx, [
+      [r * 1.86, r * 0.90],
+      [r * 2.06, r * 0.98],
+      [r * 2.06, r * 1.26],
+      [r * 1.86, r * 1.30],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,26,40,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    glowCircle(ctx, r * 1.985, r * 1.12, r * 0.15, 'rgba(255,60,35,0.5)', 0.75);
+    ctx.fillStyle = 'rgba(255,52,32,0.95)';
+    ctx.fillRect(r * 1.955, r * 0.99, r * 0.06, r * 0.26);
+    ctx.restore();
+  }
+
+  /* --- Eckige Seitenflossen im Heck (silbern, rote Kanten-Akzente) --- */
+  for (let s = -1; s <= 1; s += 2) {
+    ctx.save();
+    ctx.scale(s, 1);
+    const finGrad = ctx.createLinearGradient(r * 0.34, 0, r * 0.78, 0);
+    finGrad.addColorStop(0, '#6d7890');
+    finGrad.addColorStop(0.5, '#c9d2df');
+    finGrad.addColorStop(1, '#8d97aa');
+    ctx.fillStyle = finGrad;
+    poly(ctx, [
+      [r * 0.36, r * 0.70],
+      [r * 0.80, r * 1.28],
+      [r * 0.64, r * 1.42],
+      [r * 0.32, r * 1.00],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,26,40,0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Roter Akzent an der Außenkante */
+    ctx.strokeStyle = 'rgba(255,52,32,0.85)';
+    ctx.lineWidth = r * 0.045;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.80, r * 1.28);
+    ctx.lineTo(r * 0.64, r * 1.42);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* --- Doppel-Düsen: dunkle Zylinder mit silbernen Ringen (Vorderteile
+      kommen später unter dem Rumpf hervor) --- */
+  const nozzles = [
+    { x: -r * 0.34 },
+    { x: r * 0.34 },
+  ];
+  for (let i = 0; i < nozzles.length; i++) {
+    const e = nozzles[i];
+    const nzGrad = ctx.createLinearGradient(e.x - r * 0.15, 0, e.x + r * 0.15, 0);
+    nzGrad.addColorStop(0, '#0d0f14');
+    nzGrad.addColorStop(0.5, '#3a3f4c');
+    nzGrad.addColorStop(1, '#0d0f14');
+    ctx.fillStyle = nzGrad;
+    poly(ctx, [
+      [e.x - r * 0.125, r * 0.90],
+      [e.x + r * 0.125, r * 0.90],
+      [e.x + r * 0.15, r * 1.58],
+      [e.x - r * 0.15, r * 1.58],
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,16,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* Silberne Ring-Bänder */
+    ctx.fillStyle = '#c9d2df';
+    ctx.fillRect(e.x - r * 0.155, r * 1.34, r * 0.31, r * 0.05);
+    ctx.fillRect(e.x - r * 0.155, r * 1.47, r * 0.31, r * 0.05);
+    /* Rote Glow-Schiene auf der Düsenoberseite */
+    glowCircle(ctx, e.x, r * 1.12, r * 0.10, 'rgba(255,60,35,0.45)', 0.7);
+    ctx.fillStyle = 'rgba(255,52,32,0.9)';
+    ctx.fillRect(e.x - r * 0.025, r * 1.00, r * 0.05, r * 0.24);
+    /* Düsenaustritt: dunkle Öffnung mit rotem Glüh-Ring */
+    ctx.fillStyle = '#1c0a06';
+    ctx.beginPath();
+    ctx.ellipse(e.x, r * 1.58, r * 0.115, r * 0.05, 0, 0, TAU);
+    ctx.fill();
+    glowCircle(ctx, e.x, r * 1.60, r * 0.20, 'rgba(255,80,35,0.55)', 0.85);
+  }
+
+  /* --- Rumpf: facettierter Schwarz-Rumpf mit silberner Wirbelsäule
+      und langer silberner Nasenspike --- */
+  const fuseGrad = ctx.createLinearGradient(-r * 0.44, 0, r * 0.44, 0);
+  fuseGrad.addColorStop(0, '#101218');
+  fuseGrad.addColorStop(0.5, '#2b2f3a');
+  fuseGrad.addColorStop(1, '#101218');
+  ctx.fillStyle = fuseGrad;
+  poly(ctx, [
+    [0, -r * 2.30],           // Nasenspitze
+    [r * 0.06, -r * 1.90],
+    [r * 0.13, -r * 1.30],
+    [r * 0.26, -r * 0.60],    // Schulter
+    [r * 0.34, r * 0.20],
+    [r * 0.40, r * 0.90],
+    [r * 0.38, r * 1.32],     // Heck
+    [-r * 0.38, r * 1.32],
+    [-r * 0.40, r * 0.90],
+    [-r * 0.34, r * 0.20],
+    [-r * 0.26, -r * 0.60],
+    [-r * 0.13, -r * 1.30],
+    [-r * 0.06, -r * 1.90],
+  ]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(6,8,14,0.85)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  /* Silberne Wirbelsäule (Nase bis Rumpfmitte) */
+  const spineGrad = ctx.createLinearGradient(-r * 0.2, 0, r * 0.2, 0);
+  spineGrad.addColorStop(0, '#97a2b4');
+  spineGrad.addColorStop(0.5, '#eef2f7');
+  spineGrad.addColorStop(1, '#97a2b4');
+  ctx.fillStyle = spineGrad;
+  poly(ctx, [
+    [0, -r * 2.26],
+    [r * 0.075, -r * 1.60],
+    [r * 0.15, -r * 0.70],
+    [r * 0.19, r * 0.10],
+    [-r * 0.19, r * 0.10],
+    [-r * 0.15, -r * 0.70],
+    [-r * 0.075, -r * 1.60],
+  ]);
+  ctx.fill();
+
+  /* Silberne Schulter-Facetten */
+  ctx.fillStyle = '#aeb9c9';
+  for (let s = -1; s <= 1; s += 2) {
+    poly(ctx, [
+      [s * r * 0.26, -r * 0.60],
+      [s * r * 0.34, r * 0.20],
+      [s * r * 0.22, r * 0.10],
+      [s * r * 0.17, -r * 0.52],
+    ]);
+    ctx.fill();
+  }
+
+  /* Panellinien */
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = '#0a0d14';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.26, -r * 0.60); ctx.lineTo(r * 0.26, -r * 0.60);
+  ctx.moveTo(-r * 0.34, r * 0.20);  ctx.lineTo(r * 0.34, r * 0.20);
+  ctx.stroke();
+  ctx.restore();
+
+  /* --- Kanzel: rot glühendes Oval in dunklem Ring, heller Kern --- */
+  ctx.fillStyle = '#0a0d14';
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.82, r * 0.17, r * 0.36, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(160,172,192,0.55)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const canGrad = ctx.createRadialGradient(0, -r * 0.92, r * 0.01, 0, -r * 0.82, r * 0.30);
+  canGrad.addColorStop(0, 'rgba(255,214,180,0.98)');
+  canGrad.addColorStop(0.35, 'rgba(255,84,40,0.95)');
+  canGrad.addColorStop(1, 'rgba(122,14,8,0.95)');
+  ctx.fillStyle = canGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.82, r * 0.125, r * 0.28, 0, 0, TAU);
+  ctx.fill();
+  /* Additives Glühen + weiß-glühender Kern */
+  glowCircle(ctx, 0, -r * 0.86, r * 0.26, 'rgba(255,80,45,0.5)', 0.75);
+  ctx.fillStyle = 'rgba(255,240,225,0.95)';
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.92, r * 0.045, r * 0.085, 0, 0, TAU);
+  ctx.fill();
+
+  /* --- Rote Leiter-Raster auf der Wirbelsäule --- */
+  ctx.fillStyle = '#160a0a';
+  ctx.fillRect(-r * 0.13, r * 0.16, r * 0.26, r * 0.40);
+  glowCircle(ctx, 0, r * 0.36, r * 0.20, 'rgba(255,60,30,0.35)', 0.6);
+  ctx.fillStyle = 'rgba(255,60,35,0.95)';
+  for (let j = 0; j < 4; j++) {
+    ctx.fillRect(-r * 0.10, r * (0.20 + j * 0.09), r * 0.20, r * 0.045);
+  }
+
+  /* --- Rotes V unter dem Raster --- */
+  glowCircle(ctx, 0, r * 0.80, r * 0.20, 'rgba(255,60,30,0.35)', 0.6);
+  ctx.fillStyle = 'rgba(255,52,32,0.95)';
+  poly(ctx, [
+    [-r * 0.18, r * 0.66],
+    [0, r * 0.92],
+    [r * 0.18, r * 0.66],
+    [r * 0.10, r * 0.66],
+    [0, r * 0.78],
+    [-r * 0.10, r * 0.66],
+  ]);
+  ctx.fill();
+
+  /* --- Afterburner: zwei rot-orange Flammen mit weiß-glühendem Kern.
+      Wird als letztes gezeichnet (additiv), damit das Rumpf-Heck die
+      Düsenaustritte nicht verdeckt — beide Düsen stoßen sichtbar Flammen. --- */
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < nozzles.length; i++) {
+    const e = nozzles[i];
+    const fy = r * 1.62;   // Ansatz am Düsenaustritt
+    const len = r * (1.05 + Math.sin(t * 42 + i * 2.1) * 0.16);
+    const fg = ctx.createLinearGradient(0, fy, 0, fy + len);
+    fg.addColorStop(0, 'rgba(255,244,228,0.98)');
+    fg.addColorStop(0.22, 'rgba(255,166,74,0.88)');
+    fg.addColorStop(0.55, 'rgba(255,72,30,0.55)');
+    fg.addColorStop(1, 'rgba(190,22,10,0)');
+    ctx.fillStyle = fg;
+    poly(ctx, [
+      [e.x - r * 0.125, fy],
+      [e.x + r * 0.125, fy],
+      [e.x + r * 0.05, fy + len * 0.55],
+      [e.x, fy + len],
+      [e.x - r * 0.05, fy + len * 0.55],
+    ]);
+    ctx.fill();
+    /* weißer Kern */
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    poly(ctx, [
+      [e.x - r * 0.05, fy],
+      [e.x + r * 0.05, fy],
+      [e.x, fy + len * 0.5],
+    ]);
+    ctx.fill();
+    /* Glühen am Düsenaustritt */
+    glowCircle(ctx, e.x, fy, r * 0.24, 'rgba(255,110,50,0.5)', 0.85);
+  }
+  ctx.restore();
+}
+
 /* ============================================================
    Galerie + Animation
    ============================================================ */
@@ -1486,15 +1778,17 @@ const VARIANTS = [
     desc: 'F-14-Tomcat mit schwenkbaren Doppelflügeln, gebürsteter Aluminium und glühende Afterburnern.' },
   { id: 'B', name: 'Goiso', fn: drawJetGoiso, playable: true,
     desc: 'Space-Interceptor mit Dreiecks-Silhouette und drei blauen Plasmaflammen.' },
-  { id: 'C', name: 'Falke', fn: drawJetA,
+  { id: 'C', name: 'Inferno', fn: drawJetInferno, playable: true,
+    desc: 'Schwarz-roter Interceptor: facettierter Graphit-Rumpf mit silberner Wirbelsäule, glühend-rote Kanzel, rote Klauen-Striemen auf den Deltaflügeln und Doppel-Düsen mit flammenrotem Afterburner.' },
+  { id: 'D', name: 'Falke', fn: drawJetA,
     desc: 'Silberner Interceptor mit cyan akzentuierten Deltaflügeln, orangem Bug-Marker und Twin-Afterburnern. Der ausgewogene Allrounder.' },
-  { id: 'D', name: 'Nachtschatten', fn: drawJetB,
+  { id: 'E', name: 'Nachtschatten', fn: drawJetB,
     desc: 'Tarnkappen-Jäger: facettierter Graphit-Rumpf, verschmolzene Deltaflügel, W-Heck und neon-cyan-leuchtende Kanten. Kompakt, dunkel, aggressiv.' },
-  { id: 'E', name: 'Medi', fn: drawJetC,
+  { id: 'F', name: 'Medi', fn: drawJetC,
     desc: 'Rennstrecken-Feuerwerk: weiße Zelle mit roten Streifen, kleine Canards, bernamberfarbene Kanzel und warme Flammen. Schlank und schnell.' },
-  { id: 'F', name: 'Donnerschlag', fn: drawJetD,
+  { id: 'G', name: 'Donnerschlag', fn: drawJetD,
     desc: 'Schwergewicht mit Präsenz: Twin-Boom-Layout mit vier Düsen, Stahl-Teal mit goldenen Akzenten. Breite Standfläche, viel Druck.' },
-  { id: 'G', name: 'Dreizack', fn: drawJetDreizack,
+  { id: 'H', name: 'Dreizack', fn: drawJetDreizack,
     desc: 'Drei-Triebwerks-Interceptor: dunkelblaue Zelle, ein zentrales + zwei Außen-Triebwerke mit bläulich-weißen Plasmflammen. Positionslichter blinkend blau links / rot rechts.' },
 ];
 
