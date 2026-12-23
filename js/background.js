@@ -2,14 +2,24 @@
 /* ============================================================
    background.js — parallaxer Weltraum-Hintergrund
    - Farbverlauf + 3 Sternebenen (verschiedene Geschwindigkeit)
+     + Staub-Sternschicht (~150 vorgerenderte 1-px-Sterne)
    - weiche Nebel-Blobs (vorgerendert -> schnell)
    - dezentes, scrollendes Grid für Speed-Gefühl
+   - Sternschnuppen (auch im schwarzen Boss-Moment) + Star-Warp
+     beim Erscheinen des Bosses + Vignette (zuletzt gezeichnet)
    - Boss-Himmel: NASA-Nebelbild (einziger Asset des Spiels)
      Bei Boss-Warnung/Kampf dunkelt der Nachthimmel zuerst ins
      Schwarze ("Dip to Black"), danach gleitet der Nebel langsam
      daraus hervor; nach dem Bosssieg läuft der Weg zurück
      (gespiegelte Kachel-Drift)
    ============================================================ */
+
+// Star-Warp (Boss-Erscheinen): schnelle Rampe rein, kurzer Halt,
+// schnelle Rampe raus — dann sind die Sterne wieder "normal"
+const WARP_ATK = 0.14;    // s — Einblenden der Stauchung
+const WARP_HOLD = 0.34;   // s — volle Stauchung halten
+const WARP_REL = 0.14;    // s — Ausblenden ("Zurückschnappen")
+const WARP_TOTAL = WARP_ATK + WARP_HOLD + WARP_REL;
 
 class Background {
   constructor() {
@@ -24,6 +34,15 @@ class Background {
     // skyVis/alpha sind die daraus abgeleiteten Sichtbarkeiten der zwei
     // Übergangs-Phasen (Dip-to-Black, siehe update())
     this.bossSky = { tile: null, p: 0, target: 0, alpha: 0, skyVis: 1, scroll: 0 };
+    // Atmo-Details: Staub-Sterne (vorgerendert), Sternschnuppen,
+    // Star-Warp beim Boss-Erscheinen, Vignette (zuletzt gezeichnet)
+    this.dust = null;
+    this.dustOff = 0;
+    this.shooters = [];
+    this.shootT = rand(2.5, 5);   // erste Sternschnuppe kommt zügig
+    this.warpT = 0;               // Restzeit des Star-Warps (0 = aus)
+    this.warp = 0;                // Warp-Stärke 0..1 (Hüllkurve, s. update)
+    this.vignette = this._makeVignette();
     this._loadBossSky();
     this._init();
   }
@@ -61,6 +80,47 @@ class Background {
         alpha: rand(0.25, 0.5),
       });
     }
+    this._initDust();
+  }
+
+  // Staub-Sterne: ~150 winzige 1-px-Sterne, einmalig in einen Offscreen-
+  // Canvas vorgerendert — gefüllte Lücke zwischen den drei echten
+  // Sternebenen. Gescrollt wird nur über einen Offset (zwei drawImage-
+  // Aufrufe für nahtloses Wrapping), nicht sternweise. Langsame
+  // Geschwindigkeit => wirkt als fernste Schicht.
+  _initDust() {
+    const c = document.createElement('canvas');
+    c.width = this.W;
+    c.height = this.H;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 150; i++) {
+      g.globalAlpha = rand(0.15, 0.5);
+      g.fillStyle = pick(['#ffffff', '#cfe8ff', '#ffe9c9', '#bfe3ff']);
+      const s = chance(0.85) ? 1 : 2;   // meist 1 px, einzelne 2 px
+      g.fillRect((Math.random() * this.W) | 0, (Math.random() * this.H) | 0, s, s);
+    }
+    this.dust = c;
+  }
+
+  // Vignette: einmalig vorgerenderter radialer Verlauf — in der Mitte
+  // klar (wo die Action ist), zu Rändern und Ecken dunkler. Wird
+  // als ALLERLETZTES über den ganzen Himmel gezeichnet: gibt der
+  // Szene den "fertigen" Look und macht das HUD lesbarer.
+  _makeVignette() {
+    const c = document.createElement('canvas');
+    c.width = this.W;
+    c.height = this.H;
+    const g = c.getContext('2d');
+    const cx = this.W / 2, cy = this.H / 2;
+    const r0 = this.H * 0.28;
+    const r1 = Math.hypot(cx, cy) * 1.02;   // Verlauf reicht in die Ecken
+    const grad = g.createRadialGradient(cx, cy, r0, cx, cy, r1);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.10)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.42)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, this.W, this.H);
+    return c;
   }
 
   // Boss-Nebel laden und als Kachel vorrendern (Cover-Zuschnitt, zentriert,
@@ -86,9 +146,15 @@ class Background {
   }
 
   // Boss-Himmel an/aus: nur das Ziel setzen — update() lässt p dann linear
-  // laufen (Einblendung ~4,5 s mit Dip-to-Black, Ausblendung ~3,2 s)
+  // laufen (Einblendung ~4,5 s mit Dip-to-Black, Ausblendung ~3,2 s).
+  // Die Flanke 0 -> 1 zündet zusätzlich den Star-Warp: Beim Erscheinen
+  // des Bosses spannen sich die Sterne für ~0,6 s zu kurzen Linien
+  // (nähere Sterne stärker), werden leicht heller — und schnappen
+  // danach zurück.
   setBossSky(on) {
+    const was = this.bossSky.target;
     this.bossSky.target = on ? 1 : 0;
+    if (on && was === 0) this.warpT = WARP_TOTAL;
   }
 
   _makeBlob(color) {
@@ -109,8 +175,28 @@ class Background {
     this.t += dt;
     const mul = this.speedMul;
 
+    // Star-Warp-Hüllkurve (Zündung in setBossSky): 0 = aus, 1 = volle
+    // Stauchung. Schnell einblenden (smoothstep), kurz halten, schnell
+    // ausblenden — das "Zurückschnappen" ist dabei gewollt abrupt.
+    if (this.warpT > 0) this.warpT = Math.max(0, this.warpT - dt);
+    let warp = 0;
+    if (this.warpT > 0) {
+      const el = WARP_TOTAL - this.warpT;   // seit der Zündung vergangen
+      if (el < WARP_ATK) {
+        const u = el / WARP_ATK;
+        warp = u * u * (3 - 2 * u);
+      } else if (this.warpT > WARP_REL) {
+        warp = 1;
+      } else {
+        warp = this.warpT / WARP_REL;
+      }
+    }
+    this.warp = warp;
+
     for (const s of this.stars) {
-      s.y += (18 + 70 * s.z) * mul * dt;
+      // Während des Warps stürzen die Sterne etwas schneller nach
+      // unten — verstärkt das Gefühl, dass der Raum selbst bebt
+      s.y += (18 + 70 * s.z) * mul * dt * (1 + 1.6 * warp);
       s.tw += s.twSpeed * dt;
       if (s.y > this.H + 4) {
         s.y = -4;
@@ -125,6 +211,11 @@ class Background {
       }
     }
     this.gridOffset = (this.gridOffset + 60 * mul * dt) % 40;
+    this.dustOff = (this.dustOff + 11 * mul * dt) % this.H;
+
+    // Sternschnuppen — laufen mit demselben mul wie der Rest (im
+    // Menü und in der Pause gleiten sie langsamer, damit nichts ruckt)
+    this._updateShooters(dt * mul);
 
     // Boss-Himmel — "Dip to Black": p läuft linear zum Ziel (Einblendung
     // ~4,5 s, Ausblendung ~3,2 s). Daraus zwei Sichtbarkeits-Kanäle mit
@@ -212,13 +303,38 @@ class Background {
     // Sterne: sichtbar, solange irgendeiner der beiden Himmel sichtbar ist
     // — im schwarzen Moment sind auch sie erloschen
     const starVis = Math.max(skyFade, this.bossSky.alpha);
+
+    // Staub-Sterne: vorgerenderter Canvas, zwei Male gezeichnet für
+    // nahtloses Wrapping; folgt derselbe Sichtbarkeits-Kanal wie die
+    // echten Sterne (im schwarzen Moment erloschen, über dem Nebel
+    // als feines Korn)
+    if (this.dust && starVis > 0.01) {
+      ctx.globalAlpha = 0.65 * starVis;
+      ctx.drawImage(this.dust, 0, this.dustOff);
+      ctx.drawImage(this.dust, 0, this.dustOff - H);
+      ctx.globalAlpha = 1;
+    }
+
+    // Echte Sterne: im Warp (this.warp) spannen sie sich zu kurzen
+    // Linien — nähere Sterne (z=1) länger als fernere — und werden
+    // leicht heller; warp=0 ergibt exakt das bisherige Verhalten
+    const warp = this.warp;
     for (const s of this.stars) {
       const tw = 0.6 + 0.4 * Math.sin(s.tw);
-      ctx.globalAlpha = s.alpha * tw * starVis;
+      ctx.globalAlpha = clamp(s.alpha * tw * starVis * (1 + 0.5 * warp), 0, 1);
       ctx.fillStyle = s.color;
-      ctx.fillRect(s.x - s.size / 2, s.y - s.size / 2, s.size, s.size);
+      const len = s.size + warp * (10 + 55 * s.z);
+      ctx.fillRect(s.x - s.size / 2, s.y - len / 2, s.size, len);
     }
     ctx.globalAlpha = 1;
+
+    // Sternschnuppen über beiden Himmeln (auch im schwarzen Moment —
+    // Lichtspuren in der Stille sind dort ausdrücklich gewollt)
+    this._drawShooters(ctx);
+
+    // Vignette als ALLERLETZTES: dunkle Ränder, klare Mitte
+    // (vorgerendert, ein einziger drawImage-Aufruf)
+    ctx.drawImage(this.vignette, 0, 0);
   }
 
   // Boss-Nebel zeichnen: endlos scrollender Streifen aus der vorgerenderten
@@ -254,6 +370,77 @@ class Background {
     ctx.globalAlpha = sky.alpha * 0.3;
     ctx.fillStyle = '#0b0716';
     ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // Sternschnuppen: gelegentliche Lichtspuren mit ausklangendem Schweif.
+  // Im Boss-Warnung-Fenster (Dip-to-Black läuft, Nebel noch nicht ganz
+  // hervorgetreten — p < ~0,45 entspricht den ersten ~2 s der 4,5-s-
+  // Einblendung) kommen sie deutlich häufiger und heizen den Übergang
+  // auf. Spawn-Timer und Bewegung bekommen dasselbe dt*mul wie der Rest.
+  _updateShooters(dt) {
+    this.shootT -= dt;
+    if (this.shootT <= 0) {
+      this._spawnShooter();
+      const sky = this.bossSky;
+      const warn = sky.target > 0 && sky.p < 0.45;
+      this.shootT = warn ? rand(0.9, 2.4) : rand(4, 9);
+    }
+    const arr = this.shooters;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const sh = arr[i];
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.life += dt;
+      if (sh.life >= sh.maxLife || sh.y > this.H + 60 ||
+          sh.x < -80 || sh.x > this.W + 80) {
+        arr.splice(i, 1);
+      }
+    }
+  }
+
+  _spawnShooter() {
+    const speed = rand(420, 760);            // px/s
+    const dir = chance(0.5) ? 1 : -1;        // horizontale Richtung
+    const tilt = rand(0.3, 0.9);             // Neigung zur Vertikalen (rad)
+    this.shooters.push({
+      x: dir > 0 ? rand(-30, this.W * 0.7) : rand(this.W * 0.3, this.W + 30),
+      y: rand(-40, this.H * 0.3),
+      vx: dir * Math.sin(tilt) * speed,
+      vy: Math.cos(tilt) * speed,
+      len: speed * rand(0.13, 0.22),         // Schweif-Länge in px
+      life: 0,
+      maxLife: rand(0.8, 1.3),               // danach blendet sie aus
+    });
+  }
+
+  // Sternschnuppen additiv zeichnen: helle Spitze mit Farbverlauf-
+  // Schweif in Richtung gegen die Flugachse. Die Alpha-Hüllkurve
+  // blendet schnell ein, hält und klingt zum Lebensende aus.
+  _drawShooters(ctx) {
+    if (!this.shooters.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const sh of this.shooters) {
+      const a = clamp(sh.life * 8, 0, 1) * clamp((sh.maxLife - sh.life) * 3, 0, 1);
+      if (a <= 0.01) continue;
+      const inv = 1 / Math.hypot(sh.vx, sh.vy);
+      const tx = sh.x - sh.vx * inv * sh.len;
+      const ty = sh.y - sh.vy * inv * sh.len;
+      const grad = ctx.createLinearGradient(sh.x, sh.y, tx, ty);
+      grad.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+      grad.addColorStop(0.3, 'rgba(180,220,255,' + (a * 0.5).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(180,220,255,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+      ctx.fillRect(sh.x - 1, sh.y - 1, 2, 2);   // helle Spitze
+    }
     ctx.restore();
   }
 }
