@@ -3,10 +3,11 @@
    background.js — parallaxer Weltraum-Hintergrund
    - Farbverlauf + 3 Sternebenen (verschiedene Geschwindigkeit)
      + Staub-Sternschicht (~150 vorgerenderte 1-px-Sterne)
-   - weiche Nebel-Blobs (vorgerendert -> schnell)
+   - weiche Nebel-Blobs + Bokeh-Staub (Tiefenunschärfe)
    - dezentes, scrollendes Grid für Speed-Gefühl
    - Sternschnuppen (auch im schwarzen Boss-Moment) + Star-Warp
-     beim Erscheinen des Bosses + Vignette (zuletzt gezeichnet)
+     beim Erscheinen des Bosses + Vignette + Gefahren-Puls bei
+     1 Leben (zuletzt gezeichnet)
    - Boss-Himmel: NASA-Nebelbild (einziger Asset des Spiels)
      Bei Boss-Warnung/Kampf dunkelt der Nachthimmel zuerst ins
      Schwarze ("Dip to Black"), danach gleitet der Nebel langsam
@@ -34,15 +35,22 @@ class Background {
     // skyVis/alpha sind die daraus abgeleiteten Sichtbarkeiten der zwei
     // Übergangs-Phasen (Dip-to-Black, siehe update())
     this.bossSky = { tile: null, p: 0, target: 0, alpha: 0, skyVis: 1, scroll: 0 };
-    // Atmo-Details: Staub-Sterne (vorgerendert), Sternschnuppen,
-    // Star-Warp beim Boss-Erscheinen, Vignette (zuletzt gezeichnet)
+    // Atmo-Details: Staub-Sterne (vorgerendert), Bokeh-Staub,
+    // Sternschnuppen, Star-Warp beim Boss-Erscheinen, Vignette
+    // + Gefahren-Puls (zuletzt gezeichnet)
     this.dust = null;
     this.dustOff = 0;
+    this.bokeh = null;            // große, unscharfe Lichtkreise (Tiefe)
+    this.bokehSprite = null;
     this.shooters = [];
     this.shootT = rand(2.5, 5);   // erste Sternschnuppe kommt zügig
     this.warpT = 0;               // Restzeit des Star-Warps (0 = aus)
     this.warp = 0;                // Warp-Stärke 0..1 (Hüllkurve, s. update)
-    this.vignette = this._makeVignette();
+    this.danger = 0;              // Gefahren-Vignette 0..1 (geglättet)
+    this.dangerTarget = 0;
+    this.vignette = this._makeVignette('rgba(0,0,0,0)', 'rgba(0,0,0,0.10)', 'rgba(0,0,0,0.42)');
+    this.vignetteDanger = this._makeVignette(
+      'rgba(140,0,10,0)', 'rgba(190,15,20,0.10)', 'rgba(255,35,35,0.40)');
     this._loadBossSky();
     this._init();
   }
@@ -64,6 +72,9 @@ class Background {
           alpha: L.alpha,
           tw: rand(0, Math.PI * 2),
           twSpeed: rand(1, 4),
+          // Funkel-Tiefe pro Stern: manche fast konstant, manche stark
+          // pulsierend — organische Varianz statt einheitlichem Wackeln
+          twAmp: rand(0.4, 0.8),
           color: pick(['#ffffff', '#cfe8ff', '#ffe9c9', '#bfe3ff']),
         });
       }
@@ -81,6 +92,26 @@ class Background {
       });
     }
     this._initDust();
+    this._initBokeh();
+  }
+
+  // Bokeh-Staub: 8 große, weich gezeichnete Lichtkreise — bewusst
+  // unscharf (Bokeh-Effekt), driftend zwischen den Nebel-Blobs und
+  // den Sternen. Ein gemeinsames 64-px-Sprite, pro Kreis nur eigene
+  // Farbe/Deckkraft — die Drift selbst ist minimal (vx ±4, vy 5-11 px/s).
+  _initBokeh() {
+    this.bokehSprite = this._makeBlob('rgba(190,215,255,0.9)');
+    this.bokeh = [];
+    for (let i = 0; i < 8; i++) {
+      this.bokeh.push({
+        x: rand(0, this.W),
+        y: rand(-this.H, this.H),
+        r: rand(9, 22),
+        a: rand(0.06, 0.12),
+        vx: rand(-4, 4),
+        vy: rand(5, 11),
+      });
+    }
   }
 
   // Staub-Sterne: ~150 winzige 1-px-Sterne, einmalig in einen Offscreen-
@@ -105,8 +136,10 @@ class Background {
   // Vignette: einmalig vorgerenderter radialer Verlauf — in der Mitte
   // klar (wo die Action ist), zu Rändern und Ecken dunkler. Wird
   // als ALLERLETZTES über den ganzen Himmel gezeichnet: gibt der
-  // Szene den "fertigen" Look und macht das HUD lesbarer.
-  _makeVignette() {
+  // Szene den "fertigen" Look und macht das HUD lesbarer. Drei
+  // Farb-Stopps als Parameter: schwarze Fassung (normal) und rote
+  // Fassung (Gefahren-Puls bei 1 Leben) teilen sich die Geometrie.
+  _makeVignette(cInner, cMid, cOuter) {
     const c = document.createElement('canvas');
     c.width = this.W;
     c.height = this.H;
@@ -115,9 +148,9 @@ class Background {
     const r0 = this.H * 0.28;
     const r1 = Math.hypot(cx, cy) * 1.02;   // Verlauf reicht in die Ecken
     const grad = g.createRadialGradient(cx, cy, r0, cx, cy, r1);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.55, 'rgba(0,0,0,0.10)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.42)');
+    grad.addColorStop(0, cInner);
+    grad.addColorStop(0.55, cMid);
+    grad.addColorStop(1, cOuter);
     g.fillStyle = grad;
     g.fillRect(0, 0, this.W, this.H);
     return c;
@@ -170,10 +203,15 @@ class Background {
     return c;
   }
 
-  update(dt, speedMul) {
+  update(dt, speedMul, danger) {
     this.speedMul = speedMul == null ? 1 : speedMul;
     this.t += dt;
     const mul = this.speedMul;
+
+    // Gefahren-Vignette: game.js meldet "nur noch 1 Leben" als Ziel,
+    // hier exponentiell geglättet (kein Harte-Kippen beim Treffer/Heilen)
+    this.dangerTarget = danger ? 1 : 0;
+    this.danger += (this.dangerTarget - this.danger) * Math.min(1, dt * 3);
 
     // Star-Warp-Hüllkurve (Zündung in setBossSky): 0 = aus, 1 = volle
     // Stauchung. Schnell einblenden (smoothstep), kurz halten, schnell
@@ -212,6 +250,20 @@ class Background {
     }
     this.gridOffset = (this.gridOffset + 60 * mul * dt) % 40;
     this.dustOff = (this.dustOff + 11 * mul * dt) % this.H;
+
+    // Bokeh-Staub: sehr langsam driftend; läuft mit demselben mul wie
+    // der Rest (im Menü/Pause gleitet er langsamer). Wrapping an allen
+    // Rändern, damit nie ein plötzliches Erscheinen sichtbar ist.
+    for (const k of this.bokeh) {
+      k.x += k.vx * mul * dt;
+      k.y += k.vy * mul * dt;
+      if (k.y - k.r > this.H) {
+        k.y = -k.r;
+        k.x = rand(0, this.W);
+      }
+      if (k.x < -k.r) k.x = this.W + k.r;
+      else if (k.x > this.W + k.r) k.x = -k.r;
+    }
 
     // Sternschnuppen — laufen mit demselben mul wie der Rest (im
     // Menü und in der Pause gleiten sie langsamer, damit nichts ruckt)
@@ -278,6 +330,21 @@ class Background {
       ctx.globalAlpha = 1;
     }
 
+    // Bokeh-Staub: große, unscharfe Lichtkreise zwischen den Nebel-
+    // Blobs und den Sternen — simuliert leichte Tiefenunschärfe und
+    // gibt dem Nachthimmel optische Tiefe. Folgt dem Nachthimmel-
+    // Kanal (im schwarzen Moment erloschen, über dem Boss-Nebel weg)
+    if (skyFade > 0.01 && this.bokeh) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const k of this.bokeh) {
+        ctx.globalAlpha = k.a * skyFade;
+        ctx.drawImage(this.bokehSprite, k.x - k.r, k.y - k.r, k.r * 2, k.r * 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
     // dezentes Grid (scrollt abwärts) — über dem Foto zu unruhig,
     // daher verschwindet es mit dem Nachthimmel ins Schwarze
     if (skyFade > 0.01) {
@@ -320,7 +387,9 @@ class Background {
     // leicht heller; warp=0 ergibt exakt das bisherige Verhalten
     const warp = this.warp;
     for (const s of this.stars) {
-      const tw = 0.6 + 0.4 * Math.sin(s.tw);
+      // Funkeln pro Stern: s.twAmp bestimmt die Tiefe (0,4 = sanft,
+      // 0,8 = deutlich), Mittelwert liegt nah am alten festen Wert
+      const tw = 1 - s.twAmp * (0.5 + 0.5 * Math.sin(s.tw));
       ctx.globalAlpha = clamp(s.alpha * tw * starVis * (1 + 0.5 * warp), 0, 1);
       ctx.fillStyle = s.color;
       const len = s.size + warp * (10 + 55 * s.z);
@@ -335,6 +404,17 @@ class Background {
     // Vignette als ALLERLETZTES: dunkle Ränder, klare Mitte
     // (vorgerendert, ein einziger drawImage-Aufruf)
     ctx.drawImage(this.vignette, 0, 0);
+
+    // Gefahren-Puls darüber: bei 1 Leben pulsiert ein roter Schein von
+    // den Rändern herein (~0,8 Hz). Gedämpft im schwarzen Moment
+    // (starVis), sichtbar über dem Boss-Nebel — Lebensgefahr gilt
+    // unabhängig vom Himmel
+    if (this.danger > 0.01) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.t * 5.2);
+      ctx.globalAlpha = clamp(this.danger * pulse * starVis, 0, 1);
+      ctx.drawImage(this.vignetteDanger, 0, 0);
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Boss-Nebel zeichnen: endlos scrollender Streifen aus der vorgerenderten
