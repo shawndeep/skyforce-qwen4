@@ -3,7 +3,7 @@
    background.js — parallaxer Weltraum-Hintergrund
    - Farbverlauf + 3 Sternebenen (verschiedene Geschwindigkeit)
      + Staub-Sternschicht (~150 vorgerenderte 1-px-Sterne)
-   - weiche Nebel-Blobs + Bokeh-Staub (Tiefenunschärfe)
+   - weiche Nebel-Blobs
    - Planeten-Flyby: alle ~3–5 Wellen zieht ein prozedural vorgerenderter
      Planet (Bänder, Kugelschattung, Atmo-Rand, optional Ring) weit hinten
      über den Himmel — gedämpft, hinter Nebel, Grid und Sternen
@@ -44,7 +44,6 @@ const DIMENSIONS = [
     name: 'Nachthimmel',                        // Basis: tiefes Nacht-Blau
     grad: ['#0a1230', '#070b1e', '#04060f'],
     blob: ['#1b3a6b', '#3a1b6b', '#0f4c5c', '#123a5c'],
-    bokeh: '#bed7ff',
     grid: '#35e0ff',
     sig: null,                                  // reiner Nachthimmel — nichts Extra
   },
@@ -52,7 +51,6 @@ const DIMENSIONS = [
     name: 'Aschesfeld',                         // Glut-Rot, warme Asche
     grad: ['#2b110b', '#190a07', '#0c0403'],
     blob: ['#6b2a1b', '#6b4a1b', '#5c1b2a', '#4a2a12'],
-    bokeh: '#ffd9b0',
     grid: '#ff7a3d',
     sig: 'embers',                              // langsam aufsteigende Glut-Funkchen
   },
@@ -60,7 +58,6 @@ const DIMENSIONS = [
     name: 'Smaragd',                            // Teal, Bioluminiszenz
     grad: ['#0a2a22', '#061a16', '#030d0b'],
     blob: ['#1b6b4a', '#0f5c5c', '#2a6b3a', '#125c46'],
-    bokeh: '#b8ffd9',
     grid: '#3affc0',
     sig: 'plankton',                            // driftende Plankton-Punkte
   },
@@ -68,7 +65,6 @@ const DIMENSIONS = [
     name: 'Violetter Riss',                     // Violett-Magenta, Schlieren
     grad: ['#210a30', '#150720', '#0a0410'],
     blob: ['#4a1b6b', '#6b1b4a', '#3a1b7a', '#5c1266'],
-    bokeh: '#e0c2ff',
     grid: '#b44aff',
     sig: 'wisps',                               // diagonale Nebel-Schlieren
   },
@@ -76,7 +72,6 @@ const DIMENSIONS = [
     name: 'Gold-Aurora',                        // Gold mit grünem Schimmer
     grad: ['#2a220a', '#1a1506', '#0d0a03'],
     blob: ['#6b5a1b', '#6b4a12', '#5c6b1b', '#4a3a10'],
-    bokeh: '#fff0c2',
     grid: '#ffd23a',
     sig: 'aurora',                              // ruhige, prozedurale Lichtbänder
   },
@@ -84,7 +79,6 @@ const DIMENSIONS = [
     name: 'Indigo-Tiefe',                       // tiefes Indigo, dunkle Leere
     grad: ['#101038', '#0a0a24', '#050512'],
     blob: ['#2a2a7a', '#3a1b6b', '#1b2a6b', '#22125c'],
-    bokeh: '#c2c2ff',
     grid: '#6a6aff',
     sig: 'void',                                // fast schwarze driftende Wolken
   },
@@ -116,12 +110,11 @@ class Background {
     // skyVis/alpha sind die daraus abgeleiteten Sichtbarkeiten der zwei
     // Übergangs-Phasen (Dip-to-Black, siehe update())
     this.bossSky = { tile: null, p: 0, target: 0, alpha: 0, skyVis: 1, scroll: 0 };
-    // Atmo-Details: Staub-Sterne (vorgerendert), Bokeh-Staub,
-    // Sternschnuppen, Star-Warp beim Boss-Erscheinen, Vignette
-    // + Gefahren-Puls (zuletzt gezeichnet)
+    // Atmo-Details: Staub-Sterne (vorgerendert), Sternschnuppen,
+    // Star-Warp beim Boss-Erscheinen, Vignette + Gefahren-Puls
+    // (zuletzt gezeichnet)
     this.dust = null;
     this.dustOff = 0;
-    this.bokeh = null;            // große, unscharfe Lichtkreise (Tiefe)
     this.shooters = [];
     this.shootT = rand(2.5, 5);   // erste Sternschnuppe kommt zügig
     this.warpT = 0;               // Restzeit des Star-Warps (0 = aus)
@@ -143,7 +136,7 @@ class Background {
     this.cometT = rand(20, 40);   // erste Komet kommt zügig
     this.rocks = [];
     this._rockSpr = [];
-    this._spriteCache = new Map();   // Farbe → vorgerenderter Blob/Bokeh-Sprite
+    this._spriteCache = new Map();   // Farbe → vorgerenderter Blob-Sprite
     // Planeten-Flyby: alle ~3–5 Wellen zieht ein vorgerenderter Planet
     // weit hinten über den Himmel (Zündung über den Wellenzähler,
     // s. update()) — Zähler und Wartezähler, planet = aktueller Flyby
@@ -198,28 +191,9 @@ class Background {
       });
     }
     this._initDust();
-    this._initBokeh();
     // Asteroid-Silhouetten + Signatur-Motiv der Start-Dimension
     this._initRocks();
     this.sig = this._sigMake(DIMENSIONS[0].sig);
-  }
-
-  // Bokeh-Staub: 8 große, weich gezeichnete Lichtkreise — bewusst
-  // unscharf (Bokeh-Effekt), driftend zwischen den Nebel-Blobs und
-  // den Sternen. Das Sprite kommt aus dem Blob-Cache in der Farbe der
-  // aktuellen Dimension; die Drift selbst ist minimal (vx ±4, vy 5-11 px/s).
-  _initBokeh() {
-    this.bokeh = [];
-    for (let i = 0; i < 8; i++) {
-      this.bokeh.push({
-        x: rand(0, this.W),
-        y: rand(-this.H, this.H),
-        r: rand(9, 22),
-        a: rand(0.06, 0.12),
-        vx: rand(-4, 4),
-        vy: rand(5, 11),
-      });
-    }
   }
 
   // Planeten-Flyby: prozeduraler Planet, einmalig bei der Zündung in
@@ -432,8 +406,8 @@ class Background {
     this.dimPending = true;
   }
 
-  // Blob-/Bokeh-Sprite mit Cache: gleiche Farbe → immer derselbe
-  // vorgerenderte Canvas (6 Dimensionen × 5 Farben bleiben winzig)
+  // Blob-Sprite mit Cache: gleiche Farbe → immer derselbe
+  // vorgerenderte Canvas (6 Dimensionen × 4 Farben bleiben winzig)
   _blobFor(color) {
     let s = this._spriteCache.get(color);
     if (!s) {
@@ -534,22 +508,8 @@ class Background {
     this.gridOffset = (this.gridOffset + 60 * mul * dt) % 40;
     this.dustOff = (this.dustOff + 11 * mul * dt) % this.H;
 
-    // Bokeh-Staub: sehr langsam driftend; läuft mit demselben mul wie
-    // der Rest (im Menü/Pause gleitet er langsamer). Wrapping an allen
-    // Rändern, damit nie ein plötzliches Erscheinen sichtbar ist.
-    for (const k of this.bokeh) {
-      k.x += k.vx * mul * dt;
-      k.y += k.vy * mul * dt;
-      if (k.y - k.r > this.H) {
-        k.y = -k.r;
-        k.x = rand(0, this.W);
-      }
-      if (k.x < -k.r) k.x = this.W + k.r;
-      else if (k.x > this.W + k.r) k.x = -k.r;
-    }
-
     // Asteroid-Silhouetten: sehr langsame Drift + Rotation; Wrap an
-    // allen Rändern (wie beim Bokeh), damit nichts sichtbar poppt
+    // allen Rändern, damit nichts sichtbar poppt
     for (const r of this.rocks) {
       r.x += r.vx * mul * dt;
       r.y += r.vy * mul * dt;
@@ -648,7 +608,7 @@ class Background {
     }
 
     // Planeten-Flyby: fernster Körper des Himmels — zieht HINTER Nebel-
-    // Blobs, Bokeh, Grid und Sternen vorbei. Folgt dem Nachthimmel-
+    // Blobs, Grid und Sternen vorbei. Folgt dem Nachthimmel-
     // Kanal: im Dip-to-Black erloschen, über dem Boss-Nebel unsichtbar
     if (this.planet && skyFade > 0.01) {
       const pl = this.planet;
@@ -693,30 +653,6 @@ class Background {
         if (k > 0) {
           ctx.globalAlpha = base * k;
           ctx.drawImage(this._blobFor(bB[b.ci]), b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
-        }
-      }
-      ctx.restore();
-      ctx.globalAlpha = 1;
-    }
-
-    // Bokeh-Staub: große, unscharfe Lichtkreise zwischen den Nebel-
-    // Blobs und den Sternen — simuliert leichte Tiefenunschärfe und
-    // gibt dem Nachthimmel optische Tiefe. Folgt dem Nachthimmel-
-    // Kanal (im schwarzen Moment erloschen, über dem Boss-Nebel weg)
-    if (skyFade > 0.01 && this.bokeh) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const kA = this._blobFor(DIMENSIONS[this.dimPrev].bokeh);
-      const kB = this._blobFor(DIMENSIONS[this.dim].bokeh);
-      const k = this.dimT;
-      for (const q of this.bokeh) {
-        if (k < 1) {
-          ctx.globalAlpha = q.a * skyFade * (1 - k);
-          ctx.drawImage(kA, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
-        }
-        if (k > 0) {
-          ctx.globalAlpha = q.a * skyFade * k;
-          ctx.drawImage(kB, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
         }
       }
       ctx.restore();
