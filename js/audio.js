@@ -1074,6 +1074,7 @@ class Sound {
     this._bedSrc = null;    // Statik-Bett unter der Stimme (loopendes Rauschen)
     this._bedGain = null;
     this._laserDrone = null; //-bed des Laser-Dauerton (siehe laserDroneOn)
+    this._bossLaserDrone = null; // Drohne des Boss-Lasers (siehe bossLaserCharge/Fire)
     this.initVoice();
   }
 
@@ -1289,88 +1290,79 @@ class Sound {
     this._tone({ type: 'square', freq: 1500, slideTo: 620, dur: 0.05, gain: 0.05 });
   }
 
-  /* Bedrohlicher Dauererton fuer die Laser-Saeule: zwei leicht verstimmte
-     Saegewaelen, die langsam absinken (Unruhe durch Schwerarpfen), dazu
-     ein Sub-Bass eine Oktave darunter und ein tiefpassgefiltertes
-     Rausch-Grollen — alles durch langsames Tremolo und einen waermenden
-     Tiefpass. Klingt wie eine aufladende, finstere Maschine. Laedt sich
-     fuer dur + Puffer selbst ab; laserDroneOff() beendet frueh (z. B. bei
-     Game Over oder Run-Neustart). */
-  laserDroneOn(dur) {
-    if (!this.ctx) return;
-    this.laserDroneOff();   // Sicherheit: nie zwei Drohnen uebereinander
-    try {
-      const t = this.ctx.currentTime;
-      dur = Math.max(0.5, dur || 5);
-      const endAt = t + dur + 0.8;
-      // Umhüllende (Master des Drohnen-Signals)
-      const env = this.ctx.createGain();
-      env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(0.21, t + 0.22);
-      env.connect(this.sfxGain);
-      // Tremolo-Stufe: laengsame Pulsation fuer unheimliches Warten
-      const trem = this.ctx.createGain();
-      trem.gain.value = 1.0;
-      trem.connect(env);
-      const lfo = this.ctx.createOscillator();
-      lfo.type = 'sine';
-      lfo.frequency.value = 2.7;
-      const lfoG = this.ctx.createGain();
-      lfoG.gain.value = 0.3;
-      lfo.connect(lfoG);
-      lfoG.connect(trem.gain);
-      lfo.start(t);
-      lfo.stop(endAt);
-      // Waerme: Tiefpass nimmt die harten Obertoene weg
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 850;
-      lp.Q.value = 0.7;
-      lp.connect(trem);
-      // Oscillator mit absinkender Frequenz (f0 -> f1 ueber dur)
-      const mkOsc = (type, f0, f1, peak) => {
-        const o = this.ctx.createOscillator();
-        o.type = type;
-        o.frequency.setValueAtTime(f0, t);
-        o.frequency.linearRampToValueAtTime(f1, t + dur);
-        const og = this.ctx.createGain();
-        og.gain.value = peak;
-        o.connect(og);
-        og.connect(lp);
-        o.start(t);
-        o.stop(endAt);
-        return o;
-      };
-      const parts = [
-        mkOsc('sawtooth', 55, 41, 0.4),     // Grundton
-        mkOsc('sawtooth', 55.7, 41.4, 0.4), // verstimmt -> Schwerarpfen
-        mkOsc('sine', 27.5, 20.5, 0.65),    // Sub-Bass (gefuehlt, hoert kaum)
-      ];
-      // Rausch-Grollen durch schliessenden Tiefpass
-      let src = null;
-      if (this._noiseBuf) {
-        src = this.ctx.createBufferSource();
-        src.buffer = this._noiseBuf;
-        src.loop = true;
-        const nf = this.ctx.createBiquadFilter();
-        nf.type = 'lowpass';
-        nf.frequency.setValueAtTime(260, t);
-        nf.frequency.linearRampToValueAtTime(130, t + dur);
-        const ng = this.ctx.createGain();
-        ng.gain.value = 0.3;
-        src.connect(nf);
-        nf.connect(ng);
-        ng.connect(lp);
-        src.start(t);
-        src.stop(endAt);
-      }
-      this._laserDrone = { env, lfo, parts, src };
-    } catch (e) {}
+  /* Gemeinsamer Drohnen-Baustein (Klangfamilie der Laser): verstimmte
+     Saegewellen + Sub-Bass + Rausch-Grollen, alles durch Tremolo und
+     Tiefpass. _buildDrone erzeugt das Graphgeruest mit den uebergebenen
+     Parametern und klingt nach dur + Puffer selbst ab; _stopDrone blendet
+     frueh schnell aus. Nutzer: laserDroneOn/Off (Jet-Laser) und
+     bossLaserCharge/Fire/BeamOff (Boss-Laser). */
+  _buildDrone(o) {
+    const t = this.ctx.currentTime;
+    const dur = o.dur;
+    const endAt = t + dur + 0.8;
+    // Umhüllende (Master des Drohnen-Signals)
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(o.peak, t + (o.attack != null ? o.attack : 0.22));
+    env.connect(this.sfxGain);
+    // Tremolo-Stufe: Pulsation fuer unheimliches Warten
+    const trem = this.ctx.createGain();
+    trem.gain.value = 1.0;
+    trem.connect(env);
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(o.lfoF0, t);
+    if (o.lfoF1) lfo.frequency.linearRampToValueAtTime(o.lfoF1, t + dur);
+    const lfoG = this.ctx.createGain();
+    lfoG.gain.value = o.lfoDepth != null ? o.lfoDepth : 0.3;
+    lfo.connect(lfoG);
+    lfoG.connect(trem.gain);
+    lfo.start(t);
+    lfo.stop(endAt);
+    // Wärme: Tiefpass formt die Obertonfarbe (f0 -> f1 ueber dur)
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(o.lp0, t);
+    if (o.lp1) lp.frequency.linearRampToValueAtTime(o.lp1, t + dur);
+    lp.Q.value = 0.7;
+    lp.connect(trem);
+    // Oszillatoren mit linearer Frequenzbewegung (f0 -> f1 ueber dur)
+    const mkOsc = (type, f0, f1, peak) => {
+      const o1 = this.ctx.createOscillator();
+      o1.type = type;
+      o1.frequency.setValueAtTime(f0, t);
+      o1.frequency.linearRampToValueAtTime(f1, t + dur);
+      const og = this.ctx.createGain();
+      og.gain.value = peak;
+      o1.connect(og);
+      og.connect(lp);
+      o1.start(t);
+      o1.stop(endAt);
+      return o1;
+    };
+    const parts = o.osc.map((s) => mkOsc(s[0], s[1], s[2], s[3]));
+    // Rausch-Grollen durch schliessenden Tiefpass
+    let src = null;
+    if (this._noiseBuf) {
+      src = this.ctx.createBufferSource();
+      src.buffer = this._noiseBuf;
+      src.loop = true;
+      const nf = this.ctx.createBiquadFilter();
+      nf.type = 'lowpass';
+      nf.frequency.setValueAtTime(o.nz0, t);
+      if (o.nz1) nf.frequency.linearRampToValueAtTime(o.nz1, t + dur);
+      const ng = this.ctx.createGain();
+      ng.gain.value = o.nzPeak != null ? o.nzPeak : 0.3;
+      src.connect(nf);
+      nf.connect(ng);
+      ng.connect(lp);
+      src.start(t);
+      src.stop(endAt);
+    }
+    return { env, lfo, parts, src };
   }
 
-  laserDroneOff() { // Drohne schnell ausblenden und alle Knoten stoppen
-    const d = this._laserDrone;
-    this._laserDrone = null;
+  _stopDrone(d) { // Drohne schnell ausblenden und alle Knoten stoppen
     if (!d || !this.ctx) return;
     try {
       const t = this.ctx.currentTime;
@@ -1384,27 +1376,80 @@ class Sound {
     } catch (e) {}
   }
 
-  // Boss-Laser lädt auf (Ladezeit 1,2 s): Aufwärtssweep, dessen Spitze
-  // exakt beim Schuss-Impact der Feuer-Stufe sitzt
-  bossLaserCharge() {
+  /* Bedrohlicher Dauererton fuer die Laser-Saeule des Jets: zwei leicht
+     verstimmte Saegewellen, die langsam absinken (Unruhe durch
+     Schwerarpfen), dazu ein Sub-Bass eine Oktave darunter und ein
+     tiefpassgefiltertes Rausch-Grollen — alles durch langsames Tremolo
+     und einen waermenden Tiefpass. Klingt wie eine aufladende, finstere
+     Maschine. Laedt sich fuer dur + Puffer selbst ab; laserDroneOff()
+     beendet frueh (z. B. bei Game Over oder Run-Neustart). */
+  laserDroneOn(dur) {
     if (!this.ctx) return;
-    const t0 = this.ctx.currentTime;
-    this._tone({ type: 'sawtooth', freq: 85, slideTo: 820, dur: 1.15, gain: 0.14 });
-    this._tone({ type: 'square', freq: 43, slideTo: 190, dur: 1.15, gain: 0.07 });
-    this._noise({ filterType: 'highpass', filterFreq: 600, filterTo: 3200, dur: 1.15, gain: 0.06 });
+    this.laserDroneOff();   // Sicherheit: nie zwei Drohnen uebereinander
+    try {
+      dur = Math.max(0.5, dur || 5);
+      this._laserDrone = this._buildDrone({
+        dur, peak: 0.21, attack: 0.22,
+        osc: [['sawtooth', 55, 41, 0.4],     // Grundton
+              ['sawtooth', 55.7, 41.4, 0.4], // verstimmt -> Schwerarpfen
+              ['sine', 27.5, 20.5, 0.65]],   // Sub-Bass (gefuehlt, hoert kaum)
+        lfoF0: 2.7, lp0: 850, nz0: 260, nz1: 130,
+      });
+    } catch (e) {}
   }
 
-  // Boss-Laser feuert: harter Abwärts-Schrei + Sub-Bass, dazu ein laufender
-  // Strahl-Hum, der mit dem Balken (Streifdauer 2,2 s) ausklingt
+  laserDroneOff() { // Drohne schnell ausblenden und alle Knoten stoppen
+    this._stopDrone(this._laserDrone);
+    this._laserDrone = null;
+  }
+
+  // Boss-Laser lädt auf (Ladezeit 1,2 s): gleiche Klangfamilie wie die
+  // Jet-Laser-Drohne, nur finsterer — aufsteigender dunkler Drohnen-Schwirl
+  // (verstimmte Säge + Sub, beide gleiten nach oben), dazu beschleunigendes
+  // Tremolo und ein sich öffnender Tiefpass als Spannungs-Bögen.
+  bossLaserCharge() {
+    if (!this.ctx) return;
+    this.bossLaserBeamOff();   // Sicherheit: nie zwei Boss-Drohnen übereinander
+    try {
+      this._bossLaserDrone = this._buildDrone({
+        dur: 1.15, peak: 0.3, attack: 0.5,   // langsam anschwellen = Warten
+        osc: [['sawtooth', 45, 118, 0.4],    // dunkler Grundton steigt an
+              ['sawtooth', 45.6, 119.2, 0.4],// verstimmt -> Schwerarpfen
+              ['sine', 22, 45, 0.65]],       // Sub-Bass steigt mit
+        lfoF0: 2.2, lfoF1: 7,                // Tremolo beschleunigt sich
+        lp0: 260, lp1: 2600,                 // Filter öffnet sich -> Anspannung
+        nz0: 150, nz1: 1100,
+      });
+    } catch (e) {}
+  }
+
+  // Boss-Laser feuert: Impact-Ebenen (Abwärts-Schrei + Sub + Knall) darüber,
+  // darunter die Jet-Laser-Drohne in einer tieferen, lauteren Variante als
+  // Strahl-Drohne — sie läuft über die ganze Streifdauer (2,2 s) mit.
   bossLaserFire() {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
-    this._tone({ type: 'sawtooth', freq: 340, slideTo: 120, dur: 0.42, gain: 0.15 });
-    this._tone({ type: 'sine', freq: 72, slideTo: 36, dur: 0.5, gain: 0.2 });
-    this._noise({ filterFreq: 3200, filterTo: 600, dur: 0.36, gain: 0.11 });
-    // Strahl-Energie: dumpfer Lauf-Sweep, klingt mit dem Balken aus
-    this._tone({ type: 'sawtooth', freq: 95, slideTo: 70, dur: 2.0, gain: 0.06, attack: 0.12 });
-    this._noise({ filterType: 'bandpass', filterFreq: 1400, filterTo: 500, dur: 2.0, gain: 0.05 });
+    this._tone({ type: 'sawtooth', freq: 340, slideTo: 120, dur: 0.42, gain: 0.19, time: t0 });
+    this._tone({ type: 'sine', freq: 72, slideTo: 36, dur: 0.5, gain: 0.24, time: t0 });
+    this._noise({ filterFreq: 3200, filterTo: 600, dur: 0.36, gain: 0.13, time: t0 });
+    // Strahl-Drohne (Jet-DNA, aber tiefer + lauter): der Dauer-Klang des Balkens
+    this.bossLaserBeamOff();   // Lade-Drohne sauber überblenden
+    try {
+      this._bossLaserDrone = this._buildDrone({
+        dur: 2.2, peak: 0.3, attack: 0.08,   // harter Attack: trifft mit dem Impact
+        osc: [['sawtooth', 49, 41, 0.4],
+              ['sawtooth', 49.7, 41.4, 0.4],
+              ['sine', 24.5, 20.5, 0.65]],
+        lfoF0: 3.1,
+        lp0: 900, lp1: 650,
+        nz0: 280, nz1: 140,
+      });
+    } catch (e) {}
+  }
+
+  bossLaserBeamOff() { // Boss-Strahl-Laut früh beenden (Balken-Ende, Boss-Tod, Reset)
+    this._stopDrone(this._bossLaserDrone);
+    this._bossLaserDrone = null;
   }
 
   rocketLaunch() {    // Raketen-Salve (Boss ab Tier 3): aggressiver Zünd-Brüller

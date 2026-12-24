@@ -2840,6 +2840,7 @@ class Boss {
     this.laserAng = Math.PI / 2 - BOSS_LASER_SWEEP * this.laserDir
                    + 2 * BOSS_LASER_SWEEP * this.laserDir * k;
     if (k >= 1) {
+      SoundFX.bossLaserBeamOff();   // Balken zu Ende: Drohne erlischt mit
       this.laserState = 'idle';
       this.laserTimer = rand(6.5, 8.5);
       return;

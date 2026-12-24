@@ -281,6 +281,7 @@ class Game {
     SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
     SoundFX.resetWaveMusic(); // Wellen-Musik wieder bei Track 01 beginnen
     SoundFX.laserDroneOff();  // falls der letzte Run mit aktivem Laser endete
+    SoundFX.bossLaserBeamOff();
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
     this.runCoins = 0;
@@ -325,6 +326,7 @@ class Game {
     this.wingmen.length = 0;
     this.bannerT = 0;
     SoundFX.laserDroneOff();  // keine Drohne soll ins Menü hineinrattern
+    SoundFX.bossLaserBeamOff();
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
     this.ui.showScreen('menu');
@@ -569,6 +571,7 @@ class Game {
       b.deathAcc = 0;
       b.shield = 0;        // Schild erlischt mit dem Todesstoß
       b.shieldCd = 99;
+      SoundFX.bossLaserBeamOff();   // aktiver Laser darf beim Boss-Tod nicht weiterbrummen
       SoundFX.explosion(0.8);   // erste Detonation der Kette
       this.shake(8);
       this.particles.explosion(b.x, b.y, '#ff9d5d', 26, 1.2);
@@ -637,6 +640,7 @@ class Game {
     Storage.set(CONFIG.SAVE_KEY, this.save);
     // Laser-Drohne verstummen lassen, falls noch aktiv
     SoundFX.laserDroneOff();
+    SoundFX.bossLaserBeamOff();
     // Ansage "Mission gescheitert" — bei neuem Rekord danach die Fanfare
     SoundFX.announce('over');
     if (newRecord) SoundFX.announce('record');
