@@ -1075,6 +1075,7 @@ class Sound {
     this._bedGain = null;
     this._laserDrone = null; //-bed des Laser-Dauerton (siehe laserDroneOn)
     this._bossLaserDrone = null; // Drohne des Boss-Lasers (siehe bossLaserCharge/Fire)
+    this._rocketDrone = null; // Flug-Drohne der Boss-Raketen (siehe rocketFlightOn/Off)
     this.initVoice();
   }
 
@@ -1452,6 +1453,27 @@ class Sound {
     this._bossLaserDrone = null;
   }
 
+  // Raketen-Pods fahren aus (Boss ab Tier 3, zu Salven-Beginn der Zyklus):
+  // furchtenter Servo-/Hydraulik-Sound — Druckzischen + motoriges Servo-
+  // Aufheulen (zwei leicht verstimmte Säges) + schweres Mechanikum, endend
+  // in einer metallischen Arretierungs-Klacke, wenn die Pods einrasten.
+  rocketPodsExtend() {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    // Hydraulik-Zischen: entweichender Druck, während sich die Kästen schieben
+    this._noise({ filterType: 'bandpass', filterFreq: 1600, filterTo: 380, dur: 0.62, gain: 0.13, time: t0 });
+    // Servo-Heulen: zwei leicht verstimmte Sägetöne steigen an (Motor unter Last)
+    this._tone({ type: 'sawtooth', freq: 96, slideTo: 168, dur: 0.6, gain: 0.085, time: t0 });
+    this._tone({ type: 'sawtooth', freq: 97.7, slideTo: 171, dur: 0.6, gain: 0.075, time: t0 });
+    // schweres mechanisches Brummen darunter (Masse + Zahnstangen-Andeutung)
+    this._tone({ type: 'square', freq: 58, slideTo: 42, dur: 0.66, gain: 0.13, time: t0 });
+    // Arretierungs-Klacke am Ende deswegs: metallischer Einschlag
+    const t1 = t0 + 0.68;
+    this._noise({ filterType: 'highpass', filterFreq: 2600, filterTo: 900, dur: 0.07, gain: 0.2, time: t1 });
+    this._tone({ type: 'square', freq: 340, slideTo: 150, dur: 0.08, gain: 0.14, time: t1 });
+    this._tone({ type: 'sine', freq: 92, slideTo: 55, dur: 0.14, gain: 0.22, time: t1 });
+  }
+
   rocketLaunch() {    // Raketen-Salve (Boss ab Tier 3): aggressiver Zünd-Brüller
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
@@ -1462,6 +1484,54 @@ class Sound {
     // brummendes Sakken: Säge-Sweep + tiefer Square-Sub
     this._tone({ type: 'sawtooth', freq: 170, slideTo: 45, dur: 0.3, gain: 0.14, time: t0 });
     this._tone({ type: 'square', freq: 88, slideTo: 38, dur: 0.26, gain: 0.09, time: t0 + 0.02 });
+    // tiefes, dissonantes Grollen: zwei verstimmte Säges sunken in den Sub-
+    // Raum — die bedrohliche Schwere hinter dem Zündknall
+    this._tone({ type: 'sawtooth', freq: 52, slideTo: 31, dur: 0.5, gain: 0.15, time: t0 });
+    this._tone({ type: 'sawtooth', freq: 52.9, slideTo: 31.4, dur: 0.5, gain: 0.13, time: t0 });
+  }
+
+  // Flug-Sound der Raketen-Salve: auffrischbare Drohne (wie die Laser-
+  // Drohnen) — rocketFlightOn() startet je Salve neu, rocketFlightOff()
+  // verstummt, wenn die letzte Rakete tot ist. Dunkles Motor-Heulen:
+  // verstimmte Sägen + Sub-Bass + tiefpass-gerausch, das Tremolo rast
+  // langsamer voran — wachsender Druck, solange die Raketen kommen.
+  rocketFlightOn(dur) {
+    if (!this.ctx) return;
+    this.rocketFlightOff();   // Sicherheit: nie zwei Flug-Drohnen übereinander
+    try {
+      dur = Math.max(1, dur || 6);
+      this._rocketDrone = this._buildDrone({
+        dur, peak: 0.17, attack: 0.12,
+        osc: [['sawtooth', 148, 128, 0.32],   // Motor-Heulen (sinkt leicht ab)
+              ['sawtooth', 151.5, 131, 0.3],  // verstimmmt -> Schwerarpfen
+              ['sine', 37, 32, 0.5]],         // Sub-Bass (gefühlter Druck)
+        lfoF0: 5.5, lfoF1: 9,                 // Tremolo rast voran = Anspannung
+        lp0: 1200, lp1: 800,
+        nz0: 500, nz1: 320,
+      });
+    } catch (e) {}
+  }
+
+  rocketFlightOff() { // Flug-Drohne früh beenden (alle Raketen tot, Run-Ende)
+    this._stopDrone(this._rocketDrone);
+    this._rocketDrone = null;
+  }
+
+  // Rakete wird abgeschossen: lauter Knall — tiefes Druckwellen-Bootom +
+  // helles Detonations-Knacken + Explosion Körper + mittlerer Säge-Schrei.
+  // Deutlich lauter als die normale explosion(), sichtbar begleitet von der
+  // Shockwave-Ring-Illusion (particles.shockwave) mit Schaden-Radius.
+  rocketIntercept() {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    // tiefes Druckwellen-Booom: Sub sackt in den Boden — im Brustkorb gefühlt
+    this._tone({ type: 'sine', freq: 130, slideTo: 28, dur: 0.55, gain: 0.42, time: t0 });
+    // scharfes Detonations-Knacken: heller Noise-Burst obendrauf
+    this._noise({ filterType: 'highpass', filterFreq: 1500, filterTo: 350, dur: 0.1, gain: 0.3, time: t0 });
+    // Explosions-Körper: Rauschen bricht per Tiefpass zusammen
+    this._noise({ filterFreq: 2600, filterTo: 65, dur: 0.6, gain: 0.4, time: t0 });
+    // mittlerer Explosionsschrei: Säge sackt mit
+    this._tone({ type: 'sawtooth', freq: 230, slideTo: 55, dur: 0.32, gain: 0.17, time: t0 + 0.01 });
   }
 
   warning() {

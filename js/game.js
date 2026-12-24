@@ -282,6 +282,7 @@ class Game {
     SoundFX.resetWaveMusic(); // Wellen-Musik wieder bei Track 01 beginnen
     SoundFX.laserDroneOff();  // falls der letzte Run mit aktivem Laser endete
     SoundFX.bossLaserBeamOff();
+    SoundFX.rocketFlightOff();
     this.score = 0;
     this.lives = CONFIG.START_LIVES;
     this.runCoins = 0;
@@ -327,6 +328,7 @@ class Game {
     this.bannerT = 0;
     SoundFX.laserDroneOff();  // keine Drohne soll ins Menü hineinrattern
     SoundFX.bossLaserBeamOff();
+    SoundFX.rocketFlightOff();
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
     this.ui.refreshMenu();
     this.ui.showScreen('menu');
@@ -641,6 +643,7 @@ class Game {
     // Laser-Drohne verstummen lassen, falls noch aktiv
     SoundFX.laserDroneOff();
     SoundFX.bossLaserBeamOff();
+    SoundFX.rocketFlightOff();
     // Ansage "Mission gescheitert" — bei neuem Rekord danach die Fanfare
     SoundFX.announce('over');
     if (newRecord) SoundFX.announce('record');
@@ -1061,6 +1064,20 @@ class Game {
     this._collide();
     this._sweep();
     this._checkCriticalHp();
+    this._rocketFlightCheck();
+  }
+
+  // Flug-Sound der Boss-Raketen: die Drohne brummt, solange feindliche
+  // Raketen unterwegs sind, und verstummt mit der letzten (verflogen oder
+  // abgeschossen). Gestartet wird pro Salve in Boss.attackRockets.
+  _rocketFlightCheck() {
+    let live = 0;
+    const bullets = this.bullets;
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (!b.dead && !b.friendly && b.kind === 'rocket') live++;
+    }
+    if (!live) SoundFX.rocketFlightOff();
   }
 
   // Funkspruch "Energieschild kritisch!": sobald die HP unter den Anteil
@@ -1127,7 +1144,9 @@ class Game {
         hit = true;
       }
       // Spieler-Kugeln vs. abschießbare feindliche Projektile (Raketen ab
-      // Boss-Tier 3): hp abtragen, bei 0 kleine Detonation
+      // Boss-Tier 3): hp abtragen — wird die Rakete erledigt, detoniert sie
+      // laut (Knall + sichtbarer Schaden-Radius) und jeder Jet im Radius
+      // fängt mittleren Flächenschaden ein
       if (!hit) {
         for (let j = 0; j < bullets.length; j++) {
           const eb = bullets[j];
@@ -1137,8 +1156,27 @@ class Game {
             hit = true;
             if (eb.hp <= 0) {
               eb.dead = true;
-              this.particles.explosion(eb.x, eb.y, '#ff8c42', 10, 0.55);
-              SoundFX.explosion(0.3);
+              if (eb.kind === 'rocket') {
+                // Abschuss: lauter Knall + Explosion + Shockwave-Ring als
+                // sichtbarer Schaden-Radius; Jets darin nehmen Splash-Schaden
+                this.particles.explosion(eb.x, eb.y, '#ff8c42', 18, 0.95);
+                this.particles.shockwave(eb.x, eb.y, ROCKET_SPLASH_R, '#ffb347');
+                SoundFX.rocketIntercept();
+                this.shake(5);
+                for (let q = 0; q < 2; q++) {
+                  const pl = q === 0 ? this.player : this.player2;
+                  if (!pl || pl.dead) continue;
+                  const dx = pl.x - eb.x, dy = pl.y - eb.y;
+                  if (dx * dx + dy * dy <= ROCKET_SPLASH_R * ROCKET_SPLASH_R) {
+                    const hp0 = pl.hp;
+                    pl.damage(ROCKET_SPLASH_DMG, this);   // Schild/Unverwundbarkeit greift in damage()
+                    this._hitRumble(hp0, pl);
+                  }
+                }
+              } else {
+                this.particles.explosion(eb.x, eb.y, '#ff8c42', 10, 0.55);
+                SoundFX.explosion(0.3);
+              }
             } else {
               SoundFX.hit();
             }

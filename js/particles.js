@@ -102,6 +102,19 @@ class ParticleSystem {
     });
   }
 
+  // Schockwelle: expandierender, ausfadender Ring — macht den Schaden-Radius
+  // einer abgeschossenen Rakete sichtbar (game.js: Raketen-Abfang > Splash).
+  // maxR = Endradius in px; gezeichnet als Stroke-Ring (siehe draw), nicht
+  // als Glow-Sprite.
+  shockwave(x, y, maxR, color) {
+    this._push({
+      x: x, y: y, vx: 0, vy: 0,
+      life: 0.45, maxLife: 0.45,
+      size: maxR || 70, color: color || '#ffb347',
+      drag: 0, grav: 0, shrink: false, ring: true,
+    });
+  }
+
   update(dt) {
     const parts = this.parts;
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -131,6 +144,19 @@ class ParticleSystem {
       const p = parts[i];
       const t = p.life / p.maxLife;         // 1 -> 0
       const a = clamp(t, 0, 1);
+      if (p.ring) {
+        // Schockwelle-Ring: Radius wächst ease-out von 15 % auf 100 %,
+        // Stroke wird dünner + verblasst — liest sich als Druckwelle
+        const k = 1 - t;                          // 0 -> 1 vergangen
+        const e = 1 - (1 - k) * (1 - k);          // ease-out
+        ctx.globalAlpha = clamp(t * 1.3, 0, 1);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1 + 3.5 * t;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1, p.size * (0.15 + 0.85 * e)), 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
       const s = p.shrink ? p.size * (0.4 + 0.6 * t) : p.size;
       ctx.globalAlpha = a;
       // Weicher Radial-Glow (gespeichertes Sprite) statt hartem Quadrat —

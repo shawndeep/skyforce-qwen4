@@ -2507,6 +2507,14 @@ const BOSS_LASER_CHARGE = 1.2;   // s Ladezeit, bevor der Streiflauf startet
 const BOSS_LASER_FIRE = 2.2;     // s Laufdauer des Streifens
 const BOSS_LASER_SWEEP = 0.45;   // rad Ausschlag um senkrecht (±)
 const BOSS_POD_DEPLOY = 0.7;     // s Ausfahrzeit der Raketen-Pods nach Ankunft
+const BOSS_POD_RETRACT = 0.35;   // s Einfahrzeit nach der Salve (Nachlade-Pause)
+const ROCKET_DEPLOY_LEAD = 1.0;  // s: Pods fahren SO lange vor der Salve aus —
+                                 // der Servo-Sound (rocketPodsExtend) ist die
+                                 // akustische Vorwarnung, die Rohre glühen mit
+const ROCKET_SPLASH_R = 70;      // px: Schaden-Radius einer abgeschossenen
+                                 // Rakete (sichtbar als Shockwave-Ring)
+const ROCKET_SPLASH_DMG = 3;     // Flächenschaden für Jets im Radius
+                                 // (mittlerer Treffer — Direkttreffer: 90 % Max-HP)
 
 class Boss {
   constructor(wave, game) {
@@ -2553,8 +2561,12 @@ class Boss {
     this.laserT = 0;
     this.laserAng = Math.PI / 2;
     this.laserDir = 1;          // Streif-Richtung: startet auf der Spieler-Seite
-    // Raketen-Pods (Tier 3+): fahren nach Ankunft aus, Salven mit eigenem Takt
+    // Raketen-Pods (Tier 3+): Zyklus aus Einfahren -> Ausfahren (Servo-
+    // Sound als Vorwarnung) -> Salve -> wieder Einfahren (Nachladen)
     this.podsOut = 0;
+    this.podDeploying = false;  // fährt gerade aus (Animation läuft)
+    this.podRetracting = false; // fährt gerade ein (Nachlade-Pause nach Salve)
+    this.podCycle = false;      // erste Ausfahrt schon angestossen?
     this.rocketTimer = this.tier >= 3 ? rand(3.5, 5) : 0;
   }
 
@@ -2881,18 +2893,41 @@ class Boss {
      Salven mit eigenem Takt (~4,5–6,5 s): 2 Raketen (Tier 3) bzw. 4 (Tier 4+),
      abwechselnd aus beiden Pods. Langsam (210 vs. 340 Spieler-Speed), ~1,1 s
      leichte Lenkung, dann geradeaus — mit 4 HP abschießbar, aber der
-     Einschlag schlägt 90 % der Max-HP zu. */
+     Einschlag schlägt 90 % der Max-HP zu.
+     Pod-Zyklus als lesbares Telegraph: nach jeder Salve fahren die Pods ein
+     (Nachladen); ROCKET_DEPLOY_LEAD s vor dem nächsten Abschuss fahren sie
+     mit furchterregendem Servo-Sound wieder aus und die Rohrmündungen glühen. */
   _rocketStep(dt, game) {
     this.rocketTimer -= dt;
+    // Ausfahr-Trigger: erste Ausfahrt sofort nach Ankunft, danach rechtzeitig
+    // vor Salven-Ende — der Servo-Sound läuft synchron zur Animation
+    if (!this.podDeploying && !this.podRetracting && this.podsOut < 1 &&
+        (this.rocketTimer <= ROCKET_DEPLOY_LEAD || !this.podCycle)) {
+      this.podCycle = true;
+      this.podDeploying = true;
+      SoundFX.rocketPodsExtend();
+    }
+    // Pod-Animation (Aus- / Einfahrt, jeweils glatt über podsOut 0..1)
+    if (this.podDeploying) {
+      this.podsOut = Math.min(1, this.podsOut + dt / BOSS_POD_DEPLOY);
+      if (this.podsOut >= 1) this.podDeploying = false;
+    } else if (this.podRetracting) {
+      this.podsOut = Math.max(0, this.podsOut - dt / BOSS_POD_RETRACT);
+      if (this.podsOut <= 0) this.podRetracting = false;
+    }
     if (this.rocketTimer > 0) return;
-    if (this.podsOut < 1 || !game.anyPlayerAlive()) { this.rocketTimer = 0.4; return; }
+    if (!game.anyPlayerAlive()) { this.rocketTimer = 0.4; return; }
+    // Pods noch nicht ganz draußen (Animation läuft): kurz erneut versuchen
+    if (this.podsOut < 1) { this.rocketTimer = 0.4; return; }
     this.attackRockets(game);
+    this.podRetracting = true;   // Nachladen: Pods fahren nach der Salve ein
     this.rocketTimer = rand(4.5, 6.5) / this.flyTempo;
   }
 
   attackRockets(game) {
     const n = this.tier >= 4 ? 4 : 2;
     SoundFX.rocketLaunch();
+    SoundFX.rocketFlightOn(6);   // Flug-Drohne läuft über die Salve hinweg
     for (let i = 0; i < n; i++) {
       const side = (i % 2 === 0) ? -1 : 1;
       const pod = this._podPos(side);
@@ -2948,10 +2983,7 @@ class Boss {
       if (this.y >= 140) { this.y = 140; this.entering = false; }
       return;
     }
-    // Nach Ankunft: Raketen-Pods fahren aus (nur ab Tier 3 vorhanden)
-    if (this.tier >= 3 && this.podsOut < 1) {
-      this.podsOut = Math.min(1, this.podsOut + dt / BOSS_POD_DEPLOY);
-    }
+    // Die Raketen-Pods steuert _rocketStep (Aus-/Einfahr-Zyklus + Salven-Takt)
     this.moveT += dt * this.flyTempo;
     const range = CONFIG.W / 2 - 90;
     if (this.fly === 'hunter') {
@@ -3081,11 +3113,12 @@ class Boss {
     ctx.moveTo(r * 0.3, r * 0.27); ctx.lineTo(r * 0.2, r * 0.7);
     ctx.stroke();
 
-    // Raketen-Pods (ab Tier 3): Startkästen gleiten nach Ankunft aus den
-    // Flügeln; 4 Rohrmündungen glühen rot, kurz bevor eine Salve geht
+    // Raketen-Pods (ab Tier 3): Startkästen gleiten vor jeder Salve aus den
+    // Flügeln (Servo-Sound als akustisches Telegraph); 4 Rohrmündungen glühen
+    // rot, seit die Ausfahrt startet (ROCKET_DEPLOY_LEAD-Fenster)
     if (this.podsOut > 0.02) {
       const k = this.podsOut * this.podsOut * (3 - 2 * this.podsOut);   // smoothstep
-      const tubeGlow = (!this.entering && this.rocketTimer > 0 && this.rocketTimer < 0.7)
+      const tubeGlow = (!this.entering && this.rocketTimer > 0 && this.rocketTimer < ROCKET_DEPLOY_LEAD)
         ? 0.5 + 0.5 * Math.sin(this.t * 30) : 0;
       for (let s = -1; s <= 1; s += 2) {
         ctx.save();

@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.119", d: "2026-12-24", m: "Raketen-Paket: furchteroere Sounds fuer Pods, Start und Flug; abgeschossene Raketen explodieren laut mit sichtbarem Schaden-Radius (Splash-Schaden fuer Jets)" },
   { v: "0.1.118", d: "2026-12-24", m: "Boss-Laser-Sounds: Jet-Laser-Drohnen-Klangfamilie fuer Boss-Lade- und Feuer-Sound, Lade-Sound furchteinfloessend" },
   { v: "0.1.117", d: "2026-12-24", m: "Boss-Laser-Sounds: Lade-Sweep deckt volle Ladezeit ab, Strahl-Hum beim Feuer, Pegel erhoebt" },
   { v: "0.1.116", d: "2026-12-24", m: "Cache-Busting: HTML-Verweise bekommen automatisch ?v=Version" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.19", d: "2026-12-16", m: "Upgrade 'Spread' umbenannt in 'Streufeuer'" },
   { v: "0.1.17", d: "2026-12-16", m: "Upgrade 'Kadenz' umbenannt in 'Schnellfeuer'" },
   { v: "0.1.16", d: "2026-12-16", m: "Nur Menue-Button-Symbole bleiben raus - Rest wieder hergestellt" },
-  { v: "0.1.15", d: "2026-12-16", m: "Alle Menu-Symbole entfernt - reine Text-Buttons" },
 ];
