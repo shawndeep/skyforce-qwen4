@@ -7,6 +7,9 @@
    - Planeten-Flyby: alle ~3–5 Wellen zieht ein prozedural vorgerenderter
      Planet (Bänder, Kugelschattung, Atmo-Rand, optional Ring) weit hinten
      über den Himmel — gedämpft, hinter Nebel, Grid und Sternen
+   - Seltenes Enterprise-Flyby: gelegentlich zieht ein prozedural gezeichneter
+     Sternzerstörer (4 Varianten im Wechsel) mit leuchtenden Bussard-Trieben,
+     Fensterreihen und Warp-Spuren weit hinten über den Himmel
    - dezentes, scrollendes Grid für Speed-Gefühl
    - Dimensionen: Nach jedem Bosssieg zieht der Himmel in eine neue
      Stimmung (6 Presets, zyklisch); der Palette-Wechsel versteckt
@@ -96,6 +99,269 @@ function lerpHex(a, b, t) {
     + Math.round(A[2] + (B[2] - A[2]) * t) + ')';
 }
 
+/* ---------- Enterprise-Flyby: prozedurale Schiff-Zeichenhilfe ----------
+   Alle Formen werden live gezeichnet (Box 300×120, Bug zeigt nach rechts,
+   zentriert über translate(-150,-60)) — kein Vorrendern, der Durchzug
+   dauert nur ~12 s. Bewusst ent-präfixt, weil poly() bereits in
+   entities.js existiert. */
+const ENT_WIN = '255,208,138';   // warmes Fensterlicht
+const ENT_BNC = '127,231,255';   // BNC-Cyan (Heimantrieb + Warp-Spuren)
+
+function entEll(g, x, y, rx, ry, c) {
+  g.fillStyle = c;
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  g.fill();
+}
+function entCir(g, x, y, r, c) { entEll(g, x, y, r, r, c); }
+function entRR(g, x, y, w, h, r, c) {
+  g.fillStyle = c;
+  g.beginPath();
+  if (g.roundRect) {
+    g.roundRect(x, y, w, h, r);
+  } else {
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  g.fill();
+}
+function entPoly(g, pts, c) {
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  g.closePath();
+  g.fill();
+}
+function entCap(g, x, y, len, h, c) { entRR(g, x - len / 2, y - h / 2, len, h, h / 2, c); }
+function entGlow(g, x, y, r, c) {
+  const rg = g.createRadialGradient(x, y, 0, x, y, r);
+  rg.addColorStop(0, c);
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+/* Additiv zeichnen — lässt Glühen auf dunklem Grund richtig knallen */
+function entAddOn(g) { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; return o; }
+function entAddOff(g, o) { g.globalCompositeOperation = o; }
+
+/* Fensterreihe: kleine warm leuchtende Punkte entlang des Rumpfes */
+function entWinRow(g, x, y, n, dx) {
+  const o = entAddOn(g);
+  for (let i = 0; i < n; i++) {
+    const wx = x + i * dx;
+    entGlow(g, wx, y, 2.8, 'rgba(' + ENT_WIN + ',0.35)');
+    g.fillStyle = 'rgba(' + ENT_WIN + ',0.95)';
+    g.fillRect(wx - 0.8, y - 0.8, 1.6, 1.6);
+  }
+  entAddOff(g, o);
+}
+
+/* Triebwerksgondel: Bussard vorn (Varianten-Farbe rot/blau, weißer Kern),
+   BNC hinten (Cyan, weißer Kern) */
+function entNac(g, x, y, len, h, p) {
+  entCap(g, x, y, len, h, p.h);
+  entRR(g, x - len / 2 + 3, y - h / 2 + 1.5, len - 6, h * 0.24, h * 0.12, p.d); // dorsaler Streifen
+  entEll(g, x + len / 2 - 1.5, y, h * 0.42, h * 0.5, p.b);                       // Bussard-Kappe
+  const o = entAddOn(g);
+  entGlow(g, x + len / 2 + 2, y, h * 1.7, 'rgba(' + p.bus + ',0.85)');
+  entCir(g, x + len / 2 + 0.5, y, h * 0.2, 'rgba(255,244,228,0.95)');            // weiß-glühender Kern
+  entGlow(g, x - len / 2 - 2, y, h * 1.4, 'rgba(' + p.bnc + ',0.85)');
+  entCir(g, x - len / 2 - 0.5, y, h * 0.22, 'rgba(235,255,255,0.95)');
+  entAddOff(g, o);
+}
+
+/* Warp-Spur: weiche Außenhülle + heller weiß-zianischer Kern (additiv) */
+function entWarpTrail(g, x, y, len, h, alpha) {
+  const o = entAddOn(g);
+  let rg = g.createLinearGradient(x, y, x - len, y);
+  rg.addColorStop(0, 'rgba(' + ENT_BNC + ',' + (0.5 * alpha) + ')');
+  rg.addColorStop(1, 'rgba(' + ENT_BNC + ',0)');
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(x, y - h);
+  g.quadraticCurveTo(x - len * 0.55, y - h * 1.7, x - len, y - 1);
+  g.quadraticCurveTo(x - len * 0.55, y + h * 1.7, x, y + h);
+  g.closePath();
+  g.fill();
+  rg = g.createLinearGradient(x, y, x - len * 0.85, y);
+  rg.addColorStop(0, 'rgba(255,255,255,' + (0.85 * alpha) + ')');
+  rg.addColorStop(0.3, 'rgba(190,240,255,' + (0.5 * alpha) + ')');
+  rg.addColorStop(1, 'rgba(' + ENT_BNC + ',0)');
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(x, y - h * 0.35);
+  g.quadraticCurveTo(x - len * 0.5, y - h * 0.65, x - len * 0.85, y);
+  g.quadraticCurveTo(x - len * 0.5, y + h * 0.65, x, y + h * 0.35);
+  g.closePath();
+  g.fill();
+  entAddOff(g, o);
+}
+
+/* Dünner Lichtstreifen hinter dem Schiff */
+function entStreak(g, x, y, len, col) {
+  const o = entAddOn(g);
+  const rg = g.createLinearGradient(x, y, x - len, y);
+  rg.addColorStop(0, col);
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.strokeStyle = rg;
+  g.lineWidth = 1.4;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, y);
+  g.lineTo(x - len, y);
+  g.stroke();
+  entAddOff(g, o);
+}
+
+/* ---------- Die vier Varianten (Box 300×120, Bug nach rechts) ---------- */
+
+/* TOS NCC-1701: flache Scheibe, schlanke Gondeln, Bussard je nach Variante */
+function entDrawTOS(g, p, pulse) {
+  g.save(); g.translate(48, 6);
+  entNac(g, 52, 70, 54, 9, p);
+  entPoly(g, [[96, 60], [104, 64], [70, 76], [62, 72]], p.u);
+  entRR(g, 74, 52, 74, 20, 9, p.h);
+  entWinRow(g, 84, 62, 5, 12);
+  entEll(g, 86, 52, 10, 4, p.l);
+  entCir(g, 148, 62, 10, p.h);
+  entCir(g, 149, 62, 4.5, p.b);
+  entGlow(g, 150, 62, 9, 'rgba(' + p.bus + ',0.5)');
+  entPoly(g, [[126, 34], [150, 34], [141, 58], [119, 58]], p.d);
+  entPoly(g, [[126, 34], [132, 34], [124, 58], [119, 58]], p.l);
+  entEll(g, 158, 31, 45, 13, p.u);
+  entEll(g, 158, 27, 46, 14, p.h);
+  entEll(g, 158, 20, 21, 7.5, p.l);
+  g.strokeStyle = p.d; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(116, 27); g.lineTo(200, 27); g.stroke();
+  for (let i = 0; i < 5; i++) entCir(g, 132 + i * 13, 31, 1.1, p.c);
+  entNac(g, 46, 84, 64, 12, p);
+  entWarpTrail(g, 12, 84, 72 * pulse, 4, 1);
+  entWarpTrail(g, 23, 70, 52 * pulse, 3, 0.7);
+  entStreak(g, 14, 80, 86 * pulse, 'rgba(190,240,255,0.35)');
+  entStreak(g, 26, 67, 64 * pulse, 'rgba(190,240,255,0.25)');
+  g.restore();
+}
+
+/* Galaxy-D: groß und rund, breite Fensterreihen, dicke Gondeln */
+function entDrawGalaxy(g, p, pulse) {
+  g.save(); g.translate(48, 6);
+  entNac(g, 62, 84, 76, 11, p);
+  entPoly(g, [[88, 76], [102, 80], [80, 94], [66, 90]], p.u);
+  entRR(g, 60, 56, 102, 26, 12, p.h);
+  entWinRow(g, 74, 69, 6, 13);
+  entEll(g, 80, 57, 14, 4, p.l);
+  entCir(g, 160, 69, 12, p.h);
+  entCir(g, 161, 69, 5, p.b);
+  entGlow(g, 162, 69, 10, 'rgba(' + p.bus + ',0.5)');
+  entPoly(g, [[128, 42], [156, 42], [148, 60], [120, 60]], p.d);
+  entEll(g, 160, 32, 54, 19, p.u);
+  entEll(g, 160, 28, 55, 19, p.h);
+  entEll(g, 160, 20, 27, 10, p.l);
+  entEll(g, 134, 16, 7, 4, p.l);
+  g.strokeStyle = p.d; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(110, 28); g.lineTo(212, 28); g.stroke();
+  for (let i = 0; i < 6; i++) entCir(g, 124 + i * 14, 32, 1.1, p.c);
+  entNac(g, 56, 97, 94, 15, p);
+  entWarpTrail(g, 8, 97, 80 * pulse, 5, 1);
+  entWarpTrail(g, 22, 84, 56 * pulse, 3.5, 0.7);
+  entStreak(g, 10, 92, 92 * pulse, 'rgba(190,240,255,0.35)');
+  entStreak(g, 24, 80, 68 * pulse, 'rgba(190,240,255,0.25)');
+  g.restore();
+}
+
+/* Sovereign-E: schlanke Tropfen-Scheibe, langer Rücken, Bussard nach Variante */
+function entDrawSov(g, p, pulse) {
+  g.save(); g.translate(48, 6);
+  entNac(g, 60, 80, 82, 9, p);
+  g.strokeStyle = p.u; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(86, 66); g.quadraticCurveTo(72, 82, 54, 88); g.stroke();
+  entRR(g, 56, 48, 114, 20, 9, p.h);
+  entWinRow(g, 68, 58, 7, 13);
+  entPoly(g, [[70, 48], [150, 48], [144, 42], [78, 42]], p.d);
+  entCir(g, 168, 58, 9, p.h);
+  entCir(g, 169, 58, 4, p.b);
+  entGlow(g, 170, 58, 8, 'rgba(' + p.bus + ',0.5)');
+  entPoly(g, [[118, 34], [140, 34], [136, 52], [112, 52]], p.d);
+  g.fillStyle = p.u;
+  g.beginPath();
+  g.moveTo(220, 29);
+  g.bezierCurveTo(204, 13, 150, 11, 127, 23);
+  g.bezierCurveTo(117, 29, 117, 33, 127, 37);
+  g.bezierCurveTo(150, 47, 204, 45, 220, 29);
+  g.closePath();
+  g.fill();
+  g.fillStyle = p.h;
+  g.beginPath();
+  g.moveTo(220, 27);
+  g.bezierCurveTo(204, 11, 150, 9, 127, 21);
+  g.bezierCurveTo(117, 27, 117, 31, 127, 35);
+  g.bezierCurveTo(150, 45, 204, 43, 220, 27);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = p.l; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(212, 24); g.bezierCurveTo(198, 13, 152, 12, 131, 22); g.stroke();
+  for (let i = 0; i < 5; i++) entCir(g, 140 + i * 15, 30, 1, p.c);
+  entNac(g, 56, 91, 98, 11, p);
+  entWarpTrail(g, 6, 91, 82 * pulse, 4.5, 1);
+  entWarpTrail(g, 18, 80, 58 * pulse, 3.5, 0.7);
+  entStreak(g, 8, 86, 90 * pulse, 'rgba(190,240,255,0.35)');
+  entStreak(g, 20, 76, 66 * pulse, 'rgba(190,240,255,0.25)');
+  g.restore();
+}
+
+/* SNW Constitution II: gestreckt, mit Bussard-Streben, Lichter nach Variante */
+function entDrawSNW(g, p, pulse) {
+  g.save(); g.translate(48, 6);
+  entNac(g, 48, 72, 58, 9, p);
+  entPoly(g, [[96, 60], [108, 64], [66, 84], [54, 78]], p.u);
+  g.strokeStyle = p.u; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(98, 62); g.quadraticCurveTo(60, 68, 26, 78); g.stroke();
+  entRR(g, 72, 46, 82, 18, 8, p.h);
+  entWinRow(g, 82, 55, 5, 12);
+  entPoly(g, [[80, 46], [146, 46], [140, 40], [88, 40]], p.d);
+  entCir(g, 152, 55, 7, p.h);
+  entCir(g, 153, 55, 3, p.b);
+  entGlow(g, 154, 55, 6, 'rgba(' + p.bus + ',0.5)');
+  entPoly(g, [[124, 32], [146, 32], [140, 50], [118, 50]], p.d);
+  entEll(g, 154, 27, 43, 12, p.u);
+  entEll(g, 154, 24, 44, 13, p.h);
+  entEll(g, 154, 18, 20, 7, p.l);
+  g.strokeStyle = p.d; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(114, 24); g.lineTo(194, 24); g.stroke();
+  for (let i = 0; i < 5; i++) entCir(g, 126 + i * 14, 27, 1, p.c);
+  entNac(g, 44, 80, 70, 11, p);
+  entWarpTrail(g, 8, 80, 72 * pulse, 4, 1);
+  entWarpTrail(g, 18, 72, 50 * pulse, 3, 0.7);
+  entStreak(g, 10, 76, 84 * pulse, 'rgba(190,240,255,0.35)');
+  entStreak(g, 20, 68, 62 * pulse, 'rgba(190,240,255,0.25)');
+  g.restore();
+}
+
+/* Paletten der vier Varianten im Wechsel: Rumpf in deckenden Hex-Farben
+   (die Dimmung macht das globale Alpha in _drawShip), Bussard rot/blau je
+   Variante — TOS + Sovereign rot, Galaxy + SNW blau. */
+function entPal(b, bus) {
+  return {
+    h: '#a9bcd8', d: '#5f7195', u: '#39466b', l: '#e2ebfa', c: '#7fe7ff',
+    b: b, bus: bus, bnc: ENT_BNC,
+  };
+}
+const ENT_SHIPS = [
+  { draw: entDrawTOS, pal: entPal('#ff8f73', '255,96,72') },     // TOS NCC-1701 — rot
+  { draw: entDrawGalaxy, pal: entPal('#7fb8ff', '90,170,255') }, // Galaxy-D — blau
+  { draw: entDrawSov, pal: entPal('#ff8f73', '255,96,72') },     // Sovereign-E — rot
+  { draw: entDrawSNW, pal: entPal('#7fb8ff', '90,170,255') },    // SNW Constitution II — blau
+];
+
+// ---- Ende Enterprise-Flyby-Zeichenhilfe ----
+
 class Background {
   constructor() {
     this.W = CONFIG.W;
@@ -140,6 +406,13 @@ class Background {
     this.planet = null;
     this.planetWave = 0;
     this.planetWait = randInt(3, 5);
+    // Enterprise-Flyby: alle ~3–5 Wellen zieht zusätzlich ein prozedural
+    // gezeichneter Sternzerstörer über den Himmel (eigener Zähler wie beim
+    // Planeten, s. update()) — Varianten im Wechsel, ship = aktueller Flyby
+    this.ship = null;
+    this.shipIdx = 0;
+    this.shipWave = 0;
+    this.shipWait = randInt(3, 5);
     this.vignette = this._makeVignette('rgba(0,0,0,0)', 'rgba(0,0,0,0.10)', 'rgba(0,0,0,0.42)');
     this.vignetteDanger = this._makeVignette(
       'rgba(140,0,10,0)', 'rgba(190,15,20,0.10)', 'rgba(255,35,35,0.40)');
@@ -315,6 +588,48 @@ class Background {
       vx: dir * (this.W + half * 2) / dur,
       alpha: rand(0.42, 0.65),
     };
+  }
+
+  // Enterprise-Flyby: prozedural gezeichneter Sternzerstörer — keine
+  // Vorrenderung, der ~12-s-Durchzug wird pro Frame live gezeichnet
+  // (Blinklichter, Fenster und Warp-Spuren pulsieren dabei mit). Variante
+  // im Wechsel (TOS → Galaxy → Sovereign → SNW). Gedimmt wie der Planet:
+  // ferner Besuch, kein Spielpartner.
+  _spawnShip() {
+    const dir = chance(0.5) ? 1 : -1;
+    const dur = 12;          // s Querung
+    const margin = 130;      // Start-/Endoffset außerhalb des Bildes
+    const x0 = dir > 0 ? -margin : this.W + margin;
+    const x1 = dir > 0 ? this.W + margin : -margin;
+    this.ship = {
+      variant: ENT_SHIPS[this.shipIdx % ENT_SHIPS.length],
+      x: x0, x0: x0, x1: x1,
+      y: rand(this.H * 0.12, this.H * 0.42),
+      vx: (x1 - x0) / dur,
+      alpha: rand(0.5, 0.68),
+      scale: rand(0.26, 0.34),
+      t: 0,
+    };
+    this.shipIdx++;
+  }
+
+  // Enterprise-Flyby zeichnen: Ein-/Ausblenden am Bildrand (fade über den
+  // Fortschritt k), sanftes Auf und Ab, pulsierende Warp-Spuren. Bei
+  // Recht-Links-Durchzug gespiegelt (negatives scale), damit der Bug
+  // weist zeigt. Folgt dem Nachthimmel-Kanal (skyFade).
+  _drawShip(ctx, skyFade) {
+    const sh = this.ship;
+    const k = clamp((sh.x - sh.x0) / (sh.x1 - sh.x0), 0, 1);
+    const fade = Math.min(1, k * 6) * Math.min(1, (1 - k) * 6);
+    const pulse = 0.9 + 0.3 * Math.sin(sh.t * 5);
+    const y = sh.y + Math.sin(sh.t * 0.7) * 5;
+    ctx.save();
+    ctx.globalAlpha = sh.alpha * fade * skyFade;
+    ctx.translate(sh.x, y);
+    ctx.scale(sh.vx > 0 ? sh.scale : -sh.scale, sh.scale);
+    ctx.translate(-150, -60);
+    sh.variant.draw(ctx, sh.variant.pal, pulse);
+    ctx.restore();
   }
 
   // Staub-Sterne: ~150 winzige 1-px-Sterne, einmalig in einen Offscreen-
@@ -532,6 +847,33 @@ class Background {
       }
     }
 
+    // Enterprise-Flyby: gleiche Wellenzähler-Logik wie der Planet (eigener
+    // Zähler, damit beide events unabhängig zünden), Zündung ebenfalls erst
+    // wenn der Nachthimmel da ist (bossSky.p < 0,02). Läuft das Schiff aus
+    // dem Bild, ist es weg.
+    if (wave != null) {
+      if (wave > this.shipWave) {
+        this.shipWait -= wave - this.shipWave;
+        this.shipWave = wave;
+      } else if (wave < this.shipWave) {
+        this.shipWave = wave;
+        this.shipWait = randInt(3, 5);
+      }
+      if (!this.ship && this.shipWait <= 0 && this.bossSky.p < 0.02) {
+        this._spawnShip();
+        this.shipWait = randInt(3, 5);
+      }
+    }
+    if (this.ship) {
+      const sh = this.ship;
+      sh.t += mul * dt;
+      sh.x += sh.vx * mul * dt;
+      if ((sh.vx > 0 && sh.x - 130 > this.W) ||
+          (sh.vx < 0 && sh.x + 130 < 0)) {
+        this.ship = null;
+      }
+    }
+
     // Sternschnuppen — laufen mit demselben mul wie der Rest (im
     // Menü und in der Pause gleiten sie langsamer, damit nichts ruckt)
     this._updateShooters(dt * mul);
@@ -600,6 +942,13 @@ class Background {
       ctx.globalAlpha = pl.alpha * skyFade;
       ctx.drawImage(pl.sprite, pl.x - pl.half, pl.y - pl.half);
       ctx.restore();
+    }
+
+    // Enterprise-Flyby: gleiche Ebene wie der Planet (hinter Nebel, Grid,
+    // Sternen); die Ein-/Ausblendung am Rand und die Dimmung stecken in
+    // _drawShip (dort auch skyFade-Multiplikation)
+    if (this.ship && skyFade > 0.01) {
+      this._drawShip(ctx, skyFade);
     }
 
     // Nebel-Blobs (verschwinden mit dem Nachthimmel-Kanal ins Schwarze):
