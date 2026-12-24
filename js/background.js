@@ -18,11 +18,12 @@
      (gespiegelte Kachel-Drift)
    ============================================================ */
 
-// Star-Warp (Boss-Erscheinen): schnelle Rampe rein, kurzer Halt,
-// schnelle Rampe raus — dann sind die Sterne wieder "normal"
-const WARP_ATK = 0.14;    // s — Einblenden der Stauchung
-const WARP_HOLD = 0.34;   // s — volle Stauchung halten
-const WARP_REL = 0.14;    // s — Ausblenden ("Zurückschnappen")
+// Star-Warp (Boss-Erscheinen): Rampe rein, ausgedehnter Halt, Rampe
+// raus — dann sind die Sterne wieder "normal". WARP_TOTAL ~1,62 s:
+// der Stauchungsmoment hält über eine Sekunde.
+const WARP_ATK = 0.20;    // s — Einblenden der Stauchung
+const WARP_HOLD = 1.22;   // s — volle Stauchung halten
+const WARP_REL = 0.20;    // s — Ausblenden ("Zurückschnappen")
 const WARP_TOTAL = WARP_ATK + WARP_HOLD + WARP_REL;
 
 class Background {
@@ -348,8 +349,8 @@ class Background {
     this.danger += (this.dangerTarget - this.danger) * Math.min(1, dt * 3);
 
     // Star-Warp-Hüllkurve (Zündung in setBossSky): 0 = aus, 1 = volle
-    // Stauchung. Schnell einblenden (smoothstep), kurz halten, schnell
-    // ausblenden — das "Zurückschnappen" ist dabei gewollt abrupt.
+    // Stauchung. Einblenden (smoothstep), ~1,2 s halten, ausblenden —
+    // das "Zurückschnappen" ist dabei gewollt abrupt.
     if (this.warpT > 0) this.warpT = Math.max(0, this.warpT - dt);
     let warp = 0;
     if (this.warpT > 0) {
