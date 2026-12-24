@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.120", d: "2026-12-24", m: "Input: Doppeltipp auf Touch-Geräten löst Bombe aus" },
   { v: "0.1.119", d: "2026-12-24", m: "Raketen-Paket: furchteroere Sounds fuer Pods, Start und Flug; abgeschossene Raketen explodieren laut mit sichtbarem Schaden-Radius (Splash-Schaden fuer Jets)" },
   { v: "0.1.118", d: "2026-12-24", m: "Boss-Laser-Sounds: Jet-Laser-Drohnen-Klangfamilie fuer Boss-Lade- und Feuer-Sound, Lade-Sound furchteinfloessend" },
   { v: "0.1.117", d: "2026-12-24", m: "Boss-Laser-Sounds: Lade-Sweep deckt volle Ladezeit ab, Strahl-Hum beim Feuer, Pegel erhoebt" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.20", d: "2026-12-16", m: "Menue-Hinweis-Kurzform: 'Pfeiltasten waehlen - Enter/Leer bestaetigen'" },
   { v: "0.1.19", d: "2026-12-16", m: "Upgrade 'Spread' umbenannt in 'Streufeuer'" },
   { v: "0.1.17", d: "2026-12-16", m: "Upgrade 'Kadenz' umbenannt in 'Schnellfeuer'" },
-  { v: "0.1.16", d: "2026-12-16", m: "Nur Menue-Button-Symbole bleiben raus - Rest wieder hergestellt" },
 ];

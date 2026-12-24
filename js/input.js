@@ -9,6 +9,15 @@
    (Pfeile + Pad 1); splitArrows schaltet die Pfeile frei.
    ============================================================ */
 
+// Doppeltipp → Bombe (nur Touch): zwei kurze Tipps direkt hintereinander
+// auf den Screen. Die Schwellen sind so gewählt, dass ein zügiger Drag
+// nicht versehentlich als Tipp zählt: Ein Kontakt zählt nur als Tipp, wenn
+// er kurz war und der Finger sich kaum bewegt hat.
+const TAP_MAX_MS = 300;    // max. Haltezeit pro Tipp
+const TAP_MAX_MOVE = 20;   // max. Fingerbewegung pro Tipp (logische Canvas-px)
+const DTAP_MAX_MS = 350;   // max. Abstand zwischen zwei Tipps
+const DTAP_MAX_DIST = 80;  // max. Distanz zwischen zwei Tipps (logische Canvas-px)
+
 class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -38,6 +47,8 @@ class Input {
     this.isPlaying = null;    // Prädikat des Game: läuft ein Run? (Routing der B-Taste)
 
     this._interacted = false;
+    this._tap = null;               // aktueller Tipp-Kandidat { id, t, x, y } — nur Touch
+    this._lastTap = null;           // letzter gültiger Tipp { t, x, y } — für Doppeltipp-Erkennung
     this._padPrev = [[], []];        // Pad-Buttons je Slot im letzten Frame (Kanten-Erkennung)
     this._navXLatched = [false, false]; // Left-Stick links/rechts hat bereits gefeuert
     this._navYLatched = [false, false]; // Left-Stick hoch/runter hat bereits gefeuert
@@ -87,6 +98,10 @@ class Input {
       this.pointerActive = true;
       this.pointerType = e.pointerType || 'mouse';
       this._setPointerFromEvent(e);
+      if (e.pointerType === 'touch') {
+        // Tipp-Kandidat für Doppeltipp → Bombe (nur Touch; die Maus hat die Leertaste)
+        this._tap = { id: e.pointerId, t: performance.now(), x: this.pointerX, y: this.pointerY };
+      }
       if (this.canvas.setPointerCapture) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
       }
@@ -99,7 +114,15 @@ class Input {
       this._setPointerFromEvent(e);
     }, { passive: true });
 
-    const endPointer = (e) => { this.pointerActive = false; };
+    const endPointer = (e) => {
+      this.pointerActive = false;
+      const tap = this._tap;
+      if (!tap || tap.id !== e.pointerId) return;
+      this._tap = null;
+      // pointerup: Berührung konnte ein Tipp sein; pointercancel: die
+      // Geste wurde unterbrochen (z. B. Systemgeste) — zählt nie als Tipp
+      if (e.type === 'pointerup') this._checkDoubleTap(tap);
+    };
     window.addEventListener('pointerup', endPointer);
     window.addEventListener('pointercancel', endPointer);
 
@@ -120,6 +143,27 @@ class Input {
     if (rect.width === 0 || rect.height === 0) return;
     this.pointerX = clamp((e.clientX - rect.left) / rect.width * CONFIG.W, 0, CONFIG.W);
     this.pointerY = clamp((e.clientY - rect.top) / rect.height * CONFIG.H, 0, CONFIG.H);
+  }
+
+  // Wertet einen losgelassenen Touch als Tipp aus und erkennt den
+  // Doppeltipp (→ Bombe). Ein Kontakt zählt nur als Tipp, wenn er kurz
+  // war (<= TAP_MAX_MS) und sich der Finger kaum bewegt hat
+  // (<= TAP_MAX_MOVE) — ein Drag feuert daher nie. Zwei solche Tipps
+  // direkt hintereinander (<= DTAP_MAX_MS) und nah beieinander
+  // (<= DTAP_MAX_DIST) lösen den Bomben-Callback aus. Nach dem
+  // Auslösen wird der Speicher geleert, damit ein dritter Tipp nicht
+  // sofort eine zweite Bombe zündet.
+  _checkDoubleTap(tap) {
+    const now = performance.now();
+    const moved = Math.hypot(this.pointerX - tap.x, this.pointerY - tap.y);
+    if (now - tap.t > TAP_MAX_MS || moved > TAP_MAX_MOVE) { this._lastTap = null; return; }
+    const prev = this._lastTap;
+    this._lastTap = { t: now, x: this.pointerX, y: this.pointerY };
+    if (prev && this.onBomb && now - prev.t <= DTAP_MAX_MS &&
+        Math.hypot(this.pointerX - prev.x, this.pointerY - prev.y) <= DTAP_MAX_DIST) {
+      this._lastTap = null;
+      this.onBomb();
+    }
   }
 
   _fireInteract() {
