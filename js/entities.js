@@ -645,6 +645,15 @@ function drawJetNachtschatten(ctx, r, t) {
   ]);
   ctx.fill();
 
+  /* Kennung AWA in Weiß quer über den Rumpf */
+  ctx.save();
+  ctx.font = '900 ' + (r * 0.5) + 'px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.fillText('AWA', 0, r * 0.3);
+  ctx.restore();
+
   /* Eckige Düsen mit Glut — am Heckrand: Konse ragen über den Rumpf-Hinterrand,
      die Kerne sitzen im Düsenaustritt (Flammen s. ganz am Ende) */
   for (let s = -1; s <= 1; s += 2) {
