@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.115", d: "2026-12-24", m: "Dimensionen: Nach jedem Bosssieg zieht der Himmel in eine neue Stimmung" },
   { v: "0.1.114", d: "2026-12-24", m: "Was ist neu?: Changelog-Popup beim Spielstart, auto-generiert aus der Git-Historie" },
   { v: "0.1.113", d: "2026-12-24", m: "Star-Warp: 2,0 s Dauer und Zündung auch nach dem Bosssieg" },
   { v: "0.1.112", d: "2026-12-24", m: "Star-Warp-Zeitlupe auf ~1,6 s verlängert" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.14", d: "2026-12-16", m: "Hoertest beim Ansage-Einschalten: nur noch Stimme, leiser" },
   { v: "0.1.13", d: "2026-12-16", m: "Ansage-Button vereinfacht: nur noch AN oder AUS" },
   { v: "0.1.12", d: "2026-12-16", m: "Auswahl-Markierung lesbar: keine Farbinversion mehr" },
-  { v: "0.1.11", d: "2026-12-16", m: "Musik- und Ansage-Schalter auch im Pause-Menue" },
 ];

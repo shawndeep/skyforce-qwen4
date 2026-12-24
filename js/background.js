@@ -8,6 +8,12 @@
      Planet (Bänder, Kugelschattung, Atmo-Rand, optional Ring) weit hinten
      über den Himmel — gedämpft, hinter Nebel, Grid und Sternen
    - dezentes, scrollendes Grid für Speed-Gefühl
+   - Dimensionen: Nach jedem Bosssieg zieht der Himmel in eine neue
+     Stimmung (6 Presets, zyklisch); der Palette-Wechsel versteckt
+     sich im Dip-to-Black des Boss-Übergangs. Pro Dimension ein
+     Signatur-Motiv (Glut, Plankton, Schlieren, Aurora, Void)
+   - Asteroid-Silhouetten (langsame Drift), gelegentlicher Komet,
+     atmende Nebel-Blobs
    - Sternschnuppen (auch im schwarzen Boss-Moment) + Star-Warp
      beim Erscheinen des Bosses + Vignette + Gefahren-Puls bei
      1 Leben (zuletzt gezeichnet)
@@ -25,6 +31,77 @@ const WARP_ATK = 0.20;    // s — Einblenden der Stauchung
 const WARP_HOLD = 1.60;   // s — volle Stauchung halten
 const WARP_REL = 0.20;    // s — Ausblenden ("Zurückschnappen")
 const WARP_TOTAL = WARP_ATK + WARP_HOLD + WARP_REL;
+
+// Dimensionen: Nach jedem Bosssieg wandert der Himmel in eine neue
+// Stimmung — 6 Presets, die zyklisch laufen. Der Wechsel wird in
+// update() während des Dip-to-Black des Boss-Übergangs ausgeführt,
+// damit der Palette-Crossfade nie als Hart-Cut sichtbar wird.
+// Sternfarben, Staub-Sterne und der NASA-Boss-Nebel bleiben
+// unangetastet — die Dimensionen stylingen nur den normalen Himmel.
+const DIM_XFADE = 2.8;    // s — Dauer des Palette-Crossfades
+const DIMENSIONS = [
+  {
+    name: 'Nachthimmel',                        // Basis: tiefes Nacht-Blau
+    grad: ['#0a1230', '#070b1e', '#04060f'],
+    blob: ['#1b3a6b', '#3a1b6b', '#0f4c5c', '#123a5c'],
+    bokeh: '#bed7ff',
+    grid: '#35e0ff',
+    sig: null,                                  // reiner Nachthimmel — nichts Extra
+  },
+  {
+    name: 'Aschesfeld',                         // Glut-Rot, warme Asche
+    grad: ['#2b110b', '#190a07', '#0c0403'],
+    blob: ['#6b2a1b', '#6b4a1b', '#5c1b2a', '#4a2a12'],
+    bokeh: '#ffd9b0',
+    grid: '#ff7a3d',
+    sig: 'embers',                              // langsam aufsteigende Glut-Funkchen
+  },
+  {
+    name: 'Smaragd',                            // Teal, Bioluminiszenz
+    grad: ['#0a2a22', '#061a16', '#030d0b'],
+    blob: ['#1b6b4a', '#0f5c5c', '#2a6b3a', '#125c46'],
+    bokeh: '#b8ffd9',
+    grid: '#3affc0',
+    sig: 'plankton',                            // driftende Plankton-Punkte
+  },
+  {
+    name: 'Violetter Riss',                     // Violett-Magenta, Schlieren
+    grad: ['#210a30', '#150720', '#0a0410'],
+    blob: ['#4a1b6b', '#6b1b4a', '#3a1b7a', '#5c1266'],
+    bokeh: '#e0c2ff',
+    grid: '#b44aff',
+    sig: 'wisps',                               // diagonale Nebel-Schlieren
+  },
+  {
+    name: 'Gold-Aurora',                        // Gold mit grünem Schimmer
+    grad: ['#2a220a', '#1a1506', '#0d0a03'],
+    blob: ['#6b5a1b', '#6b4a12', '#5c6b1b', '#4a3a10'],
+    bokeh: '#fff0c2',
+    grid: '#ffd23a',
+    sig: 'aurora',                              // ruhige, prozedurale Lichtbänder
+  },
+  {
+    name: 'Indigo-Tiefe',                       // tiefes Indigo, dunkle Leere
+    grad: ['#101038', '#0a0a24', '#050512'],
+    blob: ['#2a2a7a', '#3a1b6b', '#1b2a6b', '#22125c'],
+    bokeh: '#c2c2ff',
+    grid: '#6a6aff',
+    sig: 'void',                                // fast schwarze driftende Wolken
+  },
+];
+
+// Farb-Helfer für den Crossfade: Hex → RGB-Interpolation (alle
+// Palettenfarben sind 6-stelliges Hex)
+function hexRGB(h) {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function lerpHex(a, b, t) {
+  const A = hexRGB(a), B = hexRGB(b);
+  return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * t) + ','
+    + Math.round(A[1] + (B[1] - A[1]) * t) + ','
+    + Math.round(A[2] + (B[2] - A[2]) * t) + ')';
+}
 
 class Background {
   constructor() {
@@ -45,13 +122,28 @@ class Background {
     this.dust = null;
     this.dustOff = 0;
     this.bokeh = null;            // große, unscharfe Lichtkreise (Tiefe)
-    this.bokehSprite = null;
     this.shooters = [];
     this.shootT = rand(2.5, 5);   // erste Sternschnuppe kommt zügig
     this.warpT = 0;               // Restzeit des Star-Warps (0 = aus)
     this.warp = 0;                // Warp-Stärke 0..1 (Hüllkurve, s. update)
     this.danger = 0;              // Gefahren-Vignette 0..1 (geglättet)
     this.dangerTarget = 0;
+    // Dimensionen: nach jedem Bosssieg wandert der Himmel weiter
+    // (siehe DIMENSIONS); der Wechsel versteckt sich im Dip-to-Black
+    this.dim = 0;                 // aktuelle Dimension (Index in DIMENSIONS)
+    this.dimPrev = 0;             // die alte Dimension — nur während des Crossfades
+    this.dimT = 1;                // Crossfade 0..1 (1 = ganz aktuelle Dim)
+    this.dimPending = false;      // Boss besiegt — Wechsel wartet auf den dunklen Moment
+    this._lastWave = 1;           // Wellen-Zähler (Run-Neustart → Reset auf Dim 0)
+    // Signatur-Motiv pro Dimension (Glut, Plankton, Aurora, ...)
+    this.sig = null;
+    this.sigOld = null;           // ausgeblendetes vorheriges Motiv
+    // Gelegentlicher Komet mit langem Schweif + Asteroid-Silhouetten
+    this.comet = null;
+    this.cometT = rand(20, 40);   // erste Komet kommt zügig
+    this.rocks = [];
+    this._rockSpr = [];
+    this._spriteCache = new Map();   // Farbe → vorgerenderter Blob/Bokeh-Sprite
     // Planeten-Flyby: alle ~3–5 Wellen zieht ein vorgerenderter Planet
     // weit hinten über den Himmel (Zündung über den Wellenzähler,
     // s. update()) — Zähler und Wartezähler, planet = aktueller Flyby
@@ -89,28 +181,34 @@ class Background {
         });
       }
     }
-    // Nebel-Blobs
-    const blobColors = ['#1b3a6b', '#3a1b6b', '#0f4c5c', '#123a5c'];
+    // Nebel-Blobs — die Farbe trägt nur noch einen Index (0..3) in
+    // die Blob-Palette der jeweiligen Dimension; der Sprite wird beim
+    // Zeichnen über den Cache aufgelöst (Dimensions-Wechsel = andere
+    // Farben, gleiche Formen). Jeder Blob atmet langsam (±10 % Deckkraft)
     for (let i = 0; i < 5; i++) {
       this.blobs.push({
         x: rand(0, this.W),
         y: rand(-this.H, this.H),
         r: rand(90, 190),
         speed: rand(8, 20),
-        sprite: this._makeBlob(pick(blobColors)),
+        ci: randInt(0, 3),
         alpha: rand(0.25, 0.5),
+        breathSpeed: rand(0.25, 0.55),
+        breathPhase: rand(0, Math.PI * 2),
       });
     }
     this._initDust();
     this._initBokeh();
+    // Asteroid-Silhouetten + Signatur-Motiv der Start-Dimension
+    this._initRocks();
+    this.sig = this._sigMake(DIMENSIONS[0].sig);
   }
 
   // Bokeh-Staub: 8 große, weich gezeichnete Lichtkreise — bewusst
   // unscharf (Bokeh-Effekt), driftend zwischen den Nebel-Blobs und
-  // den Sternen. Ein gemeinsames 64-px-Sprite, pro Kreis nur eigene
-  // Farbe/Deckkraft — die Drift selbst ist minimal (vx ±4, vy 5-11 px/s).
+  // den Sternen. Das Sprite kommt aus dem Blob-Cache in der Farbe der
+  // aktuellen Dimension; die Drift selbst ist minimal (vx ±4, vy 5-11 px/s).
   _initBokeh() {
-    this.bokehSprite = this._makeBlob('rgba(190,215,255,0.9)');
     this.bokeh = [];
     for (let i = 0; i < 8; i++) {
       this.bokeh.push({
@@ -326,6 +424,25 @@ class Background {
     if (now !== was) this.warpT = WARP_TOTAL;
   }
 
+  // Bosssieg (Einmal-Hook aus game.js): merkt sich, dass der Himmel in
+  // die nächste Dimension wandern soll. Ausgeführt wird der Wechsel in
+  // update(), sobald der Dip-to-Black fast schwarz ist — so bleibt der
+  // Palette-Crossfade verdeckt und wirkt wie eine echte Reise.
+  bossDefeated() {
+    this.dimPending = true;
+  }
+
+  // Blob-/Bokeh-Sprite mit Cache: gleiche Farbe → immer derselbe
+  // vorgerenderte Canvas (6 Dimensionen × 5 Farben bleiben winzig)
+  _blobFor(color) {
+    let s = this._spriteCache.get(color);
+    if (!s) {
+      s = this._makeBlob(color);
+      this._spriteCache.set(color, s);
+    }
+    return s;
+  }
+
   _makeBlob(color) {
     const c = document.createElement('canvas');
     const s = 128;
@@ -367,6 +484,36 @@ class Background {
     }
     this.warp = warp;
 
+    // ── Dimensionen ────────────────────────────────────────────────
+    // Run-Neustart (Wellen-Zähler fällt): harter Reset auf Dim 0
+    if (wave != null && wave < this._lastWave) {
+      this.dim = 0;
+      this.dimPrev = 0;
+      this.dimT = 1;
+      this.dimPending = false;
+      this.sig = this._sigMake(DIMENSIONS[0].sig);
+      this.sigOld = null;
+    }
+    if (wave != null) this._lastWave = wave;
+    // Boss besiegt → sobald der Himmel fast schwarz ist (p ≤ 0,45),
+    // wird in die nächste Dimension überblendet — der Dip verdeckt
+    // den Palette-Wechsel vollständig
+    if (this.dimPending && this.bossSky.target === 0 && this.bossSky.p <= 0.45) {
+      this.dimPending = false;
+      this.dimPrev = this.dim;
+      this.dim = (this.dim + 1) % DIMENSIONS.length;
+      this.dimT = 0;
+      this.sigOld = this.sig;
+      this.sig = this._sigMake(DIMENSIONS[this.dim].sig);
+    }
+    if (this.dimT < 1) {
+      this.dimT = Math.min(1, this.dimT + dt / DIM_XFADE);
+      if (this.dimT >= 1) this.sigOld = null;   // alte Signatur ist ganz ausgeblendet
+    }
+    // Signatur-Motiv (aktiv + ausgeblendet) — gleiches dt*mul wie der Rest
+    this._sigUpdate(this.sig, dt * mul, this.t);
+    this._sigUpdate(this.sigOld, dt * mul, this.t);
+
     for (const s of this.stars) {
       // Während des Warps stürzen die Sterne etwas schneller nach
       // unten — verstärkt das Gefühl, dass der Raum selbst bebt
@@ -401,6 +548,18 @@ class Background {
       else if (k.x > this.W + k.r) k.x = -k.r;
     }
 
+    // Asteroid-Silhouetten: sehr langsame Drift + Rotation; Wrap an
+    // allen Rändern (wie beim Bokeh), damit nichts sichtbar poppt
+    for (const r of this.rocks) {
+      r.x += r.vx * mul * dt;
+      r.y += r.vy * mul * dt;
+      r.rot += r.vr * dt * mul;
+      const m = 60 * r.s + 20;
+      if (r.y - m > this.H) { r.y = -m; r.x = rand(0, this.W); }
+      if (r.x < -m) r.x = this.W + m;
+      else if (r.x > this.W + m) r.x = -m;
+    }
+
     // Planeten-Flyby: über die Wellenzähler gezündet (4. Argument aus
     // game.js) — alle ~3–5 Wellen zieht einer über den weitesten
     // Hintergrund. Fällt die Welle (Run-Neustart), wird der Zähler frisch
@@ -432,6 +591,9 @@ class Background {
     // Sternschnuppen — laufen mit demselben mul wie der Rest (im
     // Menü und in der Pause gleiten sie langsamer, damit nichts ruckt)
     this._updateShooters(dt * mul);
+
+    // Gelegentlicher Komet — eigener Timer (~40–80 s)
+    this._updateComet(dt * mul);
 
     // Boss-Himmel — "Dip to Black": p läuft linear zum Ziel (Einblendung
     // ~4,5 s, Ausblendung ~3,2 s). Daraus zwei Sichtbarkeits-Kanäle mit
@@ -474,9 +636,12 @@ class Background {
       ctx.save();
       ctx.globalAlpha = skyFade;
       const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#0a1230');
-      grad.addColorStop(0.5, '#070b1e');
-      grad.addColorStop(1, '#04060f');
+      // Dimensions-Palette: im Crossfade zwischen alt und neu interpoliert
+      const gA = DIMENSIONS[this.dimPrev].grad;
+      const gB = DIMENSIONS[this.dim].grad;
+      grad.addColorStop(0, lerpHex(gA[0], gB[0], this.dimT));
+      grad.addColorStop(0.5, lerpHex(gA[1], gB[1], this.dimT));
+      grad.addColorStop(1, lerpHex(gA[2], gB[2], this.dimT));
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
@@ -493,13 +658,42 @@ class Background {
       ctx.restore();
     }
 
-    // Nebel-Blobs (verschwinden mit dem Nachthimmel-Kanal ins Schwarze)
+    // Asteroid-Silhouetten: weit hinten driftendes Gestein — derselbe
+    // Sichtbarkeits-Kanal wie der Planet (im Dip erloschen)
+    if (this.rocks.length && skyFade > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = 0.55 * skyFade;
+      for (const r of this.rocks) {
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.rotate(r.rot);
+        ctx.scale(r.s, r.s);
+        ctx.drawImage(r.spr, -48, -48);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Nebel-Blobs (verschwinden mit dem Nachthimmel-Kanal ins Schwarze):
+    // Farbe aus der Dimensions-Palette (Cache); beim Dimensions-Wechsel
+    // werden alt und neu überblendet. Jede Blob atmet langsam (±10 %)
     if (skyFade > 0.01) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      const bA = DIMENSIONS[this.dimPrev].blob;
+      const bB = DIMENSIONS[this.dim].blob;
+      const k = this.dimT;
       for (const b of this.blobs) {
-        ctx.globalAlpha = b.alpha * skyFade;
-        ctx.drawImage(b.sprite, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        const breath = 1 + 0.10 * Math.sin(this.t * b.breathSpeed + b.breathPhase);
+        const base = b.alpha * breath * skyFade;
+        if (k < 1) {
+          ctx.globalAlpha = base * (1 - k);
+          ctx.drawImage(this._blobFor(bA[b.ci]), b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        }
+        if (k > 0) {
+          ctx.globalAlpha = base * k;
+          ctx.drawImage(this._blobFor(bB[b.ci]), b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        }
       }
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -512,9 +706,18 @@ class Background {
     if (skyFade > 0.01 && this.bokeh) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (const k of this.bokeh) {
-        ctx.globalAlpha = k.a * skyFade;
-        ctx.drawImage(this.bokehSprite, k.x - k.r, k.y - k.r, k.r * 2, k.r * 2);
+      const kA = this._blobFor(DIMENSIONS[this.dimPrev].bokeh);
+      const kB = this._blobFor(DIMENSIONS[this.dim].bokeh);
+      const k = this.dimT;
+      for (const q of this.bokeh) {
+        if (k < 1) {
+          ctx.globalAlpha = q.a * skyFade * (1 - k);
+          ctx.drawImage(kA, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+        }
+        if (k > 0) {
+          ctx.globalAlpha = q.a * skyFade * k;
+          ctx.drawImage(kB, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+        }
       }
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -525,7 +728,8 @@ class Background {
     if (skyFade > 0.01) {
       ctx.save();
       ctx.globalAlpha = 0.05 * skyFade;
-      ctx.strokeStyle = '#35e0ff';
+      ctx.strokeStyle = lerpHex(DIMENSIONS[this.dimPrev].grid,
+        DIMENSIONS[this.dim].grid, this.dimT);
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let y = this.gridOffset - 40; y < H; y += 40) {
@@ -536,6 +740,15 @@ class Background {
       }
       ctx.stroke();
       ctx.restore();
+    }
+
+    // Signatur-Motiv der Dimension (Glut, Plankton, Aurora, ...): folgt
+    // dem Nachthimmel-Kanal; beim Dimensions-Wechsel blenden alt und
+    // neu gegeneinander über
+    if (skyFade > 0.01) {
+      const k = this.dimT;
+      if (this.sigOld) this._sigDraw(ctx, this.sigOld, (1 - k) * skyFade, this.t);
+      this._sigDraw(ctx, this.sig, k * skyFade, this.t);
     }
 
     // Boss-Nebel (Cross-Fade) — liegt UNTER den eigenen Sternen, damit
@@ -575,6 +788,10 @@ class Background {
     // Sternschnuppen über beiden Himmeln (auch im schwarzen Moment —
     // Lichtspuren in der Stille sind dort ausdrücklich gewollt)
     this._drawShooters(ctx);
+
+    // Komet: würdevoll langsam — folgt wie der Rest des Himmels
+    // dem Sichtbarkeits-Kanal (im Dip-to-Black erloschen)
+    this._drawComet(ctx);
 
     // Vignette als ALLERLETZTES: dunkle Ränder, klare Mitte
     // (vorgerendert, ein einziger drawImage-Aufruf)
@@ -696,6 +913,314 @@ class Background {
       ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
       ctx.fillRect(sh.x - 1, sh.y - 1, 2, 2);   // helle Spitze
     }
+    ctx.restore();
+  }
+
+  // ── Asteroid-Silhouetten ────────────────────────────────────────────
+  // 4 Varianten eckiger Felsen-Silhouetten, einmalig in kleine Canvas
+  // vorgerendert — sehr dunkel, ohne Licht, nur Kontur gegen den Himmel.
+  // Driftet extrem langsam (inkl. Rotation) über den Himmel und läuft
+  // am Rand wieder ein: ferner Parallax-Hintergrund, nie Spiel-Behinderung.
+  _initRocks() {
+    this._rockSpr = [];
+    for (let v = 0; v < 4; v++) {
+      const S = 96;
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      g.translate(S / 2, S / 2);
+      // Kontur: 8–11 Ecken mit zufälligen Radien — bruchstückhaft
+      const n = randInt(8, 11);
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2 + rand(-0.14, 0.14);
+        const rr = rand(20, 34);
+        pts.push([Math.cos(ang) * rr, Math.sin(ang) * rr * rand(0.82, 1.12)]);
+      }
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
+      g.fillStyle = 'rgba(13,16,27,0.92)';
+      g.fill();
+      // eine hellere Facette für eine Andeutung von Volumen
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      g.lineTo(pts[1][0], pts[1][1]);
+      g.lineTo(0, 0);
+      g.closePath();
+      g.fillStyle = 'rgba(40,46,66,0.5)';
+      g.fill();
+      this._rockSpr.push(c);
+    }
+    this.rocks = [];
+    for (let i = 0; i < 5; i++) {
+      this.rocks.push({
+        spr: this._rockSpr[i % 4],
+        x: rand(0, this.W),
+        y: rand(0, this.H),
+        s: rand(0.55, 1.5),
+        vx: rand(-6, 6),
+        vy: rand(4, 12),
+        rot: rand(0, Math.PI * 2),
+        vr: rand(-0.12, 0.12),
+      });
+    }
+  }
+
+  // ── Signatur-Motive der Dimensionen ─────────────────────────────────
+  // Jede Dimension bekommt ein eigenes, leises Extra — Glut, Plankton,
+  // Nebel-Schlieren, Aurora-Bänder oder Void-Wolken. Startet mit der
+  // Dimension selbst; beim Crossfade läuft das alte Motiv parallel aus.
+  // Alle Effekte sind partikel-leicht (≤ 30 Teile) und bleiben in der
+  // Deckkraft weit unter der gameplay-Ebene.
+  _sigMake(type) {
+    if (!type) return null;                      // Nachthimmel: nichts Extra
+    const s = { type: type, parts: [] };
+    const n = { embers: 26, plankton: 30, wisps: 5, 'void': 6 }[type] || 0;
+    for (let i = 0; i < n; i++) s.parts.push(this._sigPart(type));
+    return s;                                    // 'aurora': wird prozedural gezeichnet
+  }
+
+  _sigPart(type) {
+    if (type === 'embers') {
+      return {
+        x: rand(0, this.W), y: rand(this.H * 0.1, this.H + 30),
+        vx: rand(-6, 6), vy: -rand(14, 34),
+        r: rand(0.8, 2.2), ph: rand(0, Math.PI * 2),
+        a: rand(0.25, 0.55), warm: chance(0.5),
+      };
+    }
+    if (type === 'plankton') {
+      return {
+        x: rand(0, this.W), y: rand(0, this.H),
+        vx: rand(-9, 9), vy: rand(-5, 5),
+        r: rand(0.7, 1.9), ph: rand(0, Math.PI * 2),
+        sp: rand(0.6, 1.6), a: rand(0.18, 0.45),
+      };
+    }
+    if (type === 'wisps') {
+      const ang = rand(0.55, 0.95);              // diagonale Schlieren
+      return {
+        x: rand(-60, this.W + 60), y: rand(-40, this.H),
+        ang: ang, len: rand(70, 160), w: rand(9, 22),
+        vx: Math.cos(ang) * rand(5, 11),
+        vy: Math.sin(ang) * rand(5, 11),
+        a: rand(0.05, 0.10), ph: rand(0, Math.PI * 2),
+      };
+    }
+    // 'void' — fast schwarze Wolken, die durch das tiefe Indigo gleiten
+    return {
+      x: rand(0, this.W), y: rand(0, this.H),
+      r: rand(55, 115), vx: rand(-4, 4), vy: rand(-3, 3),
+      a: rand(0.12, 0.22), ph: rand(0, Math.PI * 2),
+    };
+  }
+
+  _sigUpdate(s, dt, t) {
+    if (!s) return;
+    const W = this.W, H = this.H;
+    for (const p of s.parts) {
+      if (s.type === 'embers') {
+        // steigen mit Wackel-Schwebung auf; oben raus → unten neu
+        p.x += (p.vx + Math.sin(t * 1.3 + p.ph) * 6) * dt;
+        p.y += p.vy * dt;
+        if (p.y < -12) { p.y = H + rand(4, 30); p.x = rand(0, W); }
+        if (p.x < -12) p.x = W + 12;
+        else if (p.x > W + 12) p.x = -12;
+      } else if (s.type === 'plankton') {
+        // ruhiges Driften mit Funkeln; Wrap an allen Rändern
+        p.x += (p.vx + Math.sin(t * p.sp + p.ph) * 4) * dt;
+        p.y += (p.vy + Math.cos(t * p.sp * 0.8 + p.ph) * 3) * dt;
+        if (p.x < -12) p.x = W + 12;
+        else if (p.x > W + 12) p.x = -12;
+        if (p.y < -12) p.y = H + 12;
+        else if (p.y > H + 12) p.y = -12;
+      } else if (s.type === 'wisps') {
+        // gleiten entlang ihrer eigenen Achse; ganz raus → neu positionieren
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.x - p.len > W + 50 || p.y - p.len > H + 50) {
+          p.x = rand(-60, W * 0.5);
+          p.y = rand(-40, H * 0.7);
+        }
+      } else {
+        // void: sehr langsame Drift, Wrap an allen Rändern
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.x - p.r > W + 30) p.x = -p.r - 20;
+        else if (p.x + p.r < -30) p.x = W + p.r + 20;
+        if (p.y - p.r > H + 30) p.y = -p.r - 20;
+        else if (p.y + p.r < -30) p.y = H + p.r + 20;
+      }
+    }
+  }
+
+  _sigDraw(ctx, s, alpha, t) {
+    if (!s || alpha <= 0.01) return;
+    if (s.type === 'aurora') { this._drawAurora(ctx, alpha, t); return; }
+    ctx.save();
+    if (s.type === 'embers' || s.type === 'plankton') {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of s.parts) {
+        const tw = 0.55 + 0.45 * Math.sin(
+          t * (s.type === 'embers' ? 2.1 : p.sp * 1.8) + p.ph);
+        const a = p.a * alpha * tw;
+        if (a <= 0.004) continue;
+        ctx.fillStyle = s.type === 'embers'
+          ? (p.warm ? 'rgba(255,170,80,' : 'rgba(255,120,50,') + a.toFixed(3) + ')'
+          : 'rgba(120,255,200,' + a.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (s.type === 'wisps') {
+      // weiche Nebel-Schlieren: Gradient entlang der Achse, an beiden
+      // Enden transparent — additive, sehr deckend
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const p of s.parts) {
+        const dx = Math.cos(p.ang) * p.len;
+        const dy = Math.sin(p.ang) * p.len;
+        const x0 = p.x - dx / 2, y0 = p.y - dy / 2;
+        const x1 = p.x + dx / 2, y1 = p.y + dy / 2;
+        const a = p.a * alpha * (0.7 + 0.3 * Math.sin(t * 0.5 + p.ph));
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, 'rgba(160,90,230,0)');
+        gr.addColorStop(0.5, 'rgba(175,105,240,' + a.toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(160,90,230,0)');
+        ctx.strokeStyle = gr;
+        ctx.lineWidth = p.w;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+    } else {
+      // void: dunkle Radial-Wolken, die langsam atmen
+      for (const p of s.parts) {
+        const br = 0.8 + 0.2 * Math.sin(t * 0.35 + p.ph);
+        const a = p.a * alpha * br;
+        const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        gr.addColorStop(0, 'rgba(3,4,11,' + a.toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(3,4,11,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Gold-Aurora: 3 prozedurale Lichtbänder im oberen Drittel — zwei
+  // überlagerte Sinuskurven formen ein gefülltes Band mit vertikalem
+  // Verlauf. Additiv und sehr blass (Alpha ≤ 0,06): Kulisse, keine Show.
+  _drawAurora(ctx, alpha, t) {
+    const W = this.W;
+    const cols = ['255,214,110', '140,255,190', '255,170,95'];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let b = 0; b < 3; b++) {
+      const baseY = 60 + b * 52;
+      const amp = 13 + b * 6;
+      const th = 20 + b * 8;                     // Banddicke
+      const ph = t * (0.16 + b * 0.05) + b * 2.4;
+      const a = alpha * (0.055 - b * 0.013);
+      ctx.beginPath();
+      for (let x = -8; x <= W + 8; x += 12) {
+        const y = baseY + Math.sin(x * 0.012 + ph) * amp
+          + Math.sin(x * 0.031 - ph * 1.7) * amp * 0.35;
+        if (x === -8) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let x = W + 8; x >= -8; x -= 12) {
+        const y = baseY + th + Math.sin(x * 0.012 + ph + 0.5) * amp
+          + Math.sin(x * 0.028 - ph * 1.4) * amp * 0.3;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      const gr = ctx.createLinearGradient(0, baseY - amp, 0, baseY + th + amp);
+      gr.addColorStop(0, 'rgba(' + cols[b] + ',0)');
+      gr.addColorStop(0.5, 'rgba(' + cols[b] + ',' + a.toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(' + cols[b] + ',0)');
+      ctx.fillStyle = gr;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ── Komet ───────────────────────────────────────────────────────────
+  // Selten (alle ~40–80 s), zieht langsam (~45–70 px/s) mit langem
+  // Gradient-Schweif über den Himmel — würdevoller als die Stern-
+  // schnuppen, deshalb dezent. Folgt dem Nachthimmel-Kanal
+  // (im Dip-to-Black erloschen).
+  _spawnComet() {
+    const dir = chance(0.5) ? 1 : -1;
+    this.comet = {
+      x: dir > 0 ? rand(-80, this.W * 0.3) : rand(this.W * 0.7, this.W + 80),
+      y: rand(-30, this.H * 0.3),
+      vx: dir * rand(38, 60),
+      vy: rand(20, 38),
+      len: rand(90, 150),
+      life: 0,
+      maxLife: rand(12, 18),
+    };
+  }
+
+  _updateComet(dt) {
+    if (!this.comet) {
+      this.cometT -= dt;
+      if (this.cometT <= 0) {
+        this._spawnComet();
+        this.cometT = rand(40, 80);
+      }
+      return;
+    }
+    const c = this.comet;
+    c.life += dt;
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    if (c.life >= c.maxLife ||
+        c.y - c.len > this.H + 60 ||
+        c.x < -c.len - 80 || c.x > this.W + c.len + 80) {
+      this.comet = null;
+    }
+  }
+
+  _drawComet(ctx) {
+    const c = this.comet;
+    if (!c) return;
+    const a = this.bossSky.skyVis *
+      clamp(c.life * 1.5, 0, 1) * clamp((c.maxLife - c.life) * 1.2, 0, 1);
+    if (a <= 0.01) return;
+    const inv = 1 / Math.hypot(c.vx, c.vy);
+    const tx = c.x - c.vx * inv * c.len;
+    const ty = c.y - c.vy * inv * c.len;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    // Schweif: am Kopf hell, am Ende transparent — Gradient entlang der
+    // Flugachse (gegen die Bewegungsrichtung)
+    const gr = ctx.createLinearGradient(c.x, c.y, tx, ty);
+    gr.addColorStop(0, 'rgba(235,245,255,' + (0.5 * a).toFixed(3) + ')');
+    gr.addColorStop(0.35, 'rgba(170,205,255,' + (0.16 * a).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(150,190,255,0)');
+    ctx.strokeStyle = gr;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    // Kopf: kleiner heller Kern mit weichem Glühen
+    const hg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 7);
+    hg.addColorStop(0, 'rgba(255,255,255,' + (0.75 * a).toFixed(3) + ')');
+    hg.addColorStop(0.4, 'rgba(200,225,255,' + (0.22 * a).toFixed(3) + ')');
+    hg.addColorStop(1, 'rgba(180,210,255,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }

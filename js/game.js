@@ -1090,7 +1090,12 @@ class Game {
     rm(this.enemies);
     rm(this.pickups);
     rm(this.wingmen);
-    if (this.boss && this.boss.dead) this.boss = null;
+    if (this.boss && this.boss.dead) {
+      // Boss-Sieg: Der Himmel wandert in die nächste Dimension — der
+      // Palette-Wechsel versteckt sich im Dip-to-Black des Boss-Himmels
+      this.background.bossDefeated();
+      this.boss = null;
+    }
   }
 
   _collide() {
