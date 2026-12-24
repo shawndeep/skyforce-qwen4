@@ -4,6 +4,9 @@
    - Farbverlauf + 3 Sternebenen (verschiedene Geschwindigkeit)
      + Staub-Sternschicht (~150 vorgerenderte 1-px-Sterne)
    - weiche Nebel-Blobs + Bokeh-Staub (Tiefenunschärfe)
+   - Planeten-Flyby: alle ~3–5 Wellen zieht ein prozedural vorgerenderter
+     Planet (Bänder, Kugelschattung, Atmo-Rand, optional Ring) weit hinten
+     über den Himmel — gedämpft, hinter Nebel, Grid und Sternen
    - dezentes, scrollendes Grid für Speed-Gefühl
    - Sternschnuppen (auch im schwarzen Boss-Moment) + Star-Warp
      beim Erscheinen des Bosses + Vignette + Gefahren-Puls bei
@@ -48,6 +51,12 @@ class Background {
     this.warp = 0;                // Warp-Stärke 0..1 (Hüllkurve, s. update)
     this.danger = 0;              // Gefahren-Vignette 0..1 (geglättet)
     this.dangerTarget = 0;
+    // Planeten-Flyby: alle ~3–5 Wellen zieht ein vorgerenderter Planet
+    // weit hinten über den Himmel (Zündung über den Wellenzähler,
+    // s. update()) — Zähler und Wartezähler, planet = aktueller Flyby
+    this.planet = null;
+    this.planetWave = 0;
+    this.planetWait = randInt(3, 5);
     this.vignette = this._makeVignette('rgba(0,0,0,0)', 'rgba(0,0,0,0.10)', 'rgba(0,0,0,0.42)');
     this.vignetteDanger = this._makeVignette(
       'rgba(140,0,10,0)', 'rgba(190,15,20,0.10)', 'rgba(255,35,35,0.40)');
@@ -112,6 +121,131 @@ class Background {
         vy: rand(5, 11),
       });
     }
+  }
+
+  // Planeten-Flyby: prozeduraler Planet, einmalig bei der Zündung in
+  // einen Offscreen-Canvas vorgerendert — Bänder, Turbulenzstreifen,
+  // Kugelschattung (Licht von oben), Atmo-Rand und optional Ring
+  // (~1/3 der Fälle). Die Querung selbst ist reine Translation, pro
+  // Frame nur ein drawImage. Bewusst gedämpft: entsättigte Paletten und
+  // globale Alpha unter 0,7 — der Planet ist Ferne, kein Spielpartner.
+  _spawnPlanet() {
+    const R = rand(34, 80);
+    const P = pick([
+      { base: ['#5b7a9e', '#42607f', '#6d88a8', '#37516e'], hi: '#8fa9c4', glow: '150,190,235' },  // Eis
+      { base: ['#8a6a52', '#6e5140', '#9c7c60', '#5a4234'], hi: '#b39377', glow: '235,190,150' },  // Rost
+      { base: ['#4e7d7a', '#3a6262', '#5f8f88', '#2e4f52'], hi: '#7fa8a2', glow: '150,225,215' },  // Teal
+      { base: ['#6b5f8a', '#544a70', '#7d72a0', '#43395c'], hi: '#9c90bd', glow: '190,170,235' },  // Violett-Grau
+    ]);
+    const hasRing = chance(0.33);
+    const ringRot = rand(-0.45, 0.45);
+    const ringRx = R * rand(1.55, 1.95);
+    const ringRy = ringRx * rand(0.2, 0.32);
+    // Canvasgröße: Scheibe + Atmo-Glow, bei Ring bis zur Ring-Außenkante
+    const pad = Math.ceil(R * 0.22) + 4;
+    const half = Math.ceil(Math.max(R + pad, hasRing ? ringRx + 3 : 0)) + 2;
+    const S = half * 2;
+    const cx = half, cy = half;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const g = c.getContext('2d');
+
+    // Ring-Hälften: die obere (hintere) Hälfte unter die Scheibe, die
+    // untere (vordere) darüber — wirkt wie eine echte Umkreisung
+    const ringHalf = (back) => {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(ringRot);
+      for (let i = 0; i < 3; i++) {
+        const k = 1 - i * 0.16;
+        g.beginPath();
+        g.ellipse(0, 0, ringRx * k, ringRy * k, 0,
+          back ? Math.PI : 0, back ? Math.PI * 2 : Math.PI);
+        g.strokeStyle = P.hi;
+        g.globalAlpha = (back ? 0.22 : 0.34) * (1 - i * 0.28);
+        g.lineWidth = 2.4 - i * 0.7;
+        g.stroke();
+      }
+      g.restore();
+    };
+    if (hasRing) ringHalf(true);
+
+    // Scheibe: Grundverlauf + Bänder + Turbulenz, alles im Kreis geclippt
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.clip();
+    const base = g.createLinearGradient(0, cy - R, 0, cy + R);
+    base.addColorStop(0, P.base[2]);
+    base.addColorStop(0.5, P.base[0]);
+    base.addColorStop(1, P.base[3]);
+    g.fillStyle = base;
+    g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    const nB = randInt(5, 9);
+    let by = cy - R;
+    for (let i = 0; i < nB; i++) {
+      const bh = (R * 2 / nB) * rand(0.7, 1.3);
+      g.globalAlpha = rand(0.12, 0.3);
+      g.fillStyle = i % 2 ? P.base[1] : P.base[2];
+      g.fillRect(cx - R, by, R * 2, bh);
+      by += bh;
+      if (by >= cy + R) break;
+    }
+    // Turbulenz: wenige lange, flache Streifen in der hohen Farbe
+    g.globalAlpha = 0.1;
+    g.fillStyle = P.hi;
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      g.ellipse(cx + rand(-R * 0.3, R * 0.3), cy + rand(-R * 0.8, R * 0.8),
+        R * rand(0.5, 0.95), R * rand(0.04, 0.1), 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Kugelschattung: heller Schein auf der Lichtseite (oben), dunkler
+    // Verlauf zur gegenüberliegenden Seite, dazu Randabdunklung —
+    // das ergibt zusammen die runde Anmutung
+    g.globalAlpha = 1;
+    const lit = g.createRadialGradient(
+      cx + R * 0.5, cy - R * 0.55, 0, cx + R * 0.5, cy - R * 0.55, R * 1.5);
+    lit.addColorStop(0, 'rgba(255,255,255,0.16)');
+    lit.addColorStop(0.5, 'rgba(255,255,255,0.02)');
+    lit.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lit;
+    g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    const night = g.createRadialGradient(
+      cx - R * 0.7, cy + R * 0.75, 0, cx - R * 0.7, cy + R * 0.75, R * 1.7);
+    night.addColorStop(0, 'rgba(3,5,14,0.5)');
+    night.addColorStop(0.6, 'rgba(3,5,14,0.12)');
+    night.addColorStop(1, 'rgba(3,5,14,0)');
+    g.fillStyle = night;
+    g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    const limb = g.createRadialGradient(cx, cy, R * 0.8, cx, cy, R);
+    limb.addColorStop(0, 'rgba(0,0,0,0)');
+    limb.addColorStop(1, 'rgba(0,0,0,0.28)');
+    g.fillStyle = limb;
+    g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    g.restore();
+
+    // Atmo-Rand: dünner Glumsaum direkt an der Scheibenkante
+    const atmo = g.createRadialGradient(cx, cy, R * 0.96, cx, cy, R + pad);
+    atmo.addColorStop(0, 'rgba(' + P.glow + ',0)');
+    atmo.addColorStop(0.45, 'rgba(' + P.glow + ',0.28)');
+    atmo.addColorStop(1, 'rgba(' + P.glow + ',0)');
+    g.fillStyle = atmo;
+    g.fillRect(0, 0, S, S);
+
+    if (hasRing) ringHalf(false);
+
+    // Start außerhalb des Bildes, Querung in 22–32 s, meist in der
+    // oberen Bildhälfte (lässt unten Spielraum für die Action)
+    const dir = chance(0.5) ? 1 : -1;
+    const dur = rand(22, 32);
+    this.planet = {
+      sprite: c, half: half, ring: hasRing,
+      x: dir > 0 ? -half : this.W + half,
+      y: rand(this.H * 0.1, this.H * 0.5),
+      vx: dir * (this.W + half * 2) / dur,
+      alpha: rand(0.42, 0.65),
+    };
   }
 
   // Staub-Sterne: ~150 winzige 1-px-Sterne, einmalig in einen Offscreen-
@@ -203,7 +337,7 @@ class Background {
     return c;
   }
 
-  update(dt, speedMul, danger) {
+  update(dt, speedMul, danger, wave) {
     this.speedMul = speedMul == null ? 1 : speedMul;
     this.t += dt;
     const mul = this.speedMul;
@@ -265,6 +399,34 @@ class Background {
       else if (k.x > this.W + k.r) k.x = -k.r;
     }
 
+    // Planeten-Flyby: über die Wellenzähler gezündet (4. Argument aus
+    // game.js) — alle ~3–5 Wellen zieht einer über den weitesten
+    // Hintergrund. Fällt die Welle (Run-Neustart), wird der Zähler frisch
+    // gesetzt. Zündet der Timer sich während des Boss-Himmels, wartet er,
+    // bis der Nachthimmel wieder da ist. Läuft der Planet aus dem Bild,
+    // ist er weg.
+    if (wave != null) {
+      if (wave > this.planetWave) {
+        this.planetWait -= wave - this.planetWave;
+        this.planetWave = wave;
+      } else if (wave < this.planetWave) {
+        this.planetWave = wave;
+        this.planetWait = randInt(3, 5);
+      }
+      if (!this.planet && this.planetWait <= 0 && this.bossSky.p < 0.02) {
+        this._spawnPlanet();
+        this.planetWait = randInt(3, 5);
+      }
+    }
+    if (this.planet) {
+      const pl = this.planet;
+      pl.x += pl.vx * mul * dt;
+      if ((pl.vx > 0 && pl.x - pl.half > this.W) ||
+          (pl.vx < 0 && pl.x + pl.half < 0)) {
+        this.planet = null;
+      }
+    }
+
     // Sternschnuppen — laufen mit demselben mul wie der Rest (im
     // Menü und in der Pause gleiten sie langsamer, damit nichts ruckt)
     this._updateShooters(dt * mul);
@@ -315,6 +477,17 @@ class Background {
       grad.addColorStop(1, '#04060f');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Planeten-Flyby: fernster Körper des Himmels — zieht HINTER Nebel-
+    // Blobs, Bokeh, Grid und Sternen vorbei. Folgt dem Nachthimmel-
+    // Kanal: im Dip-to-Black erloschen, über dem Boss-Nebel unsichtbar
+    if (this.planet && skyFade > 0.01) {
+      const pl = this.planet;
+      ctx.save();
+      ctx.globalAlpha = pl.alpha * skyFade;
+      ctx.drawImage(pl.sprite, pl.x - pl.half, pl.y - pl.half);
       ctx.restore();
     }
 

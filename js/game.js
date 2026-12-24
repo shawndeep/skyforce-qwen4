@@ -934,10 +934,13 @@ class Game {
 
     // Hintergrund + Partikel laufen in allen States (Ambiente).
     // Drittes Argument: Gefahren-Ziel für die rote Puls-Vignette —
-    // nur bei 1 Leben und nur während des Spielens
+    // nur bei 1 Leben und nur während des Spielens.
+    // Viertes Argument: aktuelle Welle — daraus zündet der Hintergrund
+    // gelegentlich Planeten-Flybys (~alle 3–5 Wellen)
     const bgSpeed = this.state === 'playing' ? 1 : 0.45;
     this.background.update(dt, bgSpeed,
-      this.state === 'playing' && this.lives === 1);
+      this.state === 'playing' && this.lives === 1,
+      this.director.wave);
     this.particles.update(dt);
     if (this.bannerT > 0) this.bannerT -= dt;
     if (this.padHintT > 0) this.padHintT -= dt;
