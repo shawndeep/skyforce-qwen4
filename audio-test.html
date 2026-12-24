@@ -101,7 +101,7 @@
   Ohne installierte deutsche Browser-Stimme bleibt der Sprach-Teil stumm — der Funk-Modus funktioniert trotzdem.
 </p>
 
-<script src="js/audio.js?v=0.1.121"></script>
+<script src="js/audio.js?v=0.1.122"></script>
 <script>
 'use strict';
 
@@ -190,8 +190,9 @@ var musicWanted = true;
 var TRACK_SECTIONS = [
   { title: 'Intro-Tracks', tracks: ['startintro', 'menu'] },
   { title: 'Music-Tracks', tracks: ['fredagain', 'actionA', 'actionB', 'actionC', 'menufunk', 'spacecruise', 'foxaround'] },
-  { title: 'Boss-Fights', tracks: ['boss', 'stahlregen', 'nachtmahr', 'wirbelsturm', 'letztechance', 'maschinenherz'] },
-  { title: 'Game Over', tracks: ['gameover'] }
+  { title: 'Boss-Fights', tracks: ['boss', 'stahlregen', 'nachtmahr', 'letztechance', 'maschinenherz', 'donnerbreak', 'brandbeschleuniger'] },
+  { title: 'Game Over', tracks: ['gameover'] },
+  { title: 'Deactivated-Tracks', tracks: ['wirbelsturm'] }
 ];
 var TRACK_ORDER = TRACK_SECTIONS.reduce(function (acc, s) { return acc.concat(s.tracks); }, []);
 
