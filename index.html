@@ -135,6 +135,22 @@
           </div>
         </div>
 
+        <!-- ===== CHANGELOG-POPUP ("Was ist neu?") ===== -->
+        <!-- Wenn die Version neuer ist als bei der letzten Sitzung
+             (save.lastVersion vs. GAME_VERSION), erscheint beim Laden ein
+             Fenster mit den Änderungen bis heute. Die Einträge kommen aus
+             js/changelog.js (auto-generiert aus der Git-Historie) und
+             werden von js/ui.js gerendert. -->
+        <div class="screen hidden" id="screen-changelog">
+          <div class="panel changelog">
+            <h2 class="title small" id="changelog-title">NEUE &Auml;NDERUNGEN</h2>
+            <p class="changelog-sub" id="changelog-sub"></p>
+            <div id="changelog-list" class="changelog-list"><!-- wird per JS gef&uuml;llt --></div>
+            <button class="btn primary" id="btn-changelog-close">ALLES KLAR</button>
+            <p class="shop-hint">Enter/Leer, Esc oder Klick auf den Hintergrund schlie&szlig;en das Fenster.</p>
+          </div>
+        </div>
+
         <!-- transient banners (Welle / Boss) werden auf dem Canvas gezeichnet -->
       </div>
     </div>
@@ -147,6 +163,7 @@
   <!-- Klassische Skripte (keine ES-Module) -> l&auml;uft per Doppelklick via file:// -->
   <!-- Reihenfolge beachten: Abh&auml;ngigkeiten zuerst -->
   <script src="js/version.js"></script>
+  <script src="js/changelog.js"></script>
   <script src="js/config.js"></script>
   <script src="js/records.js"></script>
   <script src="js/audio.js"></script>

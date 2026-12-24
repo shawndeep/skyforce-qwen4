@@ -50,6 +50,7 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
   - **Funk:** komplett synthetisiert (keine Samples), handfunk-typisch: PTT-Klick, Squelch-Tails, hoehrbares Kanalrauschen, enge nasale Blips mit Pitch-Wackeln
 - **5 wählbare Jets** mit animierter Vorschau im Hauptmenü: *Wildkatze* (Standard), *Falke*, *Nachtschatten*, *Medi*, *Donnerschlag*) — reine Optik, die Spielmechanik ist bei allen identisch
 - **Persistierter Fortschritt:** Coins, Highscore, Upgrade-Stufen, Toneinstellung, gewählte Musik, Ansagen-Modus und Jet überleben Sitzungen (`localStorage`)
+- **„Was ist neu?“-Popup beim Start:** Hat sich seit der letzten Sitzung die Version geändert, zeigt das Spiel beim Laden ein Fenster mit allen Änderungen (Commit-Meldungen, gruppiert nach Version, scrollbar) — die Historie liegt auto-generiert in `js/changelog.js` (post-commit-Hook); gemerkt wird der gelesene Stand in `save.lastVersion`, geschlossen wird mit Enter/Leer, Esc, Button oder Hintergrund-Klick
 - **Lokale Bestenliste** (Top 10) — beim Game-Over darf ein Name (max. 12 Zeichen) eingetragen werden; der Bestenliste-Screen zeigt Rang, Score, Welle, Jet und Datum und lässt sich (inkl. Highscore) mit Sicherheitsabfrage löschen; alles komplett lokal im `localStorage`, kein Server
 - Auto-Pause bei Fensterwechsel, DPR-Skalierung, Hochformat 480×800
 
@@ -66,6 +67,8 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 ## Versionierung
 
 Die Versionsnummer steht in `js/version.js` (einzige Quelle der Wahrheit, wird vor allen anderen Skripten geladen) und wird **bei jedem Commit automatisch hochgezählt**: Ein Git-Pre-Commit-Hook erhöht die Patch-Stelle (`0.1.5 → 0.1.6`) und packt die geänderte Datei in denselben Commit.
+
+Die Änderungshistorie liegt auto-generiert in `js/changelog.js`: Ein Git-Post-Commit-Hook (`.githooks/gen-changelog.mjs`) baut sie aus der Git-Historie (Commit-Meldung pro Version, neueste zuerst) und amended sie per `--no-verify` in denselben Commit hinein. Beim Start vergleicht das Spiel `save.lastVersion` mit der aktuellen Version und zeigt ein Popup mit allen neueren Einträgen.
 
 ## Entwicklung
 

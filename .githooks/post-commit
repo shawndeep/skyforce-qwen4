@@ -1,0 +1,53 @@
+#!/bin/sh
+# ============================================================
+# post-commit — haelt js/changelog.js automatisch aktuell.
+#
+# Nach jedem Commit wird die Changelog-Datei aus der Git-Historie
+# neu gebaut (.githooks/gen-changelog.mjs) und per Amend in den
+# frischen Commit hineingezogen (--no-verify: der Pre-Commit-Hook
+# zaehlt dabei nicht erneut hoch). Ergebnis: Jeder Push enthaelt
+# eine changelog.js, die genau diesen Commit meldet — von dem zehrt
+# das "Was ist neu?"-Popup im Spiel (js/game.js _checkChangelog).
+#
+# Der Hook scheitert niemals laut: Ohne Node oder bei Fehlern bleibt
+# die Datei unveraendert, der Commit ist davon unberuehrt.
+# ============================================================
+
+# Lauft dieser Hook gerade wegen eines Amends von selbst? Dann sofort
+# beenden — sonst lieferte der Hook endlos neue Commits nach.
+[ -n "$SKYFORCE_CHANGELOG_HOOK" ] && exit 0
+
+cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+#Waehrend Rebase/Merge/Cherry-Pick nichts amend-en (wuerde die
+#Sequenz durcheinanderbringen) — dort ist die Datei einfach gut
+g=$(git rev-parse --git-dir 2>/dev/null) || exit 0
+[ -e "$g/MERGE_HEAD" ] && exit 0
+[ -e "$g/CHERRY_PICK_HEAD" ] && exit 0
+[ -d "$g/rebase-merge" ] && exit 0
+[ -d "$g/rebase-apply" ] && exit 0
+
+#Node wird fuer den Generator benoetigt — fehlt er, ist das nur ein Hinweis
+if ! command -v node >/dev/null 2>&1; then
+  echo "post-commit: Node.js nicht gefunden — js/changelog.js bleibt unveraendert."
+  exit 0
+fi
+
+if ! node .githooks/gen-changelog.mjs; then
+  echo "post-commit: Changelog-Generierung fehlgeschlagen — js/changelog.js bleibt unveraendert."
+  exit 0
+fi
+
+#Nur amend-en, wenn die Datei ueberhaupt verwaltet ist und sich
+#wirklich geaendert hat (oder die Datei neu erzeugt wurde)
+if git ls-files --error-unmatch -- js/changelog.js >/dev/null 2>&1; then
+  git diff --quiet -- js/changelog.js && exit 0
+fi
+
+git add -- js/changelog.js || exit 0
+if SKYFORCE_CHANGELOG_HOOK=1 git commit --amend --no-edit --no-verify --quiet; then
+  echo "post-commit: js/changelog.js wurde in den Commit aufgenommen."
+else
+  echo "post-commit: Amend fehlgeschlagen — js/changelog.js liegt nur ungestaged im Working-Tree."
+fi
+exit 0

@@ -56,6 +56,10 @@ class Game {
     this.ui.setCommsLabel();
     this.ui.setJetInfo();
 
+    // "Was ist neu?": Popup mit den Aenderungen seit der letzten Sitzung,
+    // falls sich seitdem die Version geaendert hat (js/changelog.js)
+    this._checkChangelog();
+
     // Auto-Pause wenn Tab/App im Hintergrund
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -98,6 +102,10 @@ class Game {
       // Letzter eingegebener Bestenlisten-Name (leer = noch nie welcher
       // vergeben); wird beim naechsten Game-Over als Vorschlag vorbelegt
       name: cleanPlayerName(s.name),
+      // Version, die beim letzten Schließen des "Was ist neu?"-Popups
+      // gemeldet war (Grundlage des Vergleichs beim naechsten Start;
+      // leer = erster Start seit Einfuehrung des Popups)
+      lastVersion: (typeof s.lastVersion === 'string') ? s.lastVersion : '',
     };
   }
 
@@ -122,8 +130,18 @@ class Game {
   /* ---------- Input-Callbacks ---------- */
   _bindInput() {
     const inp = this.input;
+    // Das Changelog-Popup ("Was ist neu?") liegt modal ueber dem Hauptmenü:
+    // Solange es offen ist, schluckt es die Eingaben. close=true: die
+    // Eingabe schließt das Popup (Bestätigen/Abbrechen-Tasten); close=false:
+    // die Eingabe wird nur ignoriert (Navigation, Jet-Wechsel, Ton)
+    const cl = (close) => {
+      if (!this.ui.changelogOpen) return false;
+      if (close) this.dismissChangelog();
+      return true;
+    };
     inp.onInteract = () => SoundFX.unlock();
     inp.onBomb = () => {
+      if (cl(true)) return;
       if (this.state === 'playing') this.useBomb();
       // Leertaste bestätigt wie Enter in den Overlay-Menüs
       else if (this.state === 'menu') this._menuConfirm();
@@ -133,12 +151,16 @@ class Game {
       else if (this.state === 'records') this._recordsConfirm();
     };
     inp.onPause = () => {
+      if (cl(true)) return;
       if (this.state === 'playing') this.pause();
       else if (this.state === 'paused') this.resume();
       else if (this.state === 'shop') this.closeShop();   // Esc schließt den Shop
       else if (this.state === 'records') this.closeRecords(); // Esc schließt die Bestenliste
     };
-    inp.onMute = () => this.toggleMute();
+    inp.onMute = () => {
+      if (cl(false)) return;
+      this.toggleMute();
+    };
     // 2P: P2 bommt mit Enter/NumpadEnter (im Run) bzw. B vom zweiten Pad —
     // input.js routet die Enter-Kante ueber isPlaying, ausserhalb des Runs
     // bleibt Enter "Bestaetigen" (onConfirm)
@@ -146,6 +168,7 @@ class Game {
       if (this.state === 'playing') this.useBomb2();
     };
     inp.onConfirm = () => {
+      if (cl(true)) return;
       if (this.state === 'menu') this._menuConfirm();
       else if (this.state === 'paused') this._pauseConfirm();
       else if (this.state === 'shop') this._shopConfirm();
@@ -156,10 +179,12 @@ class Game {
     // Jet-Wahl der markierte Menü-Punkt ist (per ↑/↓ anwählbar); die
     // animierte Vorschau aktualisiert sich automatisch
     inp.onMenuSide = (dir) => {
+      if (cl(false)) return;
       if (this.state === 'menu' && this.ui.isNavOn('jet-select')) this.cycleJet(dir);
     };
     // ↑/↓ verschieben die Auswahl in allen Overlay-Menüs
     inp.onMenuNav = (dir) => {
+      if (cl(false)) return;
       if (this.state === 'menu' || this.state === 'paused' || this.state === 'shop' || this.state === 'gameover' || this.state === 'records') {
         this.ui.navMove(dir);
       }
@@ -196,6 +221,51 @@ class Game {
 
   _recordsConfirm() {
     if (!this.ui.navActivate()) this.closeRecords();
+  }
+
+  /* ---------- Changelog-Popup ("Was ist neu?") ---------- */
+  // Laeuft einmal beim Start: vergleicht GAME_VERSION mit save.lastVersion
+  // (der beim letzten Schließen des Popups gemeldeten Version) und zeigt
+  // ein Fenster mit allen Aenderungen seitdem. Die Meldungen liegen in
+  // GAME_CHANGELOG (js/changelog.js, auto-generiert aus der Git-Historie,
+  // neueste zuerst). Erste Sitzung ohne gemerkte Version: nur die aktuellste.
+  _checkChangelog() {
+    const cl = (typeof GAME_CHANGELOG !== 'undefined' && Array.isArray(GAME_CHANGELOG)) ? GAME_CHANGELOG : [];
+    if (!cl.length) return;
+    const last = this.save.lastVersion || '';
+    if (last === GAME_VERSION) return;   // nichts Neues seit der letzten Sitzung
+    let entries;
+    if (!last) {
+      //Erster Start seit Einfuehrung des Popups: nur die aktuelle Version
+      entries = cl.filter((e) => e.v === GAME_VERSION);
+      if (!entries.length) entries = cl.slice(0, 1);
+    } else {
+      //Alle Versionen neuer als die zuletzt gemeldete (neueste zuerst);
+      //Vergleich stellweise als Ganzzahlen ('0.1.9' < '0.1.10')
+      const parts = (v) => String(v).split('.').map(Number);
+      const newer = (v) => {
+        const a = parts(v), b = parts(last);
+        for (let i = 0; i < Math.max(a.length, b.length); i++) {
+          const d = (a[i] || 0) - (b[i] || 0);
+          if (d) return d > 0;
+        }
+        return false;
+      };
+      entries = cl.filter((e) => newer(e.v));
+    }
+    if (!entries.length) return;   // z. B. älteres Spiel geoeffnet — nichts zu melden
+    this.ui.showChangelog(entries, last, !last);
+  }
+
+  // Popup geschlossen (Button, Enter/Leer, Esc oder Hintergrund-Klick):
+  // die aktuelle Version als "zuletzt gemeldet" merken — beim naechsten
+  // Start gibt es dann nur noch die Aenderungen ab hier zu sehen
+  dismissChangelog() {
+    this.ui.closeChangelog();
+    if (this.save.lastVersion !== GAME_VERSION) {
+      this.save.lastVersion = GAME_VERSION;
+      Storage.set(CONFIG.SAVE_KEY, this.save);
+    }
   }
 
   /* ---------- Zustandswechsel ---------- */

@@ -142,6 +142,10 @@ class UI {
       jetName: document.getElementById('jet-name'),
       jetDesc: document.getElementById('jet-desc'),
       jetSelect: document.getElementById('jet-select'),
+      clScreen: document.getElementById('screen-changelog'),
+      clTitle: document.getElementById('changelog-title'),
+      clSub: document.getElementById('changelog-sub'),
+      clList: document.getElementById('changelog-list'),
     };
 
     // Animierte Jet-Vorschau im Hauptmenü
@@ -167,6 +171,12 @@ class UI {
     // Top 10) — bestimmt, ob die Namens-Zeile angeboten wird und auf
     // welchen Eintrag der Name angewendet wird
     this._goRank = 0;
+
+    // "Was ist neu?"-Popup (js/changelog.js): modal ueber dem Hauptmenü.
+    // Solange es offen ist, blockiert es die Spielsteuerung (game.js
+    // _bindInput); geschlossen wird per Button, Enter/Leer, Esc oder
+    // Klick auf den Hintergrund
+    this.changelogOpen = false;
 
     this._bindButtons();
 
@@ -227,6 +237,14 @@ class UI {
     on('btn-comms-pause', () => g.toggleComms());
     on('jet-prev', () => g.cycleJet(-1), true);
     on('jet-next', () => g.cycleJet(1), true);
+    on('btn-changelog-close', () => g.dismissChangelog());
+    // Klick auf den Hintergrund ausserhalb des Panels schließt das
+    // Changelog-Popup — im Panel scrollen schließt nicht versehentlich
+    if (this.el.clScreen) {
+      this.el.clScreen.addEventListener('click', (e) => {
+        if (e.target === this.el.clScreen) g.dismissChangelog();
+      });
+    }
   }
 
   /* ---------- Screens ---------- */
@@ -461,6 +479,60 @@ class UI {
         try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
       }
     }
+  }
+
+  /* ---------- Changelog-Popup ("Was ist neu?") ---------- */
+  // entries: neueste zuerst, { v, d, m } aus GAME_CHANGELOG
+  // (js/changelog.js, auto-generiert aus der Git-Historie); firstRun = es
+  // gibt noch keine gemerkte save.lastVersion (erster Start seit
+  // Einfuehrung des Popups) — dann wird nur die aktuelle Version gezeigt
+  // statt „seit Version X“
+  showChangelog(entries, sinceVersion, firstRun) {
+    const el = this.el;
+    if (!el.clScreen || !el.clList) return;
+    const top = entries.length ? entries[0].v : GAME_VERSION;
+    if (el.clTitle) el.clTitle.textContent = firstRun ? 'WAS IST NEU' : 'NEUE ÄNDERUNGEN';
+    if (el.clSub) {
+      el.clSub.textContent = firstRun
+        ? 'Version ' + top + ' — die neuesten Änderungen'
+        : 'Seit Version ' + sinceVersion + ' bis ' + top;
+    }
+    el.clList.innerHTML = '';
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const row = document.createElement('div');
+      row.className = 'cl-row' + (i === 0 ? ' latest' : '');
+
+      // Zeile 1: Versions-Schild + Datum
+      const head = document.createElement('div');
+      head.className = 'cl-head';
+      const ver = document.createElement('span');
+      ver.className = 'cl-ver';
+      ver.textContent = 'v' + e.v;
+      head.appendChild(ver);
+      if (e.d) {
+        const date = document.createElement('span');
+        date.className = 'cl-date';
+        date.textContent = e.d;
+        head.appendChild(date);
+      }
+
+      // Zeile 2: die Commit-Meldung
+      const msg = document.createElement('div');
+      msg.className = 'cl-msg';
+      msg.textContent = e.m || '';
+
+      row.appendChild(head);
+      row.appendChild(msg);
+      el.clList.appendChild(row);
+    }
+    this.changelogOpen = true;
+    el.clScreen.classList.remove('hidden');
+  }
+
+  closeChangelog() {
+    this.changelogOpen = false;
+    if (this.el.clScreen) this.el.clScreen.classList.add('hidden');
   }
 
   /* ---------- Shop ---------- */

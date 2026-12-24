@@ -539,6 +539,44 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
   color: var(--muted);
 }
 
+/* ---------- Changelog-Popup ("Was ist neu?" beim Start) ---------- */
+.panel.changelog { max-width: 400px; }
+.changelog-sub {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+.changelog-list {
+  text-align: left;
+  margin-bottom: 14px;
+  max-height: 300px;          /* bei vielen Einträgen scrollt die Liste */
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.cl-row {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+.cl-row.latest { border-color: rgba(53, 224, 255, 0.35); }
+.cl-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.cl-ver {
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.cl-date { color: var(--muted); font-size: 11px; }
+.cl-msg { color: var(--text); font-size: 12px; line-height: 1.45; }
+
 /* ---------- Responsive / kleine Höhen ---------- */
 @media (max-height: 720px) {
   .panel { padding: 18px 16px; }
@@ -548,6 +586,7 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
   .ctrl { padding: 3px 2px; font-size: 12px; }
   .jet-select { margin: 8px 0 4px; }
   .records-list { max-height: 220px; }
+  .changelog-list { max-height: 200px; }
   /* Hinweis: .jet-arrow bewusst ohne feste Höhe (align-self: stretch) —
      die Vorschau ist per JS fix 210×140, das Panel scrollt bei kleiner Höhe */
 }
