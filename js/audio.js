@@ -1384,20 +1384,27 @@ class Sound {
     } catch (e) {}
   }
 
-  bossLaserCharge() { // Boss-Laser (Tier 2+) lädt auf: dunkler Aufwärtssweep + Röhren-Rauschen
+  // Boss-Laser lädt auf (Ladezeit 1,2 s): Aufwärtssweep, dessen Spitze
+  // exakt beim Schuss-Impact der Feuer-Stufe sitzt
+  bossLaserCharge() {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
-    this._tone({ type: 'sawtooth', freq: 85, slideTo: 780, dur: 0.85, gain: 0.12 });
-    this._tone({ type: 'square', freq: 43, slideTo: 180, dur: 0.85, gain: 0.06 });
-    this._noise({ filterType: 'highpass', filterFreq: 600, filterTo: 2800, dur: 0.85, gain: 0.045 });
+    this._tone({ type: 'sawtooth', freq: 85, slideTo: 820, dur: 1.15, gain: 0.14 });
+    this._tone({ type: 'square', freq: 43, slideTo: 190, dur: 1.15, gain: 0.07 });
+    this._noise({ filterType: 'highpass', filterFreq: 600, filterTo: 3200, dur: 1.15, gain: 0.06 });
   }
 
-  bossLaserFire() {   // Boss-Laser feuert: harter Abwärts-Schrei + Sub-Bass
+  // Boss-Laser feuert: harter Abwärts-Schrei + Sub-Bass, dazu ein laufender
+  // Strahl-Hum, der mit dem Balken (Streifdauer 2,2 s) ausklingt
+  bossLaserFire() {
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
     this._tone({ type: 'sawtooth', freq: 340, slideTo: 120, dur: 0.42, gain: 0.15 });
     this._tone({ type: 'sine', freq: 72, slideTo: 36, dur: 0.5, gain: 0.2 });
     this._noise({ filterFreq: 3200, filterTo: 600, dur: 0.36, gain: 0.11 });
+    // Strahl-Energie: dumpfer Lauf-Sweep, klingt mit dem Balken aus
+    this._tone({ type: 'sawtooth', freq: 95, slideTo: 70, dur: 2.0, gain: 0.06, attack: 0.12 });
+    this._noise({ filterType: 'bandpass', filterFreq: 1400, filterTo: 500, dur: 2.0, gain: 0.05 });
   }
 
   rocketLaunch() {    // Raketen-Salve (Boss ab Tier 3): aggressiver Zünd-Brüller

@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.117", d: "2026-12-24", m: "Boss-Laser-Sounds: Lade-Sweep deckt volle Ladezeit ab, Strahl-Hum beim Feuer, Pegel erhoebt" },
   { v: "0.1.116", d: "2026-12-24", m: "Cache-Busting: HTML-Verweise bekommen automatisch ?v=Version" },
   { v: "0.1.115", d: "2026-12-24", m: "Dimensionen: Nach jedem Bosssieg zieht der Himmel in eine neue Stimmung" },
   { v: "0.1.114", d: "2026-12-24", m: "Was ist neu?: Changelog-Popup beim Spielstart, auto-generiert aus der Git-Historie" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.16", d: "2026-12-16", m: "Nur Menue-Button-Symbole bleiben raus - Rest wieder hergestellt" },
   { v: "0.1.15", d: "2026-12-16", m: "Alle Menu-Symbole entfernt - reine Text-Buttons" },
   { v: "0.1.14", d: "2026-12-16", m: "Hoertest beim Ansage-Einschalten: nur noch Stimme, leiser" },
-  { v: "0.1.13", d: "2026-12-16", m: "Ansage-Button vereinfacht: nur noch AN oder AUS" },
 ];
