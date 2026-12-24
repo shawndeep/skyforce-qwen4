@@ -12,8 +12,7 @@
      Stimmung (6 Presets, zyklisch); der Palette-Wechsel versteckt
      sich im Dip-to-Black des Boss-Übergangs. Pro Dimension ein
      Signatur-Motiv (Glut, Plankton, Schlieren, Aurora, Void)
-   - Asteroid-Silhouetten (langsame Drift), gelegentlicher Komet,
-     atmende Nebel-Blobs
+   - Gelegentlicher Komet, atmende Nebel-Blobs
    - Sternschnuppen (auch im schwarzen Boss-Moment) + Star-Warp
      beim Erscheinen des Bosses + Vignette + Gefahren-Puls bei
      1 Leben (zuletzt gezeichnet)
@@ -131,11 +130,9 @@ class Background {
     // Signatur-Motiv pro Dimension (Glut, Plankton, Aurora, ...)
     this.sig = null;
     this.sigOld = null;           // ausgeblendetes vorheriges Motiv
-    // Gelegentlicher Komet mit langem Schweif + Asteroid-Silhouetten
+    // Gelegentlicher Komet mit langem Schweif
     this.comet = null;
     this.cometT = rand(20, 40);   // erste Komet kommt zügig
-    this.rocks = [];
-    this._rockSpr = [];
     this._spriteCache = new Map();   // Farbe → vorgerenderter Blob-Sprite
     // Planeten-Flyby: alle ~3–5 Wellen zieht ein vorgerenderter Planet
     // weit hinten über den Himmel (Zündung über den Wellenzähler,
@@ -191,8 +188,7 @@ class Background {
       });
     }
     this._initDust();
-    // Asteroid-Silhouetten + Signatur-Motiv der Start-Dimension
-    this._initRocks();
+    // Signatur-Motiv der Start-Dimension
     this.sig = this._sigMake(DIMENSIONS[0].sig);
   }
 
@@ -508,18 +504,6 @@ class Background {
     this.gridOffset = (this.gridOffset + 60 * mul * dt) % 40;
     this.dustOff = (this.dustOff + 11 * mul * dt) % this.H;
 
-    // Asteroid-Silhouetten: sehr langsame Drift + Rotation; Wrap an
-    // allen Rändern, damit nichts sichtbar poppt
-    for (const r of this.rocks) {
-      r.x += r.vx * mul * dt;
-      r.y += r.vy * mul * dt;
-      r.rot += r.vr * dt * mul;
-      const m = 60 * r.s + 20;
-      if (r.y - m > this.H) { r.y = -m; r.x = rand(0, this.W); }
-      if (r.x < -m) r.x = this.W + m;
-      else if (r.x > this.W + m) r.x = -m;
-    }
-
     // Planeten-Flyby: über die Wellenzähler gezündet (4. Argument aus
     // game.js) — alle ~3–5 Wellen zieht einer über den weitesten
     // Hintergrund. Fällt die Welle (Run-Neustart), wird der Zähler frisch
@@ -615,22 +599,6 @@ class Background {
       ctx.save();
       ctx.globalAlpha = pl.alpha * skyFade;
       ctx.drawImage(pl.sprite, pl.x - pl.half, pl.y - pl.half);
-      ctx.restore();
-    }
-
-    // Asteroid-Silhouetten: weit hinten driftendes Gestein — derselbe
-    // Sichtbarkeits-Kanal wie der Planet (im Dip erloschen)
-    if (this.rocks.length && skyFade > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = 0.55 * skyFade;
-      for (const r of this.rocks) {
-        ctx.save();
-        ctx.translate(r.x, r.y);
-        ctx.rotate(r.rot);
-        ctx.scale(r.s, r.s);
-        ctx.drawImage(r.spr, -48, -48);
-        ctx.restore();
-      }
       ctx.restore();
     }
 
@@ -850,58 +818,6 @@ class Background {
       ctx.fillRect(sh.x - 1, sh.y - 1, 2, 2);   // helle Spitze
     }
     ctx.restore();
-  }
-
-  // ── Asteroid-Silhouetten ────────────────────────────────────────────
-  // 4 Varianten eckiger Felsen-Silhouetten, einmalig in kleine Canvas
-  // vorgerendert — sehr dunkel, ohne Licht, nur Kontur gegen den Himmel.
-  // Driftet extrem langsam (inkl. Rotation) über den Himmel und läuft
-  // am Rand wieder ein: ferner Parallax-Hintergrund, nie Spiel-Behinderung.
-  _initRocks() {
-    this._rockSpr = [];
-    for (let v = 0; v < 4; v++) {
-      const S = 96;
-      const c = document.createElement('canvas');
-      c.width = c.height = S;
-      const g = c.getContext('2d');
-      g.translate(S / 2, S / 2);
-      // Kontur: 8–11 Ecken mit zufälligen Radien — bruchstückhaft
-      const n = randInt(8, 11);
-      const pts = [];
-      for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2 + rand(-0.14, 0.14);
-        const rr = rand(20, 34);
-        pts.push([Math.cos(ang) * rr, Math.sin(ang) * rr * rand(0.82, 1.12)]);
-      }
-      g.beginPath();
-      g.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
-      g.closePath();
-      g.fillStyle = 'rgba(13,16,27,0.92)';
-      g.fill();
-      // eine hellere Facette für eine Andeutung von Volumen
-      g.beginPath();
-      g.moveTo(pts[0][0], pts[0][1]);
-      g.lineTo(pts[1][0], pts[1][1]);
-      g.lineTo(0, 0);
-      g.closePath();
-      g.fillStyle = 'rgba(40,46,66,0.5)';
-      g.fill();
-      this._rockSpr.push(c);
-    }
-    this.rocks = [];
-    for (let i = 0; i < 5; i++) {
-      this.rocks.push({
-        spr: this._rockSpr[i % 4],
-        x: rand(0, this.W),
-        y: rand(0, this.H),
-        s: rand(0.55, 1.5),
-        vx: rand(-6, 6),
-        vy: rand(4, 12),
-        rot: rand(0, Math.PI * 2),
-        vr: rand(-0.12, 0.12),
-      });
-    }
   }
 
   // ── Signatur-Motive der Dimensionen ─────────────────────────────────

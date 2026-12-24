@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.124", d: "2026-12-24", m: "Hintergrund: Asteroid-Silhouetten entfernt — keine dunklen Flecken mehr" },
   { v: "0.1.123", d: "2026-12-24", m: "Hintergrund: Bokeh-Staub entfernt — keine Flecken-Kreise mehr" },
   { v: "0.1.122", d: "2026-12-24", m: "Musik: Boss-Kampf-Musik um Donnerbreak (Drum'n'Bass) und Brandbeschleuniger (Big Beat) erweitert, Wirbelsturm deaktiviert" },
   { v: "0.1.121", d: "2026-12-24", m: "Weiße Kennung „AWA\" quer über den Rumpf des Nachtschatten" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.24", d: "2026-12-16", m: "Wildkatze als 5. Variante in Jet-Galerie; Datei in jet-varianten.html umbenannt" },
   { v: "0.1.23", d: "2026-12-16", m: "Seitentitel und Tagline aktualisiert" },
   { v: "0.1.22", d: "2026-12-16", m: "Boss-Grafik neu: Stealth-Drohne 'Schattensplitter' mit 4 Rauch-Duesen" },
-  { v: "0.1.21", d: "2026-12-16", m: "Bewegen-Hinweis gekuerzt: 'Pfeiltasten / WASD'" },
 ];
