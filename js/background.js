@@ -18,11 +18,11 @@
      (gespiegelte Kachel-Drift)
    ============================================================ */
 
-// Star-Warp (Boss-Erscheinen): Rampe rein, ausgedehnter Halt, Rampe
-// raus — dann sind die Sterne wieder "normal". WARP_TOTAL ~1,62 s:
-// der Stauchungsmoment hält über eine Sekunde.
+// Star-Warp (Boss-Erscheinen und -Sieg): Rampe rein, ausgedehnter
+// Halt, Rampe raus — dann sind die Sterne wieder "normal".
+// WARP_TOTAL = 2,00 s: der Stauchungsmoment hält gut anderthalb Sekunden.
 const WARP_ATK = 0.20;    // s — Einblenden der Stauchung
-const WARP_HOLD = 1.22;   // s — volle Stauchung halten
+const WARP_HOLD = 1.60;   // s — volle Stauchung halten
 const WARP_REL = 0.20;    // s — Ausblenden ("Zurückschnappen")
 const WARP_TOTAL = WARP_ATK + WARP_HOLD + WARP_REL;
 
@@ -315,14 +315,15 @@ class Background {
 
   // Boss-Himmel an/aus: nur das Ziel setzen — update() lässt p dann linear
   // laufen (Einblendung ~4,5 s mit Dip-to-Black, Ausblendung ~3,2 s).
-  // Die Flanke 0 -> 1 zündet zusätzlich den Star-Warp: Beim Erscheinen
-  // des Bosses spannen sich die Sterne für ~0,6 s zu kurzen Linien
-  // (nähere Sterne stärker), werden leicht heller — und schnappen
-  // danach zurück.
+  // Jede Ziel-Flanke zündet den Star-Warp: beim Erscheinen des Bosses
+  // (0 -> 1) und beim Rückweg nach dem Bosssieg (1 -> 0) spannen sich
+  // die Sterne für ~2 s zu kurzen Linien (nähere Sterne stärker),
+  // werden leicht heller — und schnappen danach zurück.
   setBossSky(on) {
     const was = this.bossSky.target;
-    this.bossSky.target = on ? 1 : 0;
-    if (on && was === 0) this.warpT = WARP_TOTAL;
+    const now = on ? 1 : 0;
+    this.bossSky.target = now;
+    if (now !== was) this.warpT = WARP_TOTAL;
   }
 
   _makeBlob(color) {
@@ -348,9 +349,9 @@ class Background {
     this.dangerTarget = danger ? 1 : 0;
     this.danger += (this.dangerTarget - this.danger) * Math.min(1, dt * 3);
 
-    // Star-Warp-Hüllkurve (Zündung in setBossSky): 0 = aus, 1 = volle
-    // Stauchung. Einblenden (smoothstep), ~1,2 s halten, ausblenden —
-    // das "Zurückschnappen" ist dabei gewollt abrupt.
+    // Star-Warp-Hüllkurve (Zündung in setBossSky, beide Flanken):
+    // 0 = aus, 1 = volle Stauchung. Einblenden (smoothstep), ~1,6 s
+    // halten, ausblenden — das "Zurückschnappen" ist gewollt abrupt.
     if (this.warpT > 0) this.warpT = Math.max(0, this.warpT - dt);
     let warp = 0;
     if (this.warpT > 0) {
