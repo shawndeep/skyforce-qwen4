@@ -69,6 +69,8 @@ Vier eigenständige Anschauungs-Seiten (online verlinkt oder lokal per Doppelkli
 
 Die Versionsnummer steht in `js/version.js` (einzige Quelle der Wahrheit, wird vor allen anderen Skripten geladen) und wird **bei jedem Commit automatisch hochgezählt**: Ein Git-Pre-Commit-Hook erhöht die Patch-Stelle (`0.1.5 → 0.1.6`) und packt die geänderte Datei in denselben Commit.
 
+Derselbe Hook betreibt auch das **Cache-Busting**: Alle lokalen `js/`-, `css/`- und `assets/`-Verweise in den HTML-Seiten bekommen automatisch `?v=<Neue Version>` angehängt (vorhandene `?v=…` werden ersetzt). Dadurch hat jede Version neue URLs — der Browser-Cache von GitHub Pages (`max-age=600`) kann nach einem Deploy nie wieder alte Skripte ausliefern; ein manuelles Hard-Refresh entfällt.
+
 Die Änderungshistorie liegt auto-generiert in `js/changelog.js`: Ein Git-Post-Commit-Hook (`.githooks/gen-changelog.mjs`) baut sie aus der Git-Historie (Commit-Meldung pro Version, neueste zuerst) und amended sie per `--no-verify` in denselben Commit hinein. Beim Start vergleicht das Spiel `save.lastVersion` mit der aktuellen Version und zeigt ein Popup mit allen neueren Einträgen.
 
 ## Entwicklung

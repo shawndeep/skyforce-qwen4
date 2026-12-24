@@ -1,8 +1,14 @@
 #!/bin/sh
 # --------------------------------------------------------------------
-# Pre-Commit-Hook: zaehlt die Patch-Nummer in js/version.js
-# automatisch hoch (z. B. 0.1.5 -> 0.1.6) und staged die Datei
-# mit in den Commit.
+# Pre-Commit-Hook:
+#  1. zaehlt die Patch-Nummer in js/version.js automatisch hoch
+#     (z. B. 0.1.5 -> 0.1.6) und staged die Datei mit in den Commit.
+#  2. Cache-Busting: haengt hinter alle lokalen js/-/css/-/assets-
+#     Verweise in den HTML-Seiten ein ?v=<NEUE VERSION> (ein
+#     vorhandenes ?v=... wird ersetzt) und staged die Seiten mit.
+#     Jede neue Version => neue URLs => der Browser-Cache von
+#     GitHub Pages (max-age=600) kann nie wieder alte Skripte
+#     ausliefern.
 #
 # Einmalig pro Clone aktivieren:  git config core.hooksPath .githooks
 # Umgehen:                        git commit --no-verify
@@ -39,3 +45,21 @@ fi
 
 git add -- "$FILE"
 echo "pre-commit: Version hochgezaehlt  $VER -> $NEW"
+
+# ------------------------------------------------------------
+# Cache-Busting: lokale Skript-/Stylesheet-Verweise in allen
+# HTML-Seiten mit ?v=<NEUE VERSION> versehen. Die Sequenz
+# (src|href)="(pfad)" wird zu (src|href)="(pfad)?v=$NEW";
+# ein vorhandener Anhang (?v=..., ?x=...) wird ersetzt, nie
+# doppelt angehaengt. Nur js/, css/ und assets/ werden
+# beruehrt — externe URLs (https://...) bleiben unangetastet.
+# ------------------------------------------------------------
+for f in ./*.html; do
+  [ -f "$f" ] || continue
+  if ! sed -i -E "s#(src|href)=\"((js|css|assets)/[A-Za-z0-9_./-]+)(\?[^\"[:space:]]*)?\"#\1=\"\2?v=$NEW\"#g" "$f"; then
+    echo "pre-commit: FEHLER beim Cache-Busting-Stempeln von $f"
+    exit 1
+  fi
+  git add -- "$f"
+done
+echo "pre-commit: HTML-Verweise mit ?v=$NEW gestempelt"
