@@ -1,3 +1,5 @@
+![Sky Force Logo](assets/logo-500.png)
+
 # Sky Force — Browser Remake
 
 Ein vertikal scrollender Shoot-'em-up (Sky-Force-Klon) in purem Vanilla-JavaScript + HTML5 Canvas. Kein Build, keine Abhängigkeiten — Grafik und Sound werden vollständig prozedural zur Laufzeit generiert. Einzige Ausnahme: das Boss-Nebel-Bild (`assets/boss-nebula.webp`, [NASA Roman-Weltraumteleskop](https://science.nasa.gov/mission/roman-space-telescope/first-images/)).

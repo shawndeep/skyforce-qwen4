@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.128", d: "2026-12-25", m: "Neues Logo uebernommen und als Favicon, OG Bild und README Anzeige eingebunden" },
   { v: "0.1.127", d: "2026-12-25", m: "Logo ueberarbeitet: groesser und flaechenfuellender, deutlich mehr Abstand zwischen Jet und Schrift" },
   { v: "0.1.126", d: "2026-12-25", m: "Logo erstellt: Original-WebP und passgenaue 500x500-PNG-Version in assets/" },
   { v: "0.1.125", d: "2026-12-24", m: "Hintergrund: Seltenes Enterprise-Flyby — prozedural, vier Varianten im Wechsel" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.28", d: "2026-12-16", m: "README: Verweise auf Jet- und Gegner-Galerie ergaenzt" },
   { v: "0.1.27", d: "2026-12-16", m: "Gegner- und Boss-Galerie mit Beschreibungen hinzugefuegt" },
   { v: "0.1.26", d: "2026-12-16", m: "Wildkatze-Beschreibung in der Galerie gekuerzt" },
-  { v: "0.1.25", d: "2026-12-16", m: "Wildkatze an erste Position in der Jet-Galerie (A), Falke rueckt auf B" },
 ];
