@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.126", d: "2026-12-25", m: "Logo erstellt: Original-WebP und passgenaue 500x500-PNG-Version in assets/" },
   { v: "0.1.125", d: "2026-12-24", m: "Hintergrund: Seltenes Enterprise-Flyby — prozedural, vier Varianten im Wechsel" },
   { v: "0.1.124", d: "2026-12-24", m: "Hintergrund: Asteroid-Silhouetten entfernt — keine dunklen Flecken mehr" },
   { v: "0.1.123", d: "2026-12-24", m: "Hintergrund: Bokeh-Staub entfernt — keine Flecken-Kreise mehr" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.26", d: "2026-12-16", m: "Wildkatze-Beschreibung in der Galerie gekuerzt" },
   { v: "0.1.25", d: "2026-12-16", m: "Wildkatze an erste Position in der Jet-Galerie (A), Falke rueckt auf B" },
   { v: "0.1.24", d: "2026-12-16", m: "Wildkatze als 5. Variante in Jet-Galerie; Datei in jet-varianten.html umbenannt" },
-  { v: "0.1.23", d: "2026-12-16", m: "Seitentitel und Tagline aktualisiert" },
 ];
