@@ -225,36 +225,17 @@ class Game {
 
   /* ---------- Changelog-Popup ("Was ist neu?") ---------- */
   // Laeuft einmal beim Start: vergleicht GAME_VERSION mit save.lastVersion
-  // (der beim letzten Schließen des Popups gemeldeten Version) und zeigt
-  // ein Fenster mit allen Aenderungen seitdem. Die Meldungen liegen in
-  // GAME_CHANGELOG (js/changelog.js, auto-generiert aus der Git-Historie,
-  // neueste zuerst). Erste Sitzung ohne gemerkte Version: nur die aktuellste.
+  // (der beim letzten Schließen des Popups gemeldeten Version). Gezeigt wird
+  // nur die letzte Aenderung — der neueste Eintrag von GAME_CHANGELOG
+  // (js/changelog.js, auto-generiert aus der Git-Historie, neueste zuerst),
+  // nicht die komplette Liste aller Versionen seit der letzten Sitzung.
   _checkChangelog() {
     const cl = (typeof GAME_CHANGELOG !== 'undefined' && Array.isArray(GAME_CHANGELOG)) ? GAME_CHANGELOG : [];
     if (!cl.length) return;
     const last = this.save.lastVersion || '';
     if (last === GAME_VERSION) return;   // nichts Neues seit der letzten Sitzung
-    let entries;
-    if (!last) {
-      //Erster Start seit Einfuehrung des Popups: nur die aktuelle Version
-      entries = cl.filter((e) => e.v === GAME_VERSION);
-      if (!entries.length) entries = cl.slice(0, 1);
-    } else {
-      //Alle Versionen neuer als die zuletzt gemeldete (neueste zuerst);
-      //Vergleich stellweise als Ganzzahlen ('0.1.9' < '0.1.10')
-      const parts = (v) => String(v).split('.').map(Number);
-      const newer = (v) => {
-        const a = parts(v), b = parts(last);
-        for (let i = 0; i < Math.max(a.length, b.length); i++) {
-          const d = (a[i] || 0) - (b[i] || 0);
-          if (d) return d > 0;
-        }
-        return false;
-      };
-      entries = cl.filter((e) => newer(e.v));
-    }
-    if (!entries.length) return;   // z. B. älteres Spiel geoeffnet — nichts zu melden
-    this.ui.showChangelog(entries, last, !last);
+    // Nur die letzte Aenderung anzeigen: der neueste Eintrag (neueste zuerst)
+    this.ui.showChangelog(cl.slice(0, 1), last, true);
   }
 
   // Popup geschlossen (Button, Enter/Leer, Esc oder Hintergrund-Klick):

@@ -483,10 +483,9 @@ class UI {
 
   /* ---------- Changelog-Popup ("Was ist neu?") ---------- */
   // entries: neueste zuerst, { v, d, m } aus GAME_CHANGELOG
-  // (js/changelog.js, auto-generiert aus der Git-Historie); firstRun = es
-  // gibt noch keine gemerkte save.lastVersion (erster Start seit
-  // Einfuehrung des Popups) — dann wird nur die aktuelle Version gezeigt
-  // statt „seit Version X“
+  // (js/changelog.js, auto-generiert aus der Git-Historie); firstRun = true
+  // heißt: nur die letzte Aenderung zeigen (Titel „WAS IST NEU") statt
+  // „seit Version X" — game.js uebergibt bewusst nur den neuesten Eintrag
   showChangelog(entries, sinceVersion, firstRun) {
     const el = this.el;
     if (!el.clScreen || !el.clList) return;
