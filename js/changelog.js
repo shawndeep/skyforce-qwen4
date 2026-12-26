@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.140", d: "2026-12-27", m: "Bombe folgt jetzt der Slot-Logik von Laser und Schild" },
   { v: "0.1.139", d: "2026-12-27", m: "Seiten HUD als runde Touch Knoepfe mit Pause Knopf ueber der Bombe und groesserem Abstand" },
   { v: "0.1.138", d: "2026-12-26", m: "Audio: Tieferes dunkleres und deutlich hoerbares Schild-Summen, SFX-Panel in der Audio-Testseite fuer alle Spiel-Effekte, audio.js ohne Config-Abhaengigkeit" },
   { v: "0.1.137", d: "2026-12-26", m: "Changelog-Popup: Logo auf volle Panelbreite (gleich breit wie die Changelog-Boxen; max. 150px Hoehe bei kleinen Bildschirmen)" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.40", d: "2026-12-17", m: "Testseite sprachansagen-test.html: alle Kommando-Funk-Ansagen per Button testbar" },
   { v: "0.1.39", d: "2026-12-17", m: "Boss-Schild balanciert nach Waffenstufe: niedrige Stufen kuerzer, ab Raketen-Stufe 5 laenger und dichter" },
   { v: "0.1.38", d: "2026-12-17", m: "Bomben-Cap auf maximal 5 Bomben begrenzt" },
-  { v: "0.1.37", d: "2026-12-17", m: "Volle Bomben-Leiste: Bomben-Pickup zündet direkt beim Überfliegen" },
 ];

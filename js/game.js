@@ -770,12 +770,6 @@ class Game {
         this.banner('BOMBE GEZÜNDET', '', 0.9);
       } else {
         p.bombs++;
-        if (p.bombs >= p.bombCap) {
-          // Vollladung: Auto-Zündung — der gesamte Bombenspeicher geht ab
-          p.bombs = 0;
-          this._bombBlast(p);
-          this.banner('BOMBEN-VOLLLAST', 'Auto-Zündung bei ' + p.bombCap + '/' + p.bombCap + ' — der ganze Speicher geht ab', 1.2);
-        }
       }
     } else if (pk.type === 'wingman') {
       this._spawnWingman(p);
