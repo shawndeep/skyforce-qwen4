@@ -541,6 +541,15 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 
 /* ---------- Changelog-Popup ("Was ist neu?" beim Start) ---------- */
 .panel.changelog { max-width: 400px; }
+/* Logo ueber dem Titel — quadratisch, mit dezentem Schein im Akzentton */
+.cl-logo {
+  display: block;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 2px 10px rgba(53, 224, 255, 0.25));
+}
 .changelog-sub {
   color: var(--muted);
   font-size: 12px;
@@ -587,6 +596,7 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
   .jet-select { margin: 8px 0 4px; }
   .records-list { max-height: 220px; }
   .changelog-list { max-height: 200px; }
+  .cl-logo { width: 64px; height: 64px; margin-bottom: 8px; }
   /* Hinweis: .jet-arrow bewusst ohne feste Höhe (align-self: stretch) —
      die Vorschau ist per JS fix 210×140, das Panel scrollt bei kleiner Höhe */
 }

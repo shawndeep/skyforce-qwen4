@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.135", d: "2026-12-26", m: "Changelog-Popup: Spiellogo ueber dem Titel (assets/logo-500.png, 84px, dezentener Schein; 64px bei kleinen Höhen)" },
   { v: "0.1.134", d: "2026-12-26", m: "Seiten HUD unten mit groesserem Zeilenabstand und Touch Aktivierung fuer Bombe Laser Schild" },
   { v: "0.1.133", d: "2026-12-26", m: "Hintergrund: Planeten ziehen in Scrollrichtung abwärts, Enterprise seltener und kleiner" },
   { v: "0.1.132", d: "2026-12-26", m: "Manuelle Laser und Schild Slots mit neuen Tasten Gamepad Belegung und J3 Icon" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.35", d: "2026-12-17", m: "Boss-Schild-Pause auf 1,5-2,5s verkuerzt (Aktivierung bleibt 4,5-5,5s)" },
   { v: "0.1.34", d: "2026-12-16", m: "Boss-Schild-Timings angepasst: alle 2,5-3,5s aktiv fuer 4,5-5,5s" },
   { v: "0.1.33", d: "2026-12-16", m: "Boss-Schild (nur Raketen treffen) und viel+dichter Rauch ab 50 percent Huelle der zum Stehen kommt" },
-  { v: "0.1.32", d: "2026-12-16", m: "Boss-Rauch quillt jetzt rundum aus den Duessen statt nur aufzusteigen" },
 ];
