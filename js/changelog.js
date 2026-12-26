@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.130", d: "2026-12-26", m: "Sammel Pickup Slots fuer Bomben Laser und Schild mit Auto Aktivierung" },
   { v: "0.1.129", d: "2026-12-25", m: "Changelog Popup zeigt nur noch die letzte Aenderung" },
   { v: "0.1.128", d: "2026-12-25", m: "Neues Logo uebernommen und als Favicon, OG Bild und README Anzeige eingebunden" },
   { v: "0.1.127", d: "2026-12-25", m: "Logo ueberarbeitet: groesser und flaechenfuellender, deutlich mehr Abstand zwischen Jet und Schrift" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.30", d: "2026-12-16", m: "README: Texte gekuerzt und Links vereinfacht" },
   { v: "0.1.29", d: "2026-12-16", m: "README: GitHub-Pages-Links ergaenzt" },
   { v: "0.1.28", d: "2026-12-16", m: "README: Verweise auf Jet- und Gegner-Galerie ergaenzt" },
-  { v: "0.1.27", d: "2026-12-16", m: "Gegner- und Boss-Galerie mit Beschreibungen hinzugefuegt" },
 ];

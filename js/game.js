@@ -656,19 +656,15 @@ class Game {
       this.pickups.push(new Pickup('wingman', x, y));
     }
     // Laser-Pickup: ebenfalls ein eigener, unabhängiger Wurf mit
-    // Seltenheit wie der Wingman — kein Drop, solange bei einem Piloten
-    // der Laser selbst aktiv ist oder als Pickup am Boden liegt
-    const laserBusy = ((this.player && this.player.laserT > 0) ||
-                       (this.player2 && this.player2.laserT > 0)) ||
-      this.pickups.some(pk => pk.type === 'laser' && !pk.dead);
+    // Seltenheit wie der Wingman — kein zweiter, solange einer als Pickup
+    // am Boden liegt; die Slots dürfen auch bei aktiver Wirkung nachladen
+    const laserBusy = this.pickups.some(pk => pk.type === 'laser' && !pk.dead);
     if (!laserBusy && chance(CONFIG.LASER_CHANCE)) {
       this.pickups.push(new Pickup('laser', x, y));
     }
     // Türkises Schild: ebenfalls ein eigener Wurf — kein zweiter, solange
-    // der Schild bei einem Piloten aktiv oder als Pickup am Boden liegt
-    const shieldBusy = ((this.player && this.player.shieldT > 0) ||
-                        (this.player2 && this.player2.shieldT > 0)) ||
-      this.pickups.some(pk => pk.type === 'shield' && !pk.dead);
+    // einer als Pickup am Boden liegt; die Slots dürfen nachladen
+    const shieldBusy = this.pickups.some(pk => pk.type === 'shield' && !pk.dead);
     if (!shieldBusy && chance(CONFIG.SHIELD_CHANCE)) {
       this.pickups.push(new Pickup('shield', x, y));
     }
@@ -696,18 +692,34 @@ class Game {
       p.hp = clamp(p.hp + 4, 0, p.maxHp);
     } else if (pk.type === 'bomb') {
       if (p.bombs >= p.bombCap) {
-        // Bomben-Leiste voll: die Bombe zündet direkt beim Überfliegen
+        // Slots schon voll: diese Bombe zündet direkt beim Überfliegen
         this._bombBlast(p);
         this.banner('BOMBE GEZÜNDET', '', 0.9);
       } else {
         p.bombs++;
+        if (p.bombs >= p.bombCap) {
+          // Vollladung: Auto-Zündung — der gesamte Bombenspeicher geht ab
+          p.bombs = 0;
+          this._bombBlast(p);
+          this.banner('BOMBEN-VOLLLAST', 'Auto-Zündung bei ' + p.bombCap + '/' + p.bombCap + ' — der ganze Speicher geht ab', 1.2);
+        }
       }
     } else if (pk.type === 'wingman') {
       this._spawnWingman(p);
     } else if (pk.type === 'laser') {
-      this._activateLaser(p);
+      // Slot gesammelt; bei PICKUP_SLOTS/3 feuert die Lasersäule sofort
+      p.laserSlots++;
+      if (p.laserSlots >= CONFIG.PICKUP_SLOTS) {
+        p.laserSlots = 0;
+        this._activateLaser(p);
+      }
     } else if (pk.type === 'shield') {
-      this._activateShield(p);
+      // Slot gesammelt; bei PICKUP_SLOTS/3 entsteht die Schutzblase sofort
+      p.shieldSlots++;
+      if (p.shieldSlots >= CONFIG.PICKUP_SLOTS) {
+        p.shieldSlots = 0;
+        this._activateShield(p);
+      }
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
   }
@@ -735,13 +747,14 @@ class Game {
     SoundFX.announce('wingman');
   }
 
-  // Laser-Pickup: für CONFIG.LASER_DURATION Sekunden feuert der Jet eine
-  // dicke Lasersäule aus der Bugspitze senkrecht nach oben (2P: pro Pilot)
+  // Vollladung (PICKUP_SLOTS Laser-Slots): für CONFIG.LASER_DURATION
+  // Sekunden feuert der Jet eine dicke Lasersäule aus der Bugspitze
+  // senkrecht nach oben (2P: pro Pilot)
   _activateLaser(p) {
     if (!p) return;
     p.laserT = CONFIG.LASER_DURATION;
     p.laserAcc = 0;
-    this.banner('LASER STRAHL', '5 Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
+    this.banner('LASER STRAHL', CONFIG.LASER_DURATION + ' Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
     SoundFX.laserOn();
     SoundFX.laserDroneOn(CONFIG.LASER_DURATION); // bedrohlicher Dauerton
     SoundFX.announce('laser');
@@ -875,12 +888,13 @@ class Game {
     ctx.restore();
   }
 
-  // Türkises Schild-Pickup: Schutzblase um den Jet (2P: pro Pilot)
+  // Vollladung (PICKUP_SLOTS Schild-Slots): türkise Schutzblase um den
+  // Jet (2P: pro Pilot)
   _activateShield(p) {
     if (!p) return;
     p.shieldT = CONFIG.SHIELD_DURATION;
     p.shieldHitT = 0;
-    this.banner('SCHUTZSCHILD', '5 Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
+    this.banner('SCHUTZSCHILD', CONFIG.SHIELD_DURATION + ' Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
     SoundFX.shieldOn();
     SoundFX.announce('shield');
   }
@@ -1339,13 +1353,6 @@ class Game {
       ctx.fillRect(190, 30, 88, 8);
       ctx.fillStyle = f2 > 0.5 ? '#49f7a1' : (f2 > 0.25 ? '#ffd23f' : '#ff5d5d');
       ctx.fillRect(190, 30, 88 * f2, 8);
-      // Bomben als kleine Punkte
-      for (let i = 0; i < p2.bombs; i++) {
-        ctx.fillStyle = '#ff9d5d';
-        ctx.beginPath();
-        ctx.arc(290 + i * 7, 34, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
     if (p) {
@@ -1374,20 +1381,20 @@ class Game {
         ctx.fill();
       }
 
-      // --- unten rechts: Waffe + Bomben ---
+      // --- unten rechts: Waffe ---
       ctx.textAlign = 'right';
       ctx.font = '700 12px "Courier New", monospace';
       ctx.fillStyle = '#9ff';
       ctx.fillText('WAFFE ' + p.weaponLevel + '/6', CONFIG.W - 16, by - 26);
-      // Bomben
-      for (let i = 0; i < p.bombs; i++) {
-        const bx = CONFIG.W - 24 - i * 16, byy = by + 2;
-        ctx.fillStyle = '#ff9d5d';
-        ctx.beginPath(); ctx.arc(bx, byy, 5.5, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffd9a0';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(bx + 2, byy - 5); ctx.lineTo(bx + 5, byy - 9); ctx.stroke();
-      }
+    }
+
+    // --- Seiten-HUD: Bomben / Laser / Schild als Slot-Anzeige ---
+    // 1P: links; 2P: je Pilot ein Streifen (P1 links, P2 rechts)
+    if (this.twoPlayer && this.player2) {
+      this._drawSideHud(ctx, this.player, 10, 'P1');
+      this._drawSideHud(ctx, this.player2, CONFIG.W - 68, 'P2');
+    } else {
+      this._drawSideHud(ctx, this.player, 10, '');
     }
 
     // --- Effekte-Timer (Schild / Laser / Wingman) ---
@@ -1420,6 +1427,92 @@ class Game {
       ctx.strokeRect(bx + 0.5, byy + 0.5, bw - 1, 8);
     }
 
+    ctx.restore();
+  }
+
+  // Seiten-HUD: Bomben / Laser / Schild als drei Symbolzeilen mit Slot-
+  // stand (n/3) am linken Bildschirmrand (1P) bzw. je Pilot links/rechts
+  // (2P). Belegte Slots leuchten farbig, eine aktive Wirkung pulsiert.
+  _drawSideHud(ctx, p, x, label) {
+    if (!p) return;
+    const w = 58, rowH = 38;
+    const h = rowH * 3 + (label ? 26 : 14);
+    const y0 = CONFIG.H / 2 - h / 2;
+    ctx.save();
+    if (p.dead) ctx.globalAlpha = 0.45;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x, y0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y0 + 0.5, w - 1, h - 1);
+    let ty = y0 + 7;
+    if (label) {
+      ctx.font = '700 10px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffd9a0';
+      ctx.fillText(label, x + w / 2, ty);
+      ty += 15;
+    }
+    const cap = CONFIG.PICKUP_SLOTS;
+    const rows = [
+      { n: p.bombs,       color: '#ff9d5d',           icon: 'bomb',   active: false },
+      { n: p.laserSlots,  color: CONFIG.LASER_COLOR,  icon: 'laser',  active: p.laserT > 0 },
+      { n: p.shieldSlots, color: CONFIG.SHIELD_COLOR, icon: 'shield', active: p.shieldT > 0 },
+    ];
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const cy = ty + rowH * i + rowH / 2;
+      const cx = x + 16;
+      // aktive Wirkung: pulsierender Glow hinter dem Symbol
+      if (r.active) {
+        const pulse = 0.5 + 0.5 * Math.sin(p.t * 7);
+        glowCircle(ctx, cx, cy, 13, r.color, 0.20 + 0.18 * pulse);
+      }
+      this._drawSideHudIcon(ctx, r.icon, cx, cy, r.color, r.n > 0);
+      ctx.font = '700 12px "Courier New", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = r.n > 0 ? r.color : 'rgba(255,255,255,0.35)';
+      ctx.fillText(r.n + '/' + cap, x + 30, cy + 1);
+    }
+    ctx.restore();
+  }
+
+  // kleine Symbole für das Seiten-HUD: Bombe (Kugel + Zündschnur),
+  // Laser (Säule mit Keil nach oben, wie die In-Game-Lasersäule),
+  // Schild (Wappenform)
+  _drawSideHudIcon(ctx, kind, cx, cy, color, filled) {
+    ctx.save();
+    ctx.globalAlpha *= (filled ? 1 : 0.35);
+    if (kind === 'bomb') {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(cx, cy + 1.5, 5.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ffd9a0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx + 3, cy - 3); ctx.lineTo(cx + 6, cy - 7); ctx.stroke();
+      if (filled) {
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath(); ctx.arc(cx + 6.5, cy - 7.5, 1.6, 0, TAU); ctx.fill();
+      }
+    } else if (kind === 'laser') {
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - 2, cy - 2, 4, 8.5);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 8.5); ctx.lineTo(cx + 5, cy - 1.5); ctx.lineTo(cx - 5, cy - 1.5);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 7.5);
+      ctx.lineTo(cx + 6.5, cy - 5);
+      ctx.lineTo(cx + 6.5, cy + 0.5);
+      ctx.quadraticCurveTo(cx + 6.5, cy + 5.5, cx, cy + 8);
+      ctx.quadraticCurveTo(cx - 6.5, cy + 5.5, cx - 6.5, cy + 0.5);
+      ctx.lineTo(cx - 6.5, cy - 5);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
     ctx.restore();
   }
 

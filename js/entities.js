@@ -210,6 +210,8 @@ class Player {
     this.laserAcc = 0;         // Laser-Schadens-Tick-Akkumulator
     this.shieldT = CONFIG.RESPAWN_INVULN;   // Start-Schild wie bisher (Respawn-Unverwundbarkeit)
     this.shieldHitT = 0;       // Schild-Treffer-Blitz (Optik)
+    this.laserSlots = 0;       // eingesammelte Laser-Slots — Auto-Aktivierung bei PICKUP_SLOTS
+    this.shieldSlots = 0;      // eingesammelte Schild-Slots — dito
     this.criticalSpoken = false; // Funkspruch „Schild kritisch" pro Durchfall nur einmal
     this.applyUpgrades(true);
     this.hp = this.maxHp;
@@ -228,10 +230,10 @@ class Player {
     this.spreadLv = spread;
     this.magnetRadius = CONFIG.MAGNET_BASE + magnet * 30;
     this.bombStart = CONFIG.START_BOMBS + bomb;
-    this.bombCap = 5;   // der Jet nimmt maximal 5 Bomben auf
+    this.bombCap = CONFIG.PICKUP_SLOTS;   // der Jet nimmt maximal PICKUP_SLOTS Bomben auf
     if (reset) {
       this.hp = this.maxHp;
-      this.bombs = this.bombStart;
+      this.bombs = Math.min(this.bombStart, this.bombCap);
     } else {
       this.hp = clamp(this.hp + (this.maxHp - oldMax), 1, this.maxHp);
       this.bombs = Math.min(this.bombs, this.bombCap);
