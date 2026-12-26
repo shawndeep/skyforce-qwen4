@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.137", d: "2026-12-26", m: "Changelog-Popup: Logo auf volle Panelbreite (gleich breit wie die Changelog-Boxen; max. 150px Hoehe bei kleinen Bildschirmen)" },
   { v: "0.1.136", d: "2026-12-26", m: "Changelog-Popup: Logo groesser (120px statt 84px, bei kleinen Hoehen 88px)" },
   { v: "0.1.135", d: "2026-12-26", m: "Changelog-Popup: Spiellogo ueber dem Titel (assets/logo-500.png, 84px, dezentener Schein; 64px bei kleinen Höhen)" },
   { v: "0.1.134", d: "2026-12-26", m: "Seiten HUD unten mit groesserem Zeilenabstand und Touch Aktivierung fuer Bombe Laser Schild" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.37", d: "2026-12-17", m: "Volle Bomben-Leiste: Bomben-Pickup zündet direkt beim Überfliegen" },
   { v: "0.1.36", d: "2026-12-17", m: "Boss startet mit immer aktivem Schild fuer die ersten 10 Sekunden" },
   { v: "0.1.35", d: "2026-12-17", m: "Boss-Schild-Pause auf 1,5-2,5s verkuerzt (Aktivierung bleibt 4,5-5,5s)" },
-  { v: "0.1.34", d: "2026-12-16", m: "Boss-Schild-Timings angepasst: alle 2,5-3,5s aktiv fuer 4,5-5,5s" },
 ];
