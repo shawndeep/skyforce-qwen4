@@ -7,6 +7,10 @@
    autostart()/unlock() und main.js).
    ============================================================ */
 
+/* Eigenstaendige Klemm-Funktion (clamp): audio.js laeuft auch ohne
+   config.js — audio-test.html laedt nur dieses Skript */
+function audioClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
 /* ---------- Musik-Tracks ----------
    Jeder Track: bpm, div (Steps pro Schlag: 2=Achtel, 4=16tel),
    len (Musterlänge in Steps), optional gain (relativer Lautstaerke-Faktor)
@@ -1216,6 +1220,7 @@ class Sound {
     this._bedSrc = null;    // Statik-Bett unter der Stimme (loopendes Rauschen)
     this._bedGain = null;
     this._laserDrone = null; //-bed des Laser-Dauerton (siehe laserDroneOn)
+    this._shieldHum = null;  //-bed des Schild-Hummens (siehe shieldHumOn)
     this._bossLaserDrone = null; // Drohne des Boss-Lasers (siehe bossLaserCharge/Fire)
     this._rocketDrone = null; // Flug-Drohne der Boss-Raketen (siehe rocketFlightOn/Off)
     this.initVoice();
@@ -1372,7 +1377,7 @@ class Sound {
   }
 
   explosion(size) { // size 0..1
-    const s = clamp(size == null ? 0.5 : size, 0, 1);
+    const s = audioClamp(size == null ? 0.5 : size, 0, 1);
     this._noise({ filterFreq: 900 + 900 * s, filterTo: 60, dur: 0.30 + 0.35 * s, gain: 0.25 + 0.3 * s });
     this._tone({ type: 'sine', freq: 160 - 60 * s, slideTo: 40, dur: 0.25 + 0.2 * s, gain: 0.25 + 0.2 * s });
   }
@@ -1431,6 +1436,92 @@ class Sound {
     if (now - (this._lastDeflect || 0) < 0.05) return;
     this._lastDeflect = now;
     this._tone({ type: 'square', freq: 1500, slideTo: 620, dur: 0.05, gain: 0.05 });
+  }
+
+  /* Dauer-Hummen fuer das aktive tuerkise Schild: zwei leicht verstimmte
+     Sinuswellen im tiefen E-Cluster (Schwerarpfen), Dreieck + Quint
+     darueber und ein gedaempftes Hoch-Schimmern; dazu dunkleres
+     hochpassgefiltertes Rauschen als "Luft". Langsames Tremolo laesst
+     die Blase atmen — schuetzend statt bedrohlich
+     (Gegensatz zur Laser-Drohne). shieldHumOn() ist idempotent: solange
+     das Schild aktiv ist, darf game.js jeden Frame erneut aufrufen; ein
+     zweiter Start unterbleibt. shieldHumOff() blendet schnell aus. */
+  shieldHumOn() {
+    if (!this.ctx || this._shieldHum) return;
+    try {
+      const t = this.ctx.currentTime;
+      // Umhuellende: sanft eingeblendet (schuetzend, nicht hart); der
+      // hoehere Peak kompensiert die geringere Lautheit der tiefen Toene
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.14);
+      env.connect(this.sfxGain);
+      // Tremolo-Stufe: langsame Pulsation — die Blase "atmet"
+      const trem = this.ctx.createGain();
+      trem.gain.value = 1.0;
+      trem.connect(env);
+      const lfo = this.ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(2.2, t);
+      const lfoG = this.ctx.createGain();
+      lfoG.gain.value = 0.25;
+      lfo.connect(lfoG);
+      lfoG.connect(trem.gain);
+      lfo.start(t);
+      // E-Cluster (tief, dunkel): verstimmte Sinusse -> Schwerarpfen,
+      // Dreieck + Quint obendrauf, dazu das gedaempfte Hoch-Schimmern
+      const mkOsc = (type, f, peak) => {
+        const o1 = this.ctx.createOscillator();
+        o1.type = type;
+        o1.frequency.setValueAtTime(f, t);
+        const og = this.ctx.createGain();
+        og.gain.value = peak;
+        o1.connect(og);
+        og.connect(trem);
+        o1.start(t);
+        return o1;
+      };
+      const parts = [
+        mkOsc('sine', 82.4, 0.42),
+        mkOsc('sine', 83.1, 0.42),   // verstimmmt -> Schwerarpfen
+        mkOsc('triangle', 164.8, 0.16),
+        mkOsc('sine', 246.9, 0.10),  // Quint obendrauf
+        mkOsc('sine', 987.8, 0.035), // gedaempftes Hoch-Schimmern
+      ];
+      // "Luft": hochpassgefiltertes Rauschen — dunklere Lage, zurueckhaltend
+      let src = null;
+      if (this._noiseBuf) {
+        src = this.ctx.createBufferSource();
+        src.buffer = this._noiseBuf;
+        src.loop = true;
+        const nf = this.ctx.createBiquadFilter();
+        nf.type = 'highpass';
+        nf.frequency.setValueAtTime(2600, t);
+        const ng = this.ctx.createGain();
+        ng.gain.value = 0.05;
+        src.connect(nf);
+        nf.connect(ng);
+        ng.connect(trem);
+        src.start(t);
+      }
+      this._shieldHum = { env, lfo, parts, src };
+    } catch (e) {}
+  }
+
+  shieldHumOff() { // Hummen schnell ausblenden und alle Knoten stoppen
+    const d = this._shieldHum;
+    this._shieldHum = null;
+    if (!d || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      d.env.gain.cancelScheduledValues(t);
+      d.env.gain.setValueAtTime(Math.max(0.0001, d.env.gain.value), t);
+      d.env.gain.linearRampToValueAtTime(0.0001, t + 0.25);
+      const stopAt = t + 0.3;
+      try { d.lfo.stop(stopAt); } catch (e) {}
+      for (const o of d.parts) { try { o.stop(stopAt); } catch (e) {} }
+      if (d.src) { try { d.src.stop(stopAt); } catch (e) {} }
+    } catch (e) {}
   }
 
   /* Gemeinsamer Drohnen-Baustein (Klangfamilie der Laser): verstimmte
@@ -2073,7 +2164,9 @@ class Sound {
   // Block — dort greuert automatisch wieder der Block-Track.
   setWaveMusic(wave) {
     if (!WAVE_TRACK_CYCLE.length) return;
-    const block = Math.floor((Math.max(1, wave) - 1) / CONFIG.BOSS_EVERY);
+    // Ohne config.js (audio-test.html) faellt der Block auf 5 zurueck
+    const every = (typeof CONFIG !== 'undefined' && CONFIG.BOSS_EVERY) || 5;
+    const block = Math.floor((Math.max(1, wave) - 1) / every);
     if (block !== this._waveBlock) {
       this._waveBlock = block;
       this._waveSkip = 0;   // neuer Block: Skip-Abstand faellt weg
@@ -2182,7 +2275,7 @@ class Sound {
   // Aeussere Ducking-Quelle 0..1 (z. B. 0.35 im Hintergrund-Tab) — wirkt
   // nur auf die Musik; die Ansagen-Dueckung kommt dazu via _commsDuck()
   setMusicDuck(duck) {
-    const d = clamp(duck == null ? 1 : duck, 0, 1);
+    const d = audioClamp(duck == null ? 1 : duck, 0, 1);
     if (d === this._duckExt) return;
     this._duckExt = d;
     this._applyDuck();

@@ -299,6 +299,7 @@ class Game {
     SoundFX.clearSpeech();   // alte Ansagen aus dem letzten Run verwerfen
     SoundFX.resetWaveMusic(); // Wellen-Musik wieder bei Track 01 beginnen
     SoundFX.laserDroneOff();  // falls der letzte Run mit aktivem Laser endete
+    SoundFX.shieldHumOff();   // dito: letzter Run könnte mit Schild geendet haben
     SoundFX.bossLaserBeamOff();
     SoundFX.rocketFlightOff();
     this.score = 0;
@@ -345,6 +346,7 @@ class Game {
     this.wingmen.length = 0;
     this.bannerT = 0;
     SoundFX.laserDroneOff();  // keine Drohne soll ins Menü hineinrattern
+    SoundFX.shieldHumOff();   // kein Hummen soll ins Menü hineinrattern
     SoundFX.bossLaserBeamOff();
     SoundFX.rocketFlightOff();
     SoundFX.clearSpeech();   // keine Ansage soll ins Menü hineinreden
@@ -693,6 +695,7 @@ class Game {
     Storage.set(CONFIG.SAVE_KEY, this.save);
     // Laser-Drohne verstummen lassen, falls noch aktiv
     SoundFX.laserDroneOff();
+    SoundFX.shieldHumOff();   // Schild-Hummen darf nicht über den Game-Over-Screen laufen
     SoundFX.bossLaserBeamOff();
     SoundFX.rocketFlightOff();
     // Ansage "Mission gescheitert" — bei neuem Rekord danach die Fanfare
@@ -868,6 +871,17 @@ class Game {
   _laserDroneCheck() {
     const p1 = this.player, p2 = this.player2;
     if (!((p1 && p1.laserT > 0) || (p2 && p2.laserT > 0))) SoundFX.laserDroneOff();
+  }
+
+  // Schild-Hummen läuft, solange IRGENDEIN Pilot eine aktive türkise Blase
+  // hat — Pickup-Schild, manueller Frühstart und die sichtbare Respawn-/
+  // Spawn-Blase zählen gleichermaßen mit. shieldHumOn() ist idempotent,
+  // jeder Frame darf den Check also gefahrlos erneut aufrufen.
+  _shieldHumCheck() {
+    const p1 = this.player, p2 = this.player2;
+    const on = (p1 && !p1.dead && p1.shieldT > 0) || (p2 && !p2.dead && p2.shieldT > 0);
+    if (on) SoundFX.shieldHumOn();
+    else SoundFX.shieldHumOff();
   }
 
   // Dicke grüne Laser-Säule von der Bugspitze des Jets bis zum oberen
@@ -1119,6 +1133,7 @@ class Game {
       if (p && p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
       if (p && p.shieldHitT > 0) p.shieldHitT = Math.max(0, p.shieldHitT - dt);
     }
+    this._shieldHumCheck();   // Hummen folgt dem Zustand der Blase
 
     this.director.update(dt);
 

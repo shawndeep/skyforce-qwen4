@@ -33,6 +33,7 @@
   .btn.track small { display: block; font-size: 10.5px; font-weight: 400; color: #8fa2bf; }
   .btn.track.active { border-color: #7df9ff; background: #1d3152; color: #ffffff; }
   .btn.track.active small { color: #b9d4e8; }
+  .btn.sfx.active { border-color: #7df9ff; background: #1d3152; color: #ffffff; }
   .track-section { width: 100%; }
   .track-section-title { text-align: center; color: #7df9ff; font-weight: 700; font-size: 11.5px;
                          text-transform: uppercase; letter-spacing: 0.09em; margin: 2px 0 7px; }
@@ -55,9 +56,9 @@
 <body>
 <h1>📢 Audio-Test</h1>
 <p class="hint">
-  Testet saemtliche Kommando-Funk-Ansagen und Musik-Tracks des Spiels — mit den <b>echten Spieldaten</b> aus
-  <code>js/audio.js</code> (Texte, Stimm-Parameter, Radiomotive und Musik-Loops). Der erste Klick schaltet
-  zusaetzlich den Audio-Speicher frei (Browser-Autoplay-Policy).
+  Testet saemtliche Kommando-Funk-Ansagen, Musik-Tracks und Spiel-Effekte des Spiels — mit den <b>echten
+  Spieldaten</b> aus <code>js/audio.js</code> (Texte, Stimm-Parameter, Radiomotive, Musik-Loops und
+  Sound-Effekte). Der erste Klick schaltet zusaetzlich den Audio-Speicher frei (Browser-Autoplay-Policy).
 </p>
 
 <div class="voice-info" id="voiceInfo">Stimmen werden geprueft…</div>
@@ -91,6 +92,13 @@
   </div>
 </div>
 
+<div class="music-panel" id="sfxPanel">
+  <div id="sfxRow"></div>
+  <div class="music-row">
+    <span class="music-info" id="sfxInfo">Spiel-Effekte: Einmalige Toene sofort per Klick — Dauer-Klaenge an/aus per Toggle, „Stopp" beendet alles</span>
+  </div>
+</div>
+
 <div class="grid" id="grid"></div>
 
 <p class="footer">
@@ -101,7 +109,7 @@
   Ohne installierte deutsche Browser-Stimme bleibt der Sprach-Teil stumm — der Funk-Modus funktioniert trotzdem.
 </p>
 
-<script src="js/audio.js?v=0.1.137"></script>
+<script src="js/audio.js?v=0.1.138"></script>
 <script>
 'use strict';
 
@@ -176,6 +184,7 @@ function stopAll() {
   for (var i = 0; i < seqTimers.length; i++) clearTimeout(seqTimers[i]);
   seqTimers.length = 0;
   SoundFX.clearSpeech();   // Sprech-Queue leeren + laufende Ansage abbrechen
+  stopSfxToggles();        // auch laufende Dauer-Klaenge aus dem SFX-Panel beenden
 }
 
 /* ---------- Musik-Tracks (echte Spieldaten aus MUSIC_TRACKS) ----------
@@ -271,6 +280,145 @@ function refreshMusicInfo() {
   if (s !== lastMusicInfo) { $('musicInfo').innerHTML = s; lastMusicInfo = s; }
 }
 
+/* ---------- Spiel-Effekte (echte SoundFX-Methoden aus js/audio.js) ----------
+   Einmalige Effekte starten bei Klick sofort; die vier Dauer-Klaenge
+   (Laser-Drohne, Schild-Hummen, Boss-Laser, Raketenflug) schalten sich pro
+   Knopf an/aus. Der „Stopp"-Knopf oben beendet auch alle laufenden
+   Dauer-Klaenge. */
+var SFX_SECTIONS = [
+  { title: 'Kampf', items: [
+    { key: 'shoot',           label: 'Schuss',            fn: function () { SoundFX.shoot(); } },
+    { key: 'explKlein',       label: 'Explosion klein',   fn: function () { SoundFX.explosion(0.3); } },
+    { key: 'explMittel',      label: 'Explosion mittel',  fn: function () { SoundFX.explosion(0.65); } },
+    { key: 'explGross',       label: 'Explosion gross',   fn: function () { SoundFX.explosion(1); } },
+    { key: 'hit',             label: 'Treffer',           fn: function () { SoundFX.hit(); } },
+    { key: 'deflect',         label: 'Abprallen',         fn: function () { SoundFX.deflect(); } },
+    { key: 'bomb',            label: 'Bombe',             fn: function () { SoundFX.bomb(); } },
+    { key: 'rocketIntercept', label: 'Raketen-Abfang',    fn: function () { SoundFX.rocketIntercept(); } }
+  ]},
+  { title: 'Pickups & Status', items: [
+    { key: 'coin',     label: 'Muenze',        fn: function () { SoundFX.coin(); } },
+    { key: 'powerup',  label: 'Power-Up',      fn: function () { SoundFX.powerup(); } },
+    { key: 'laserOn',  label: 'Laser-Pickup',  fn: function () { SoundFX.laserOn(); } },
+    { key: 'shieldOn', label: 'Schild-Pickup', fn: function () { SoundFX.shieldOn(); } },
+    { key: 'shield',   label: 'Boss-Schild',   fn: function () { SoundFX.shield(); } },
+    { key: 'warning',  label: 'Warnung',       fn: function () { SoundFX.warning(); } },
+    { key: 'wave',     label: 'Wellen-Start',  fn: function () { SoundFX.wave(); } }
+  ]},
+  { title: 'UI & Boss', items: [
+    { key: 'click',            label: 'Klick',             fn: function () { SoundFX.click(); } },
+    { key: 'jetSwap',          label: 'Jet-Wechsel',       fn: function () { SoundFX.jetSwap(); } },
+    { key: 'rocketPodsExtend', label: 'Rockets ausfahren', fn: function () { SoundFX.rocketPodsExtend(); } },
+    { key: 'rocketLaunch',     label: 'Raketensalve',      fn: function () { SoundFX.rocketLaunch(); } }
+  ]},
+  { title: 'Dauer-Klaenge (Toggle)', items: [
+    { key: 'laserDrone', label: 'Laser-Drohne',
+      on: function () { SoundFX.laserDroneOn(30); },
+      off: function () { SoundFX.laserDroneOff(); } },
+    { key: 'shieldHum', label: 'Schild-Hummen',
+      on: function () { SoundFX.shieldHumOn(); },
+      off: function () { SoundFX.shieldHumOff(); } },
+    { key: 'bossLaser', label: 'Boss-Laser',
+      on: function () {
+        SoundFX.bossLaserCharge();
+        bossLaserTimer = setTimeout(function () { SoundFX.bossLaserFire(); }, 1250);
+      },
+      off: function () {
+        clearTimeout(bossLaserTimer);   // Laedt der noch, feuert er nicht mehr
+        SoundFX.bossLaserBeamOff();
+      } },
+    { key: 'rocketFlight', label: 'Raketenflug',
+      on: function () { SoundFX.rocketFlightOn(30); },
+      off: function () { SoundFX.rocketFlightOff(); } }
+  ]}
+];
+var sfxToggles = {};      // key -> an/aus-Zustand der Dauer-Klaenge
+var sfxToggleBtns = {};   // key -> Button-Referenz
+var bossLaserTimer = null;
+
+function sfxItemByKey(key) {
+  for (var s = 0; s < SFX_SECTIONS.length; s++) {
+    var items = SFX_SECTIONS[s].items;
+    for (var i = 0; i < items.length; i++) if (items[i].key === key) return items[i];
+  }
+  return null;
+}
+
+function playSfx(item) {
+  ensureAudio();   // AudioContext bei erster Geste anlegen/freischalten
+  item.fn();
+  flashSfxInfo('▶ ' + item.label);
+}
+
+function setSfxToggle(key, on) {
+  sfxToggles[key] = !!on;
+  var btn = sfxToggleBtns[key];
+  if (btn) {
+    btn.classList.toggle('active', !!on);
+    var item = sfxItemByKey(key);
+    if (item) btn.textContent = (on ? '🔊 ' : '🔈 ') + item.label;
+  }
+}
+
+function toggleSfx(key) {
+  ensureAudio();
+  var item = sfxItemByKey(key);
+  if (!item) return;
+  var on = !sfxToggles[key];
+  setSfxToggle(key, on);
+  if (on) { item.on(); flashSfxInfo('🔊 ' + item.label + ' AN'); }
+  else { item.off(); flashSfxInfo('⏹ ' + item.label + ' AUS'); }
+}
+
+// Alle Dauer-Klaenge beenden und Toggles zuruecksetzen (fuer „Stopp")
+function stopSfxToggles() {
+  for (var key in sfxToggleBtns) {
+    if (sfxToggles[key]) {
+      setSfxToggle(key, false);
+      var item = sfxItemByKey(key);
+      if (item) item.off();
+    }
+  }
+}
+
+var sfxInfoTimer = null;
+var SFX_INFO_DEFAULT = 'Spiel-Effekte: Einmalige Toene sofort per Klick — Dauer-Klaenge an/aus per Toggle, „Stopp" beendet alles';
+function flashSfxInfo(msg) {
+  $('sfxInfo').innerHTML = msg;
+  if (sfxInfoTimer) clearTimeout(sfxInfoTimer);
+  sfxInfoTimer = setTimeout(function () { $('sfxInfo').innerHTML = SFX_INFO_DEFAULT; }, 2600);
+}
+
+function buildSfxRow() {
+  var row = $('sfxRow');
+  for (var s = 0; s < SFX_SECTIONS.length; s++) {
+    var sec = SFX_SECTIONS[s];
+    var secDiv = document.createElement('div');
+    secDiv.className = 'track-section';
+    var title = document.createElement('div');
+    title.className = 'track-section-title';
+    title.textContent = sec.title;
+    secDiv.appendChild(title);
+    var secRow = document.createElement('div');
+    secRow.className = 'music-row';
+    for (var i = 0; i < sec.items.length; i++) {
+      (function (item) {
+        var btn = document.createElement('button');
+        btn.className = 'btn sfx';
+        btn.id = 'sfx_' + item.key;
+        btn.textContent = (item.on ? '🔈 ' : '▶ ') + item.label;
+        btn.onclick = item.on
+          ? function () { toggleSfx(item.key); }
+          : function () { playSfx(item); };
+        if (item.on) { sfxToggles[item.key] = false; sfxToggleBtns[item.key] = btn; }
+        secRow.appendChild(btn);
+      })(sec.items[i]);
+    }
+    secDiv.appendChild(secRow);
+    row.appendChild(secDiv);
+  }
+}
+
 /* ---------- Karten bauen ---------- */
 function buildGrid() {
   var grid = $('grid');
@@ -358,6 +506,7 @@ function refreshVoiceInfo() {
 /* ---------- Start ---------- */
 buildGrid();
 buildTrackRow();
+buildSfxRow();
 $('waveIn').addEventListener('input', refreshLines);
 $('livesIn').addEventListener('input', refreshLines);
 $('allBtn').addEventListener('click', playAll);
