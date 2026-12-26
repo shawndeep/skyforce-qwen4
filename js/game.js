@@ -1481,15 +1481,15 @@ class Game {
       ctx.fillText('WAFFE ' + p.weaponLevel + '/6', CONFIG.W - 16, by - 26);
     }
 
-    // --- Seiten-HUD: Bomben / Laser / Schild als Slot-Anzeige ---
-    // 1P: links; 2P: je Pilot ein Streifen (P1 links, P2 rechts). Jede
-    // Symbolzeile ist zugleich Tipp-Fläche (Input.hudZones): ein kurzer
-    // Touch darauf startet die passende Aktion (nur Touch, ausgewertet
-    // in input.js)
+    // --- Seiten-HUD: Bomben / Laser / Schild als runde Touch-Knöpfe ---
+    // 1P: links; 2P: je Pilot eine Knopf-Säule (P1 links, P2 rechts). Jeder
+    // Knopf ist zugleich Tipp-Fläche (Input.hudZones): ein kurzer Touch
+    // darauf startet die passende Aktion (nur Touch, ausgewertet in
+    // input.js)
     let sideZones;
     if (this.twoPlayer && this.player2) {
       sideZones = this._drawSideHud(ctx, this.player, 10, 'P1', false)
-        .concat(this._drawSideHud(ctx, this.player2, CONFIG.W - 68, 'P2', true));
+        .concat(this._drawSideHud(ctx, this.player2, CONFIG.W - 58, 'P2', true));
     } else {
       sideZones = this._drawSideHud(ctx, this.player, 10, '', false);
     }
@@ -1528,68 +1528,110 @@ class Game {
     ctx.restore();
   }
 
-  // Seiten-HUD: Bomben / Laser / Schild als drei Symbolzeilen mit Slot-
-  // stand (n/3) unten am Bildschirmrand — 1P am linken Rand, 2P je Pilot
-  // links/rechts. Belegte Slots leuchten farbig, eine aktive Wirkung
-  // pulsiert. Zurückgegeben werden die Tipp-Flächen der Zeilen (Touch auf
-  // dem Handy: ein kurzer Tipp startet die passende Aktion).
+  // Seiten-HUD: Pause / Bombe / Laser / Schild als runde, fingergroße
+  // Touch-Knöpfe (Durchmesser 48 px) unten am Bildschirmrand — 1P am linken
+  // Rand, 2P je Pilot eine Spalte links/rechts (der Pause-Knopf sitzt in 2P
+  // nur über der linken Spalte, Pause ist global). Belegte Slots leuchten
+  // farbig, eine aktive Wirkung pulsiert, ein gedrückter Knopf sunkt farbig
+  // ein. Zurückgegeben werden die Tipp-Flächen der Knöpfe (Touch auf dem
+  // Handy: ein kurzer Tipp auf einen Knopf startet die passende Aktion).
   _drawSideHud(ctx, p, x, label, isP2) {
     if (!p) return [];
-    const w = 58, rowH = 44;
-    const h = rowH * 3 + (label ? 26 : 14);
-    // Unten mit Abstand verankert: Die Panel-Kante bleibt über den
-    // Effekt-Timern (Schild-Balken beginnt bei H-78), damit nichts
-    // überlappt — besonders nicht in 2P, wo die Timer-Spalten bis in die
-    // HUD-Ecken reichen
+    const d = 48, rad = d / 2;   // Knopf-Durchmesser ~ Fingerdruck
+    const gap = 10;              // Abstand zwischen zwei Knöpfen
+    const labelH = label ? 18 : 0;
+    // 2P: Pause-Knopf nur über der linken Spalte — die rechte bleibt bei
+    // drei Knöpfen, so bleiben die Bomben-Reihen beider Spalten auf gleicher
+    // Höhe (die Zusatzreihe der linken Spalte gleicht den Höhenunterschied aus)
+    const nRows = isP2 ? 3 : 4;
+    const h = nRows * d + (nRows - 1) * gap + labelH;
+    // Unten mit Abstand verankert: Die Knöpfe bleiben über den Effekt-
+    // Timern (Schild-Balken beginnt bei H-78), damit nichts überlappt —
+    // besonders nicht in 2P, wo die Timer-Spalten bis in die HUD-Ecken
+    // reichen
     const y0 = CONFIG.H - h - 86;
+    const cx = x + rad;          // Mittelpunkt der Knopfsäule
+    const keyPrefix = isP2 ? 'p2' : 'p1';
     ctx.save();
     if (p.dead) ctx.globalAlpha = 0.45;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(x, y0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y0 + 0.5, w - 1, h - 1);
-    let ty = y0 + 7;
+    let ty = y0;
     if (label) {
       ctx.font = '700 10px "Courier New", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText(label, x + w / 2, ty);
-      ty += 15;
+      ctx.fillText(label, cx, ty);
+      ty += labelH;
     }
     const cap = CONFIG.PICKUP_SLOTS;
-    const rows = [
-      { n: p.bombs,       color: '#ff9d5d',           icon: 'bomb',   active: false },
-      { n: p.laserSlots,  color: CONFIG.LASER_COLOR,  icon: 'laser',  active: p.laserT > 0 },
-      { n: p.shieldSlots, color: CONFIG.SHIELD_COLOR, icon: 'shield', active: p.shieldT > 0 },
-    ];
-    // Aktions-Methoden in Reihenfolge (Bombe / Laser / Schild); die
-    // Methoden prüfen selbst, ob Pilot, Slots und Status passen
+    const rows = [];
+    // Pause-Knopf zuerst (nur über der linken Spalte): öffnet das Pause-
+    // Menü — dort gibt es den „WEITER"-Knopf zum Fortsetzen
+    if (!isP2) {
+      rows.push({ pause: true, icon: 'pause', key: 'pause', color: '#c9d6ee', active: false });
+    }
+    rows.push(
+      { n: p.bombs,       color: '#ff9d5d',           icon: 'bomb',   key: 'bomb',   active: false },
+      { n: p.laserSlots,  color: CONFIG.LASER_COLOR,  icon: 'laser',  key: 'laser',  active: p.laserT > 0 },
+      { n: p.shieldSlots, color: CONFIG.SHIELD_COLOR, icon: 'shield', key: 'shield', active: p.shieldT > 0 },
+    );
+    // Aktions-Methoden pro Zeile — passen exakt zu rows (2P: rechte Spalte
+    // ohne Pause-Knopf); die Methoden prüfen selbst, ob Pilot, Slots und
+    // Status passen (pause() wartet zusätzlich auf den State 'playing')
     const acts = isP2
       ? [this.useBomb2, this.useLaser2, this.useShield2]
-      : [this.useBomb, this.useLaser, this.useShield];
+      : [this.pause, this.useBomb, this.useLaser, this.useShield];
     const zones = [];
-    ctx.textBaseline = 'middle';
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      const cy = ty + rowH * i + rowH / 2;
-      const cx = x + 16;
-      // aktive Wirkung: pulsierender Glow hinter dem Symbol
+      const cy = ty + i * (d + gap) + rad;
+      const key = keyPrefix + '-' + r.key;
+      // gedrückter Knopf (Touch liegt ihm noch auf): input.js sammelt die
+      // aktiven Keys in pressedHud — der Knopf sunkt sichtbar ein
+      const pressed = this.input.pressedHud.has(key);
+      const rr = pressed ? rad - 2 : rad;
+      // aktive Wirkung: pulsierender Glow hinter dem Knopf
       if (r.active) {
         const pulse = 0.5 + 0.5 * Math.sin(p.t * 7);
-        glowCircle(ctx, cx, cy, 13, r.color, 0.20 + 0.18 * pulse);
+        glowCircle(ctx, cx, cy, rad + 5, r.color, 0.20 + 0.18 * pulse);
       }
-      this._drawSideHudIcon(ctx, r.icon, cx, cy, r.color, r.n > 0);
-      ctx.font = '700 12px "Courier New", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = r.n > 0 ? r.color : 'rgba(255,255,255,0.35)';
-      ctx.fillText(r.n + '/' + cap, x + 30, cy + 1);
-      // Tipp-Fläche der Zeile (kleiner Polster ringsum); der Callback
+      // Knopf-Scheibe: dunkler Kreis, farbiger Rand wenn Slots vorhanden
+      // (der Pause-Knopf hat immer seinen eigenen hellen Rand); gedrückt
+      // mit farbigem Kern und kräftigerem Rand
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, TAU);
+      ctx.fillStyle = 'rgba(6,10,22,0.55)';
+      ctx.fill();
+      if (pressed) {
+        ctx.save();
+        ctx.globalAlpha = 0.30;
+        ctx.fillStyle = r.color;
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.strokeStyle = (r.pause || r.n > 0) ? r.color : 'rgba(255,255,255,0.30)';
+      ctx.lineWidth = pressed ? 2.5 : 1.5;
+      ctx.stroke();
+      // Symbol (etwas größer gezeichnet, beim Pause-Knopf mittig) + bei den
+      // Aktions-Knöpfen der Slot-Zählstand darunter
+      ctx.save();
+      ctx.translate(cx, r.pause ? cy : cy - 6);
+      ctx.scale(1.5, 1.5);
+      this._drawSideHudIcon(ctx, r.icon, 0, 0, r.color, r.pause || r.n > 0);
+      ctx.restore();
+      if (!r.pause) {
+        ctx.font = '700 10px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = r.n > 0 ? r.color : 'rgba(255,255,255,0.35)';
+        ctx.fillText(r.n + '/' + cap, cx, cy + 14);
+      }
+      // Tipp-Fläche des Knopfes (kleiner Polster ringsum); der Callback
       // feuert nur im laufenden Run — input.js wertet den Tipp aus
       const action = acts[i];
       zones.push({
-        x: x - 6, y: ty + rowH * i - 3, w: w + 12, h: rowH + 6,
+        key: key,
+        x: cx - rad - 3, y: cy - rad - 3, w: d + 6, h: d + 6,
         cb: () => { if (this.state === 'playing') action.call(this); },
       });
     }
@@ -1597,13 +1639,18 @@ class Game {
     return zones;
   }
 
-  // kleine Symbole für das Seiten-HUD: Bombe (Kugel + Zündschnur),
-  // Laser (Säule mit Keil nach oben, wie die In-Game-Lasersäule),
-  // Schild (Wappenform)
+  // kleine Symbole für das Seiten-HUD: Pause (zwei senkrechte Balken),
+  // Bombe (Kugel + Zündschnur), Laser (Säule mit Keil nach oben, wie die
+  // In-Game-Lasersäule), Schild (Wappenform)
   _drawSideHudIcon(ctx, kind, cx, cy, color, filled) {
     ctx.save();
     ctx.globalAlpha *= (filled ? 1 : 0.35);
-    if (kind === 'bomb') {
+    if (kind === 'pause') {
+      // zwei senkrechte Balken — universelles Pause-Zeichen
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - 6, cy - 7.5, 4, 15);
+      ctx.fillRect(cx + 2, cy - 7.5, 4, 15);
+    } else if (kind === 'bomb') {
       ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(cx, cy + 1.5, 5.5, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#ffd9a0';
