@@ -1483,7 +1483,7 @@ class Game {
     let sideZones;
     if (this.twoPlayer && this.player2) {
       sideZones = this._drawSideHud(ctx, this.player, 10, 'P1', false)
-        .concat(this._drawSideHud(ctx, this.player2, CONFIG.W - 58, 'P2', true));
+        .concat(this._drawSideHud(ctx, this.player2, CONFIG.W - 62, 'P2', true));
     } else {
       sideZones = this._drawSideHud(ctx, this.player, 10, '', false);
     }
@@ -1523,7 +1523,7 @@ class Game {
   }
 
   // Seiten-HUD: Pause / Bombe / Laser / Schild als runde, fingergroße
-  // Touch-Knöpfe (Durchmesser 48 px) unten am Bildschirmrand — 1P am linken
+  // Touch-Knöpfe (Durchmesser 52 px) unten am Bildschirmrand — 1P am linken
   // Rand, 2P je Pilot eine Spalte links/rechts (der Pause-Knopf sitzt in 2P
   // nur über der linken Spalte, Pause ist global). Belegte Slots leuchten
   // farbig, eine aktive Wirkung pulsiert, ein gedrückter Knopf sunkt farbig
@@ -1531,8 +1531,8 @@ class Game {
   // Handy: ein kurzer Tipp auf einen Knopf startet die passende Aktion).
   _drawSideHud(ctx, p, x, label, isP2) {
     if (!p) return [];
-    const d = 48, rad = d / 2;   // Knopf-Durchmesser ~ Fingerdruck
-    const gap = 10;              // Abstand zwischen zwei Knöpfen
+    const d = 52, rad = d / 2;   // Knopf-Durchmesser ~ Fingerdruck
+    const gap = 14;              // Abstand zwischen zwei Knöpfen
     const labelH = label ? 18 : 0;
     // 2P: Pause-Knopf nur über der linken Spalte — die rechte bleibt bei
     // drei Knöpfen, so bleiben die Bomben-Reihen beider Spalten auf gleicher
