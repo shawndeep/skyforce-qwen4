@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.131", d: "2026-12-26", m: "Changelog Popup zeigt wieder alle Aenderungen seit der letzten Sitzung" },
   { v: "0.1.130", d: "2026-12-26", m: "Sammel Pickup Slots fuer Bomben Laser und Schild mit Auto Aktivierung" },
   { v: "0.1.129", d: "2026-12-25", m: "Changelog Popup zeigt nur noch die letzte Aenderung" },
   { v: "0.1.128", d: "2026-12-25", m: "Neues Logo uebernommen und als Favicon, OG Bild und README Anzeige eingebunden" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.31", d: "2026-12-16", m: "Boss blinkt nur noch kurz pro Treffer; Rauch wird ab 50 percent Huelle immer staerker" },
   { v: "0.1.30", d: "2026-12-16", m: "README: Texte gekuerzt und Links vereinfacht" },
   { v: "0.1.29", d: "2026-12-16", m: "README: GitHub-Pages-Links ergaenzt" },
-  { v: "0.1.28", d: "2026-12-16", m: "README: Verweise auf Jet- und Gegner-Galerie ergaenzt" },
 ];
