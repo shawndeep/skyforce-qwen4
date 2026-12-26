@@ -1332,6 +1332,9 @@ class Game {
   _draw() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CONFIG.W, CONFIG.H);
+    // Tipp-Flächen des Seiten-HUDs werden von _drawHUD neu vergeben — in
+    // Menüs/Shop/Game-Over bleibt sie damit null (kein HUD, keine HUD-Tipps)
+    this.input.hudZones = null;
     this.background.draw(ctx);
 
     // Welt mit Shake
@@ -1464,13 +1467,18 @@ class Game {
     }
 
     // --- Seiten-HUD: Bomben / Laser / Schild als Slot-Anzeige ---
-    // 1P: links; 2P: je Pilot ein Streifen (P1 links, P2 rechts)
+    // 1P: links; 2P: je Pilot ein Streifen (P1 links, P2 rechts). Jede
+    // Symbolzeile ist zugleich Tipp-Fläche (Input.hudZones): ein kurzer
+    // Touch darauf startet die passende Aktion (nur Touch, ausgewertet
+    // in input.js)
+    let sideZones;
     if (this.twoPlayer && this.player2) {
-      this._drawSideHud(ctx, this.player, 10, 'P1');
-      this._drawSideHud(ctx, this.player2, CONFIG.W - 68, 'P2');
+      sideZones = this._drawSideHud(ctx, this.player, 10, 'P1', false)
+        .concat(this._drawSideHud(ctx, this.player2, CONFIG.W - 68, 'P2', true));
     } else {
-      this._drawSideHud(ctx, this.player, 10, '');
+      sideZones = this._drawSideHud(ctx, this.player, 10, '', false);
     }
+    this.input.hudZones = sideZones;
 
     // --- Effekte-Timer (Schild / Laser / Wingman) ---
     // 1P: gestapelt unten Mitte; 2P: je eine Spalte pro Pilot (P1 links,
@@ -1506,13 +1514,19 @@ class Game {
   }
 
   // Seiten-HUD: Bomben / Laser / Schild als drei Symbolzeilen mit Slot-
-  // stand (n/3) am linken Bildschirmrand (1P) bzw. je Pilot links/rechts
-  // (2P). Belegte Slots leuchten farbig, eine aktive Wirkung pulsiert.
-  _drawSideHud(ctx, p, x, label) {
-    if (!p) return;
-    const w = 58, rowH = 38;
+  // stand (n/3) unten am Bildschirmrand — 1P am linken Rand, 2P je Pilot
+  // links/rechts. Belegte Slots leuchten farbig, eine aktive Wirkung
+  // pulsiert. Zurückgegeben werden die Tipp-Flächen der Zeilen (Touch auf
+  // dem Handy: ein kurzer Tipp startet die passende Aktion).
+  _drawSideHud(ctx, p, x, label, isP2) {
+    if (!p) return [];
+    const w = 58, rowH = 44;
     const h = rowH * 3 + (label ? 26 : 14);
-    const y0 = CONFIG.H / 2 - h / 2;
+    // Unten mit Abstand verankert: Die Panel-Kante bleibt über den
+    // Effekt-Timern (Schild-Balken beginnt bei H-78), damit nichts
+    // überlappt — besonders nicht in 2P, wo die Timer-Spalten bis in die
+    // HUD-Ecken reichen
+    const y0 = CONFIG.H - h - 86;
     ctx.save();
     if (p.dead) ctx.globalAlpha = 0.45;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -1535,6 +1549,12 @@ class Game {
       { n: p.laserSlots,  color: CONFIG.LASER_COLOR,  icon: 'laser',  active: p.laserT > 0 },
       { n: p.shieldSlots, color: CONFIG.SHIELD_COLOR, icon: 'shield', active: p.shieldT > 0 },
     ];
+    // Aktions-Methoden in Reihenfolge (Bombe / Laser / Schild); die
+    // Methoden prüfen selbst, ob Pilot, Slots und Status passen
+    const acts = isP2
+      ? [this.useBomb2, this.useLaser2, this.useShield2]
+      : [this.useBomb, this.useLaser, this.useShield];
+    const zones = [];
     ctx.textBaseline = 'middle';
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -1550,8 +1570,16 @@ class Game {
       ctx.textAlign = 'left';
       ctx.fillStyle = r.n > 0 ? r.color : 'rgba(255,255,255,0.35)';
       ctx.fillText(r.n + '/' + cap, x + 30, cy + 1);
+      // Tipp-Fläche der Zeile (kleiner Polster ringsum); der Callback
+      // feuert nur im laufenden Run — input.js wertet den Tipp aus
+      const action = acts[i];
+      zones.push({
+        x: x - 6, y: ty + rowH * i - 3, w: w + 12, h: rowH + 6,
+        cb: () => { if (this.state === 'playing') action.call(this); },
+      });
     }
     ctx.restore();
+    return zones;
   }
 
   // kleine Symbole für das Seiten-HUD: Bombe (Kugel + Zündschnur),

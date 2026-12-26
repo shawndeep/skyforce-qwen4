@@ -5,6 +5,9 @@
    logischen Canvas-Koordinaten. Einmal-Aktionen (Bombe, Laser,
    Schild, Pause, Mute, Bestätigen) laufen über Callbacks. Gamepads
    werden über die native Gamepad API abgefragt (Standard-Mapping).
+   Das Game veröffentlicht pro Frame Tipp-Flächen (hudZones): ein kurzer
+   Touch auf eine solche Zeile (Seiten-HUD: Bombe/Laser/Schild) löst deren
+   Callback aus — ein Drag darüber nicht.
    2-Spieler-Modus: Achse 1 = P1 (WASD + Pad 0), Achse 2 = P2
    (Pfeile + Pad 1); splitArrows schaltet die Pfeile frei.
    ============================================================ */
@@ -17,6 +20,12 @@ const TAP_MAX_MS = 300;    // max. Haltezeit pro Tipp
 const TAP_MAX_MOVE = 20;   // max. Fingerbewegung pro Tipp (logische Canvas-px)
 const DTAP_MAX_MS = 350;   // max. Abstand zwischen zwei Tipps
 const DTAP_MAX_DIST = 80;  // max. Distanz zwischen zwei Tipps (logische Canvas-px)
+
+// Tipp auf eine HUD-Zone (Bombe/Laser/Schild-Slot antippen): etwas
+// großzügiger als der Doppeltipp, damit ein gezielter Daurentipp auch bei
+// kurzem Druck noch zählt — ein Drag über die Reihen feuert nicht.
+const HUD_TAP_MAX_MS = 400;    // max. Haltezeit
+const HUD_TAP_MAX_MOVE = 24;   // max. Fingerbewegung (logische Canvas-px)
 
 class Input {
   constructor(canvas) {
@@ -53,6 +62,8 @@ class Input {
     this._interacted = false;
     this._tap = null;               // aktueller Tipp-Kandidat { id, t, x, y } — nur Touch
     this._lastTap = null;           // letzter gültiger Tipp { t, x, y } — für Doppeltipp-Erkennung
+    this.hudZones = null;           // Tipp-Flächen der Slot-Reihen (vom Game pro Frame gesetzt)
+    this._hudTouch = new Map();     // aktive HUD-Tipps je Pointer-id { t, x, y, cb } — nur Touch
     this._padPrev = [[], []];        // Pad-Buttons je Slot im letzten Frame (Kanten-Erkennung)
     this._navXLatched = [false, false]; // Left-Stick links/rechts hat bereits gefeuert
     this._navYLatched = [false, false]; // Left-Stick hoch/runter hat bereits gefeuert
@@ -101,16 +112,28 @@ class Input {
       this.keys[e.code] = false;
     });
 
-    window.addEventListener('blur', () => { this.keys = Object.create(null); this.pointerActive = false; });
+    window.addEventListener('blur', () => {
+      this.keys = Object.create(null);
+      this.pointerActive = false;
+      this._hudTouch.clear();
+    });
 
     // Pointer: down auf Canvas, move/up global (Drag ausserhalb zählt)
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.pointerActive = true;
       this.pointerType = e.pointerType || 'mouse';
       this._setPointerFromEvent(e);
-      if (e.pointerType === 'touch') {
-        // Tipp-Kandidat für Doppeltipp → Bombe (nur Touch; die Maus hat die Leertaste)
-        this._tap = { id: e.pointerId, t: performance.now(), x: this.pointerX, y: this.pointerY };
+      // Touch auf eine HUD-Zeile (Bombe/Laser/Schild): der Kontakt wird als
+      // HUD-Tipp geschluckt — das Schiff folgt dem Finger dort nicht und es
+      // entsteht kein Doppeltipp-Kandidat
+      const zone = e.pointerType === 'touch' ? this._hudZoneAt(this.pointerX, this.pointerY) : null;
+      if (zone) {
+        this._hudTouch.set(e.pointerId, { t: performance.now(), x: this.pointerX, y: this.pointerY, cb: zone.cb });
+      } else {
+        this.pointerActive = true;
+        if (e.pointerType === 'touch') {
+          // Tipp-Kandidat für Doppeltipp → Bombe (nur Touch; die Maus hat die Leertaste)
+          this._tap = { id: e.pointerId, t: performance.now(), x: this.pointerX, y: this.pointerY };
+        }
       }
       if (this.canvas.setPointerCapture) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -125,6 +148,19 @@ class Input {
     }, { passive: true });
 
     const endPointer = (e) => {
+      // Loslassen eines HUD-Tipps: feuert nur, wenn der Kontakt kurz und
+      // kaum bewegt war — ein Drag über die Reihe wird verworfen
+      const hud = this._hudTouch.get(e.pointerId);
+      if (hud) {
+        this._hudTouch.delete(e.pointerId);
+        const pos = this._canvasPos(e);
+        const moved = pos ? Math.hypot(pos.x - hud.x, pos.y - hud.y) : Infinity;
+        if (e.type === 'pointerup' && performance.now() - hud.t <= HUD_TAP_MAX_MS &&
+            moved <= HUD_TAP_MAX_MOVE) {
+          hud.cb();
+        }
+        return;
+      }
       this.pointerActive = false;
       const tap = this._tap;
       if (!tap || tap.id !== e.pointerId) return;
@@ -148,11 +184,40 @@ class Input {
     });
   }
 
-  _setPointerFromEvent(e) {
+  // Event-Ort in logischen Canvas-Koordinaten (0..W / 0..H); null, wenn das
+  // Canvas gerade nicht messbar ist
+  _canvasPos(e) {
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    this.pointerX = clamp((e.clientX - rect.left) / rect.width * CONFIG.W, 0, CONFIG.W);
-    this.pointerY = clamp((e.clientY - rect.top) / rect.height * CONFIG.H, 0, CONFIG.H);
+    if (rect.width === 0 || rect.height === 0) return null;
+    return {
+      x: clamp((e.clientX - rect.left) / rect.width * CONFIG.W, 0, CONFIG.W),
+      y: clamp((e.clientY - rect.top) / rect.height * CONFIG.H, 0, CONFIG.H),
+    };
+  }
+
+  _setPointerFromEvent(e) {
+    const pos = this._canvasPos(e);
+    if (!pos) return;
+    this.pointerX = pos.x;
+    this.pointerY = pos.y;
+  }
+
+  // Die HUD-Zeile (Bombe/Laser/Schild), deren Tipp-Fläche den Punkt enthält;
+  // bei überlappenden Rändern gewinnt die Zeile mit dem nächstgelegenen
+  // Mittelpunkt — so landet ein Tipp an der Reihen-Grenze immer in der
+  // richtigen Hälfte. null, wenn keine Fläche getroffen wurde
+  // (oder keine gesetzt ist)
+  _hudZoneAt(x, y) {
+    const zones = this.hudZones;
+    if (!zones) return null;
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (x < z.x || x > z.x + z.w || y < z.y || y > z.y + z.h) continue;
+      const d = Math.abs(y - (z.y + z.h / 2));
+      if (d < bestD) { bestD = d; best = z; }
+    }
+    return best;
   }
 
   // Wertet einen losgelassenen Touch als Tipp aus und erkennt den
