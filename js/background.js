@@ -6,10 +6,12 @@
    - weiche Nebel-Blobs
    - Planeten-Flyby: alle ~3–5 Wellen zieht ein prozedural vorgerenderter
      Planet (Bänder, Kugelschattung, Atmo-Rand, optional Ring) weit hinten
-     über den Himmel — gedämpft, hinter Nebel, Grid und Sternen
-   - Seltenes Enterprise-Flyby: gelegentlich zieht ein prozedural gezeichneter
-     Sternzerstörer (4 Varianten im Wechsel) mit leuchtenden Bussard-Trieben,
-     Fensterreihen und Warp-Spuren weit hinten über den Himmel
+     in Scrollrichtung abwärts vorbei (wie Sterne und Nebel) — gedämpft,
+     hinter Nebel, Grid und Sternen
+   - Sehr seltenes Enterprise-Flyby: nur alle ~8–14 Wellen zieht ein klein
+     und blass gehaltener, prozedural gezeichneter Sternzerstörer (4 Varianten
+     im Wechsel) mit leuchtenden Bussard-Trieben, Fensterreihen und Warp-Spuren
+     weit hinten über den Himmel — wie ein ferner Besuch
    - dezentes, scrollendes Grid für Speed-Gefühl
    - Dimensionen: Nach jedem Bosssieg zieht der Himmel in eine neue
      Stimmung (6 Presets, zyklisch); der Palette-Wechsel versteckt
@@ -406,13 +408,13 @@ class Background {
     this.planet = null;
     this.planetWave = 0;
     this.planetWait = randInt(3, 5);
-    // Enterprise-Flyby: alle ~3–5 Wellen zieht zusätzlich ein prozedural
+    // Enterprise-Flyby: nur alle ~8–14 Wellen zieht zusätzlich ein prozedural
     // gezeichneter Sternzerstörer über den Himmel (eigener Zähler wie beim
     // Planeten, s. update()) — Varianten im Wechsel, ship = aktueller Flyby
     this.ship = null;
     this.shipIdx = 0;
     this.shipWave = 0;
-    this.shipWait = randInt(3, 5);
+    this.shipWait = randInt(8, 14);
     this.vignette = this._makeVignette('rgba(0,0,0,0)', 'rgba(0,0,0,0.10)', 'rgba(0,0,0,0.42)');
     this.vignetteDanger = this._makeVignette(
       'rgba(140,0,10,0)', 'rgba(190,15,20,0.10)', 'rgba(255,35,35,0.40)');
@@ -577,27 +579,28 @@ class Background {
 
     if (hasRing) ringHalf(false);
 
-    // Start außerhalb des Bildes, Querung in 22–32 s, meist in der
-    // oberen Bildhälfte (lässt unten Spielraum für die Action)
-    const dir = chance(0.5) ? 1 : -1;
+    // Start oberhalb der oberen Kante und zieht in Scrollrichtung
+    // abwärts vorbei (wie Sterne und Nebel): x zufällig, Querung in
+    // 22–32 s. Der Mitlauf mit der Welt wirkt wie ein echter Vorbeiflug
+    // am Planeten statt als Deko-Aufkleber am Himmel
     const dur = rand(22, 32);
     this.planet = {
       sprite: c, half: half, ring: hasRing,
-      x: dir > 0 ? -half : this.W + half,
-      y: rand(this.H * 0.1, this.H * 0.5),
-      vx: dir * (this.W + half * 2) / dur,
+      x: rand(half * 0.4, this.W - half * 0.4),
+      y: -half,
+      vy: (this.H + half * 2) / dur,
       alpha: rand(0.42, 0.65),
     };
   }
 
   // Enterprise-Flyby: prozedural gezeichneter Sternzerstörer — keine
-  // Vorrenderung, der ~12-s-Durchzug wird pro Frame live gezeichnet
+  // Vorrenderung, der ~18-s-Durchzug wird pro Frame live gezeichnet
   // (Blinklichter, Fenster und Warp-Spuren pulsieren dabei mit). Variante
-  // im Wechsel (TOS → Galaxy → Sovereign → SNW). Gedimmt wie der Planet:
-  // ferner Besuch, kein Spielpartner.
+  // im Wechsel (TOS → Galaxy → Sovereign → SNW). Klein, blass und langsam —
+  // wirkt wie ein ferner Besuch in der Weite, kein Spielpartner.
   _spawnShip() {
     const dir = chance(0.5) ? 1 : -1;
-    const dur = 12;          // s Querung
+    const dur = 18;          // s Querung (langsam = weit weg)
     const margin = 130;      // Start-/Endoffset außerhalb des Bildes
     const x0 = dir > 0 ? -margin : this.W + margin;
     const x1 = dir > 0 ? this.W + margin : -margin;
@@ -606,8 +609,8 @@ class Background {
       x: x0, x0: x0, x1: x1,
       y: rand(this.H * 0.12, this.H * 0.42),
       vx: (x1 - x0) / dur,
-      alpha: rand(0.5, 0.68),
-      scale: rand(0.26, 0.34),
+      alpha: rand(0.42, 0.56),   // blasser als der Planet → wirkt weiter weg
+      scale: rand(0.15, 0.21),   // ~45–63 px breit → klein wie in der Ferne
       t: 0,
     };
     this.shipIdx++;
@@ -622,7 +625,7 @@ class Background {
     const k = clamp((sh.x - sh.x0) / (sh.x1 - sh.x0), 0, 1);
     const fade = Math.min(1, k * 6) * Math.min(1, (1 - k) * 6);
     const pulse = 0.9 + 0.3 * Math.sin(sh.t * 5);
-    const y = sh.y + Math.sin(sh.t * 0.7) * 5;
+    const y = sh.y + Math.sin(sh.t * 0.7) * 3;   // kaum wiegender Sinkflug — passt zur Ferne
     ctx.save();
     ctx.globalAlpha = sh.alpha * fade * skyFade;
     ctx.translate(sh.x, y);
@@ -820,11 +823,11 @@ class Background {
     this.dustOff = (this.dustOff + 11 * mul * dt) % this.H;
 
     // Planeten-Flyby: über die Wellenzähler gezündet (4. Argument aus
-    // game.js) — alle ~3–5 Wellen zieht einer über den weitesten
-    // Hintergrund. Fällt die Welle (Run-Neustart), wird der Zähler frisch
-    // gesetzt. Zündet der Timer sich während des Boss-Himmels, wartet er,
-    // bis der Nachthimmel wieder da ist. Läuft der Planet aus dem Bild,
-    // ist er weg.
+    // game.js) — alle ~3–5 Wellen zieht einer in Scrollrichtung abwärts
+    // am weitesten Hintergrund vorbei. Fällt die Welle (Run-Neustart),
+    // wird der Zähler frisch gesetzt. Zündet der Timer sich während des
+    // Boss-Himmels, wartet er, bis der Nachthimmel wieder da ist.
+    // Läuft der Planet unten aus dem Bild, ist er weg.
     if (wave != null) {
       if (wave > this.planetWave) {
         this.planetWait -= wave - this.planetWave;
@@ -840,28 +843,28 @@ class Background {
     }
     if (this.planet) {
       const pl = this.planet;
-      pl.x += pl.vx * mul * dt;
-      if ((pl.vx > 0 && pl.x - pl.half > this.W) ||
-          (pl.vx < 0 && pl.x + pl.half < 0)) {
+      pl.y += pl.vy * mul * dt;
+      if (pl.y - pl.half > this.H) {
         this.planet = null;
       }
     }
 
     // Enterprise-Flyby: gleiche Wellenzähler-Logik wie der Planet (eigener
-    // Zähler, damit beide events unabhängig zünden), Zündung ebenfalls erst
-    // wenn der Nachthimmel da ist (bossSky.p < 0,02). Läuft das Schiff aus
-    // dem Bild, ist es weg.
+    // Zähler, damit beide Events unabhängig zünden), nur mit längerem
+    // Intervall (~8–14 Wellen) — sie soll selten und fern wirken. Zündung
+    // ebenfalls erst, wenn der Nachthimmel da ist (bossSky.p < 0,02).
+    // Läuft das Schiff aus dem Bild, ist es weg.
     if (wave != null) {
       if (wave > this.shipWave) {
         this.shipWait -= wave - this.shipWave;
         this.shipWave = wave;
       } else if (wave < this.shipWave) {
         this.shipWave = wave;
-        this.shipWait = randInt(3, 5);
+        this.shipWait = randInt(8, 14);
       }
       if (!this.ship && this.shipWait <= 0 && this.bossSky.p < 0.02) {
         this._spawnShip();
-        this.shipWait = randInt(3, 5);
+        this.shipWait = randInt(8, 14);
       }
     }
     if (this.ship) {
@@ -933,9 +936,10 @@ class Background {
       ctx.restore();
     }
 
-    // Planeten-Flyby: fernster Körper des Himmels — zieht HINTER Nebel-
-    // Blobs, Grid und Sternen vorbei. Folgt dem Nachthimmel-
-    // Kanal: im Dip-to-Black erloschen, über dem Boss-Nebel unsichtbar
+    // Planeten-Flyby: fernster Körper des Himmels — zieht in
+    // Scrollrichtung abwärts HINTER Nebel-Blobs, Grid und Sternen
+    // vorbei. Folgt dem Nachthimmel-Kanal: im Dip-to-Black erloschen,
+    // über dem Boss-Nebel unsichtbar
     if (this.planet && skyFade > 0.01) {
       const pl = this.planet;
       ctx.save();
