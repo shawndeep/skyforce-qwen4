@@ -207,10 +207,12 @@ class Player {
     this.maxHp = CONFIG.PLAYER_BASE_HP;
     // Laufzeit-Status, der bisher am Game haengte — pro Spieler (2P):
     this.laserT = 0;           // Laser-Restlauf (s)
+    this.laserMax = 0;         // Gesamtdauer der laufenden Laser-Aktivierung (Optik rechnet das Alter dagegen)
     this.laserAcc = 0;         // Laser-Schadens-Tick-Akkumulator
     this.shieldT = CONFIG.RESPAWN_INVULN;   // Start-Schild wie bisher (Respawn-Unverwundbarkeit)
+    this.shieldMax = 0;        // Gesamtdauer der laufenden Schild-Aktivierung (0 = Respawn/Standard)
     this.shieldHitT = 0;       // Schild-Treffer-Blitz (Optik)
-    this.laserSlots = 0;       // eingesammelte Laser-Slots — Auto-Aktivierung bei PICKUP_SLOTS
+    this.laserSlots = 0;       // eingesammelte Laser-Slots — je Druck wird einer aufgebraucht; bei vollen Slots aktiviert der Pickup direkt
     this.shieldSlots = 0;      // eingesammelte Schild-Slots — dito
     this.criticalSpoken = false; // Funkspruch „Schild kritisch" pro Durchfall nur einmal
     this.applyUpgrades(true);

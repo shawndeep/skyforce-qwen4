@@ -2,9 +2,9 @@
 /* ============================================================
    input.js — Tastatur + Pointer (Maus/Touch) + Gamepad
    Liefert normalisierte Achsen (-1..1) und Pointer-Ziele in
-   logischen Canvas-Koordinaten. Einmal-Aktionen (Bombe, Pause,
-   Mute, Bestätigen) laufen über Callbacks. Gamepads werden über
-   die native Gamepad API abgefragt (Standard-Mapping).
+   logischen Canvas-Koordinaten. Einmal-Aktionen (Bombe, Laser,
+   Schild, Pause, Mute, Bestätigen) laufen über Callbacks. Gamepads
+   werden über die native Gamepad API abgefragt (Standard-Mapping).
    2-Spieler-Modus: Achse 1 = P1 (WASD + Pad 0), Achse 2 = P2
    (Pfeile + Pad 1); splitArrows schaltet die Pfeile frei.
    ============================================================ */
@@ -27,7 +27,7 @@ class Input {
     this.axis2X = 0;                   // P2-Achsen (nur im 2-Spieler-Modus belegt)
     this.axis2Y = 0;
     this.focus = false;                // Shift = langsamer/präzise
-    this.focus2 = false;               // Fokus für P2 (rechtes Shift / LT von Pad 2)
+    this.focus2 = false;               // Fokus für P2 (nur LT von Pad 2 — rechtes Shift ist jetzt P2-Laser)
     this.splitArrows = false;          // 2P: Pfeile gehören P2, WASD bleibt P1
     this.pointerActive = false;
     this.pointerType = 'mouse';
@@ -38,6 +38,10 @@ class Input {
     this.onInteract = null;  // erste beliebige Geste (Audio unlock)
     this.onBomb = null;      // P1: Leertaste / B von Pad 1
     this.onBomb2 = null;     // P2: Enter / B von Pad 2 (nur 2-Spieler-Modus)
+    this.onLaser = null;     // P1: E / Y von Pad 1
+    this.onShield = null;    // P1: F / X von Pad 1
+    this.onLaser2 = null;    // P2: rechte Shift / Y von Pad 2
+    this.onShield2 = null;   // P2: rechte Strg / X von Pad 2
     this.onPause = null;
     this.onMute = null;
     this.onConfirm = null;
@@ -78,6 +82,12 @@ class Input {
           if (this.isPlaying && this.isPlaying() && this.onBomb2) this.onBomb2();
           else if (this.onConfirm) this.onConfirm();
         }
+        // Laser/Schild früh starten: E/F (P1) bzw. rechte Shift/Strg (P2) —
+        // das Game leitet die Kanten nur im laufenden Run weiter
+        else if (e.code === 'KeyE' && this.onLaser) this.onLaser();
+        else if (e.code === 'KeyF' && this.onShield) this.onShield();
+        else if (e.code === 'ShiftRight' && this.onLaser2) this.onLaser2();
+        else if (e.code === 'ControlRight' && this.onShield2) this.onShield2();
         else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && this.onMenuSide) this.onMenuSide(-1);
         else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && this.onMenuSide) this.onMenuSide(1);
         else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && this.onMenuNav) this.onMenuNav(-1);
@@ -216,10 +226,10 @@ class Input {
     this.axisY = y;
     this.axis2X = x2;
     this.axis2Y = y2;
-    // Fokus: 1P — beide Shifts ziehen P1 (wie bisher); 2P — P1 = linkes
-    // Shift / LT von Pad 1, P2 = rechtes Shift / LT von Pad 2
-    this.focus = this.isDown('ShiftLeft') || (!this.splitArrows && this.isDown('ShiftRight')) || lt1;
-    this.focus2 = this.splitArrows && (this.isDown('ShiftRight') || lt2);
+    // Fokus: linkes Shift / LT von Pad 1 ziehen P1 (1P und 2P); P2 hat in
+    // 2P nur noch LT von Pad 2 — rechtes Shift ist jetzt P2-Laser (Edge oben)
+    this.focus = this.isDown('ShiftLeft') || lt1;
+    this.focus2 = this.splitArrows && lt2;
   }
 
   /* ---------- Gamepad (native Gamepad API, Standard-Mapping) ---------- */
@@ -266,8 +276,9 @@ class Input {
   // Hysterese-Latch (feuert bei |Wert| > 0.55, Reset unter 0.30), damit
   // nicht pro Frame gewechselt wird. Gibt die Achsen zurück (Stick +
   // D-Pad gemergt, -1..1); das Game filtert die Aktionen nach State.
-  // slot 0 = 1. Pad (P1): B feuert P1s Bombe; slot 1 = 2. Pad (P2): B
-  // feuert P2s Bombe. Menüs bleiben bei beiden Pads gleich belegt.
+  // slot 0 = 1. Pad (P1): B feuert P1s Bombe, Y/X dessen Laser/Schild;
+  // slot 1 = 2. Pad (P2): dito für P2. Menüs bleiben bei beiden Pads
+  // gleich belegt (A bestätigt, B geht zurück).
   _pollGamepad(pad, slot) {
     // Left-Stick (Achsen 0/1) — reine Stick-Werte für die Navigation
     let sx = 0, sy = 0;
@@ -304,6 +315,14 @@ class Input {
         const bombCb = slot === 1 ? this.onBomb2 : this.onBomb;
         if (bombCb) bombCb();
       } else if (this.onPause) this.onPause();
+    }
+    if (edge(3) && this.isPlaying && this.isPlaying()) {  // Y = Laser (eigener Slot)
+      const laserCb = slot === 1 ? this.onLaser2 : this.onLaser;
+      if (laserCb) laserCb();
+    }
+    if (edge(2) && this.isPlaying && this.isPlaying()) {  // X = Schild (eigener Slot)
+      const shieldCb = slot === 1 ? this.onShield2 : this.onShield;
+      if (shieldCb) shieldCb();
     }
     if (edge(9) && this.onPause) this.onPause();        // Start = Pause
     if (edge(8) && this.onMute) this.onMute();          // Select = Ton

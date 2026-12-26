@@ -4,6 +4,9 @@
    States: 'menu' | 'playing' | 'paused' | 'shop' | 'gameover' | 'records'
    ============================================================ */
 
+// Sekunden-Dauer für Banner-Texte (deutsches Komma statt Punkt)
+const secText = (d) => String(Math.round(d * 10) / 10).replace('.', ',');
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -166,6 +169,21 @@ class Game {
     // bleibt Enter "Bestaetigen" (onConfirm)
     inp.onBomb2 = () => {
       if (this.state === 'playing') this.useBomb2();
+    };
+    // Laser/Schild früh starten: E/F (Tastatur P1), rechte Shift/Strg (P2),
+    // Y/X am jeweiligen Pad — jeder Druck verbraucht EINEN Slot und wirkt
+    // immer vollwertig 5 s (das Game leitet die Kanten nur im Run weiter)
+    inp.onLaser = () => {
+      if (this.state === 'playing') this.useLaser();
+    };
+    inp.onShield = () => {
+      if (this.state === 'playing') this.useShield();
+    };
+    inp.onLaser2 = () => {
+      if (this.state === 'playing') this.useLaser2();
+    };
+    inp.onShield2 = () => {
+      if (this.state === 'playing') this.useShield2();
     };
     inp.onConfirm = () => {
       if (cl(true)) return;
@@ -496,6 +514,38 @@ class Game {
     this._bombBlast(p);
   }
 
+  /* ---------- Laser / Schild: manueller Frühstart ---------- */
+  useLaser() {
+    this._useLaserFor(this.player);
+  }
+  // 2P: Laser von P2 (rechte Shift / Y von Pad 2)
+  useLaser2() {
+    this._useLaserFor(this.player2);
+  }
+  // Frühstart: mindestens 1 Slot geladen und noch kein Laser aktiv — pro
+  // Druck geht EIN Slot ab, die Wirkung ist immer vollwertig (LASER_DURATION).
+  // Kein Slot frei beim Pickup? Dann aktiviert er direkt (siehe Pickup).
+  _useLaserFor(p) {
+    if (!p || p.dead || p.laserT > 0 || p.laserSlots <= 0) return;
+    p.laserSlots--;
+    this._activateLaser(p);
+  }
+  useShield() {
+    this._useShieldFor(this.player);
+  }
+  // 2P: Schild von P2 (rechte Strg / X von Pad 2)
+  useShield2() {
+    this._useShieldFor(this.player2);
+  }
+  // Dito für die Schutzblase (volle SHIELD_DURATION, ein Slot pro Druck);
+  // shieldT > 0 blockt die Taste auch während des Respawn-Schutzes (der
+  // zählt wie ein aktives Schild)
+  _useShieldFor(p) {
+    if (!p || p.dead || p.shieldT > 0 || p.shieldSlots <= 0) return;
+    p.shieldSlots--;
+    this._activateShield(p);
+  }
+
   // Bombe-Explosion ohne Abzug (wird auch bei Überfüllung durch Pickups genutzt)
   // 2P: Explosion am Auslöser des eigenen Jets
   _bombBlast(p) {
@@ -613,6 +663,7 @@ class Game {
     p.hp = p.maxHp;
     p.invuln = CONFIG.RESPAWN_INVULN;
     p.shieldT = CONFIG.RESPAWN_INVULN;   // Respawn-Schutz: gleiche türkise Blase wie beim Pickup
+    p.shieldMax = 0;                     // Fade-Bezug zurück auf die Konstante (wie zu Run-Beginn)
     p.x = p.slot === 2 ? CONFIG.W / 2 + 70 : CONFIG.W / 2;
     p.y = CONFIG.H - 130;
     p.weaponLevel = Math.max(1, p.weaponLevel - 2);
@@ -726,18 +777,18 @@ class Game {
     } else if (pk.type === 'wingman') {
       this._spawnWingman(p);
     } else if (pk.type === 'laser') {
-      // Slot gesammelt; bei PICKUP_SLOTS/3 feuert die Lasersäule sofort
-      p.laserSlots++;
       if (p.laserSlots >= CONFIG.PICKUP_SLOTS) {
-        p.laserSlots = 0;
+        // Slots schon voll: dieser Pickup aktiviert die Lasersäule direkt
         this._activateLaser(p);
+      } else {
+        p.laserSlots++;
       }
     } else if (pk.type === 'shield') {
-      // Slot gesammelt; bei PICKUP_SLOTS/3 entsteht die Schutzblase sofort
-      p.shieldSlots++;
       if (p.shieldSlots >= CONFIG.PICKUP_SLOTS) {
-        p.shieldSlots = 0;
+        // Slots schon voll: dieser Pickup aktiviert die Schutzblase direkt
         this._activateShield(p);
+      } else {
+        p.shieldSlots++;
       }
     }
     this.particles.explosion(pk.x, pk.y, pk.color, 10, 0.5);
@@ -766,16 +817,18 @@ class Game {
     SoundFX.announce('wingman');
   }
 
-  // Vollladung (PICKUP_SLOTS Laser-Slots): für CONFIG.LASER_DURATION
-  // Sekunden feuert der Jet eine dicke Lasersäule aus der Bugspitze
-  // senkrecht nach oben (2P: pro Pilot)
-  _activateLaser(p) {
+  // Lasersäule aus der Bugspitze senkrecht nach oben (2P: pro Pilot):
+  // jede Aktivierung (Pickup bei vollen Slots oder manueller Frühstart per
+  // Taste/Pad) läuft vollwertig mit CONFIG.LASER_DURATION
+  _activateLaser(p, dur) {
     if (!p) return;
-    p.laserT = CONFIG.LASER_DURATION;
+    if (!(dur > 0)) dur = CONFIG.LASER_DURATION;
+    p.laserT = dur;
+    p.laserMax = dur;   // Gesamtdauer dieser Aktivierung — Optik rechnet das Alter dagegen
     p.laserAcc = 0;
-    this.banner('LASER STRAHL', CONFIG.LASER_DURATION + ' Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
+    this.banner('LASER STRAHL', secText(dur) + ' Sekunden Lasersäule — alles in der Bahn wird zerschmolzen', 1.5);
     SoundFX.laserOn();
-    SoundFX.laserDroneOn(CONFIG.LASER_DURATION); // bedrohlicher Dauerton
+    SoundFX.laserDroneOn(dur); // bedrohlicher Dauerton
     SoundFX.announce('laser');
   }
 
@@ -828,7 +881,7 @@ class Game {
     const ny = p.skin.nose * p.r;
     const x = p.x - ny * Math.sin(p.tilt);
     const baseY = p.y + ny * Math.cos(p.tilt);
-    const age = CONFIG.LASER_DURATION - p.laserT;
+    const age = (p.laserMax || CONFIG.LASER_DURATION) - p.laserT;
     // schneller Doppelflackerern + kurzer Auf-/Abschalt-Blitz
     const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
     const k = clamp(age * 6, 0, 1) * clamp(p.laserT * 4, 0, 1) * flick;
@@ -881,7 +934,7 @@ class Game {
     const ny = p.skin.nose * p.r;
     const x = p.x - ny * Math.sin(p.tilt);
     const y = p.y + ny * Math.cos(p.tilt);
-    const age = CONFIG.LASER_DURATION - p.laserT;
+    const age = (p.laserMax || CONFIG.LASER_DURATION) - p.laserT;
     const flick = 0.86 + 0.14 * Math.sin(age * 42) * Math.sin(age * 17 + 1.3);
     const k = clamp(age * 6, 0, 1) * clamp(p.laserT * 4, 0, 1) * flick;
     ctx.save();
@@ -907,13 +960,16 @@ class Game {
     ctx.restore();
   }
 
-  // Vollladung (PICKUP_SLOTS Schild-Slots): türkise Schutzblase um den
-  // Jet (2P: pro Pilot)
-  _activateShield(p) {
+  // Türkise Schutzblase um den Jet (2P: pro Pilot): jede Aktivierung
+  // (Pickup bei vollen Slots oder manueller Frühstart per Taste/Pad) läuft
+  // vollwertig mit CONFIG.SHIELD_DURATION
+  _activateShield(p, dur) {
     if (!p) return;
-    p.shieldT = CONFIG.SHIELD_DURATION;
+    if (!(dur > 0)) dur = CONFIG.SHIELD_DURATION;
+    p.shieldT = dur;
+    p.shieldMax = dur;  // Gesamtdauer dieser Aktivierung — Ein-/Ausblenden rechnet dagegen
     p.shieldHitT = 0;
-    this.banner('SCHUTZSCHILD', CONFIG.SHIELD_DURATION + ' Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
+    this.banner('SCHUTZSCHILD', secText(dur) + ' Sekunden unverwundbar — feindliche Kugeln prallen ab', 1.5);
     SoundFX.shieldOn();
     SoundFX.announce('shield');
   }
@@ -966,7 +1022,7 @@ class Game {
     if (!p || p.dead || p.shieldT <= 0) return;
     const R = p.r * (p.skin.shieldMul || CONFIG.SHIELD_RADIUS_MUL);   // Blasenradius an die Jet-Größe angepasst
     // Kurzes Ein-/Ausblenden an den Rändern der Laufzeit
-    const fade = Math.min(1, p.shieldT * 2.5, (CONFIG.SHIELD_DURATION - p.shieldT) * 2.5);
+    const fade = Math.min(1, p.shieldT * 2.5, ((p.shieldMax || CONFIG.SHIELD_DURATION) - p.shieldT) * 2.5);
     const hit = Math.max(0, p.shieldHitT);      // Aufblitzen bei Kugelkontakt
     const t = p.t;
     ctx.save();
@@ -1515,11 +1571,11 @@ class Game {
         ctx.beginPath(); ctx.arc(cx + 6.5, cy - 7.5, 1.6, 0, TAU); ctx.fill();
       }
     } else if (kind === 'laser') {
+      // Schlanker gerader Strahl: gruener Koerper + heller Kern (J3)
       ctx.fillStyle = color;
-      ctx.fillRect(cx - 2, cy - 2, 4, 8.5);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 8.5); ctx.lineTo(cx + 5, cy - 1.5); ctx.lineTo(cx - 5, cy - 1.5);
-      ctx.closePath(); ctx.fill();
+      ctx.fillRect(cx - 1.8, cy - 8, 3.6, 16);
+      ctx.fillStyle = '#d9ffe6';
+      ctx.fillRect(cx - 0.6, cy - 8, 1.2, 16);
     } else {
       ctx.beginPath();
       ctx.moveTo(cx, cy - 7.5);
