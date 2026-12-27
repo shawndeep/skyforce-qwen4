@@ -9,6 +9,7 @@
    ============================================================ */
 
 const GAME_CHANGELOG = [
+  { v: "0.1.143", d: "2026-12-27", m: "Audio: Neuer Boss-Track Schallbruch im Donnerbreak-Stil (176 BPM) mit Breakdown, Riser und Slide-Growl-Sub; Boss-Pool jetzt 8 Tracks" },
   { v: "0.1.142", d: "2026-12-27", m: "Neues Feature: globale Highscore Liste mit Cloudflare Worker und KV Backend" },
   { v: "0.1.141", d: "2026-12-27", m: "Seiten HUD Knoepfe etwas groesser und Abstand erhoeht" },
   { v: "0.1.140", d: "2026-12-27", m: "Bombe folgt jetzt der Slot-Logik von Laser und Schild" },
@@ -108,5 +109,4 @@ const GAME_CHANGELOG = [
   { v: "0.1.44", d: "2026-12-17", m: "Schuetzen-Upgrade: Gradienten-Panzerung, Doppellauf-Canon folgt dem Spieler, Lade-Gluehen + Muendungsblitz, Scan-Visier und Hover-Jets; Galerie mitgezogen" },
   { v: "0.1.43", d: "2026-12-17", m: "Drohnen-Upgrade: Pfeil-Silhouette mit Gradienten-Rumpf, pulsierendem Sensorauge, Ionen-Schimmer am Heck und Banking in die Sinus-Kurve; Galerie mitgezogen" },
   { v: "0.1.41", d: "2026-12-17", m: "Stimme getunt: Funk-Rahmen (Klicks + Statik), Musik-Duck, Feintuning pro Ansage" },
-  { v: "0.1.40", d: "2026-12-17", m: "Testseite sprachansagen-test.html: alle Kommando-Funk-Ansagen per Button testbar" },
 ];

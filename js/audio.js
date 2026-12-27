@@ -803,6 +803,112 @@ const MUSIC_TRACKS = {
     },
   },
 
+  /* Boss-Kandidat 8 - "Schallbruch": Donnerbreak-artiges D&B, dunkler und
+     luftiger: tiefer Sub-Roll mit Slide-Growl, Cm-Ab-Fm-Bb-Progression,
+     Breakdown-Takt mit Uhr-Ticks, Riser und Herz-Schlaegen, danach ein
+     16tel-Snare-Build in die Rueckkehr. 4 Takte (64 Steps) ~ 5.45 s. */
+  schallbruch: {
+    name: 'Schallbruch',
+    bpm: 176, div: 4, len: 64,
+    play(self, step, t, spb) {
+      const ci = ((step / 16) | 0) % 4; // Takt 0..3
+      const inBar = step % 16;
+      const roots = [36, 32, 29, 34]; // C2 Ab1 F1 Bb1 (Sub-Roots)
+      const tones = [
+        [48, 51, 55, 60], // Cm
+        [44, 48, 51, 56], // Ab
+        [41, 44, 48, 53], // Fm (Breakdown-Pad, tief)
+        [46, 50, 53, 58], // Bb
+      ];
+      const ch = tones[ci];
+      const root = roots[ci];
+
+      // 1) Kalter Pad-Schleier je Takt (ausser im Breakdown)
+      if (ci !== 2 && inBar === 0) {
+        for (let i = 0; i < ch.length; i++) {
+          self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: spb * 14, gain: 0.042, attack: 0.5, dest: self.musicGain, time: t });
+        }
+      }
+
+      if (ci === 2) {
+        // 2) BREAKDOWN (Takt 3): kein Drum-Setup, stattdessen Sub-Bloom,
+        //    Takt-Uhr und Riser — Spannung fuer die Rueckkehr
+        if (inBar === 0) {
+          // Sub-Bloom: Root mit langem Attack, dazu das tiefe Fm-Pad
+          self._tone({ type: 'sine', freq: self._freqFromMidi(root), dur: spb * 15, gain: 0.26, attack: 0.9, dest: self.musicGain, time: t });
+          for (let i = 0; i < ch.length; i++) {
+            self._tone({ type: 'triangle', freq: self._freqFromMidi(ch[i]), dur: spb * 15, gain: 0.048, attack: 0.8, dest: self.musicGain, time: t });
+          }
+        }
+        if (inBar < 8) {
+          // 16tel-Ticks wie eine Uhr
+          self._noise({ filterType: 'highpass', filterFreq: 9000, dur: 0.012, gain: 0.018, dest: self.musicGain, time: t });
+        } else {
+          // Riser: alle 16tel, Highpass und Gain steigen Schritt fuer Schritt
+          const k = inBar - 8; // 0..7
+          self._noise({ filterType: 'highpass', filterFreq: 1200 + 800 * k, dur: 0.05, gain: 0.025 + 0.011 * k, dest: self.musicGain, time: t });
+        }
+        // Herz-Schlaege: rasender Puls in der zweiten Haelfte
+        if (inBar === 8 || inBar === 12) {
+          self._tone({ type: 'sine', freq: 88, slideTo: 40, dur: 0.28, gain: 0.3, attack: 0.008, dest: self.musicGain, time: t });
+        }
+      } else {
+        // 3) Breakbeat-Kick: 1, die 3-and — plus Fill am Loop-Ende
+        if (inBar === 0 || inBar === 6 || inBar === 10 || (ci === 3 && inBar === 14)) {
+          self._tone({ type: 'sine', freq: 150, slideTo: 42, dur: 0.1, gain: 0.46, attack: 0.002, dest: self.musicGain, time: t });
+        }
+        // 4) Snares auf 2 & 4 + Ghosts; im letzten Takt 16tel-Snare-Build
+        if (ci === 3 && inBar >= 10) {
+          self._noise({ filterType: 'highpass', filterFreq: 1900, dur: 0.07, gain: 0.07 + 0.09 * ((inBar - 10) / 5), dest: self.musicGain, time: t });
+        } else if (inBar === 4 || inBar === 12) {
+          self._noise({ filterType: 'highpass', filterFreq: 1850, dur: 0.09, gain: 0.15, dest: self.musicGain, time: t });
+          self._noise({ filterType: 'highpass', filterFreq: 5300, dur: 0.05, gain: 0.05, dest: self.musicGain, time: t });
+        } else if ((inBar === 7 || inBar === 15) && ci !== 3) {
+          self._noise({ filterType: 'highpass', filterFreq: 2000, dur: 0.05, gain: 0.06, dest: self.musicGain, time: t });
+        }
+        // 5) Hats
+        if (inBar % 2 === 1) {
+          self._noise({ filterType: 'highpass', filterFreq: 7300, dur: 0.022, gain: 0.045, dest: self.musicGain, time: t });
+        }
+        // 6) Offenes Hat
+        if (inBar === 14) {
+          self._noise({ filterType: 'highpass', filterFreq: 6800, dur: 0.1, gain: 0.05, dest: self.musicGain, time: t });
+        }
+        // 7) Rollender Sub: Sinus-Root + Slide-Growl (Saege root+12 -> root+5,
+        //    mit verstimmter zweiter Saege fuer Schwebung)
+        if (inBar === 0 || inBar === 10) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(root), dur: spb * 5, gain: 0.28, attack: 0.006, dest: self.musicGain, time: t });
+          const f = self._freqFromMidi(root + 12);
+          self._tone({ type: 'sawtooth', freq: f, slideTo: self._freqFromMidi(root + 5), dur: spb * 4, gain: 0.055, attack: 0.006, dest: self.musicGain, time: t });
+          self._tone({ type: 'sawtooth', freq: f * 1.007, slideTo: self._freqFromMidi(root + 5) * 1.007, dur: spb * 4, gain: 0.04, attack: 0.006, dest: self.musicGain, time: t });
+        }
+        // 8) Synkopischer Schub
+        if (inBar === 6) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(root), dur: spb * 3, gain: 0.2, attack: 0.006, dest: self.musicGain, time: t });
+        }
+        // 9) Oktav-Pickup in den Loop-Start
+        if (ci === 3 && inBar === 12) {
+          self._tone({ type: 'sine', freq: self._freqFromMidi(root + 12), dur: spb * 2, gain: 0.14, attack: 0.005, dest: self.musicGain, time: t });
+        }
+        // 10) Crash beim Rueckkehr-Moment nach dem Breakdown
+        if (ci === 3 && inBar === 0) {
+          self._noise({ filterType: 'highpass', filterFreq: 5600, dur: 0.7, gain: 0.1, dest: self.musicGain, time: t });
+        }
+      }
+      // 11) Sparsames Motiv mit Echo (in den Groove-Takten)
+      const melody = { 8: 63, 12: 67, 24: 72, 30: 70, 56: 70, 60: 72 };
+      if (melody[step] != null) {
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(melody[step]), dur: 0.9, gain: 0.075, attack: 0.02, dest: self.musicGain, time: t });
+        self._tone({ type: 'triangle', freq: self._freqFromMidi(melody[step]), dur: 0.7, gain: 0.03, attack: 0.02, dest: self.musicGain, time: t + spb * 4 });
+      }
+      // 12) Loop-Spitze: Sub-Knell + Hochglanz-Scheuer
+      if (step === 0) {
+        self._tone({ type: 'sine', freq: 52, slideTo: 24, dur: 0.9, gain: 0.17, attack: 0.01, dest: self.musicGain, time: t });
+        self._noise({ filterType: 'highpass', filterFreq: 9000, dur: 0.35, gain: 0.035, dest: self.musicGain, time: t });
+      }
+    },
+  },
+
   /* Game Over: langsam & melancholisch (60 BPM, Am F C E) */
   gameover: {
     bpm: 60, div: 2, len: 32,
@@ -1123,7 +1229,7 @@ const WAVE_TRACK_CYCLE = ['fredagain', 'actionA', 'actionB', 'actionC', 'menufun
    laeuft ueber Runs hinweg weiter (wird nie zurueckgesetzt). Neue Boss-Tracks
    einfach hier eintragen (Keys siehe MUSIC_TRACKS) — die Auswahl passt sich
    automatisch an. */
-const BOSS_TRACKS = ['boss', 'stahlregen', 'nachtmahr', 'letztechance', 'maschinenherz', 'donnerbreak', 'brandbeschleuniger'];
+const BOSS_TRACKS = ['boss', 'stahlregen', 'nachtmahr', 'letztechance', 'maschinenherz', 'donnerbreak', 'brandbeschleuniger', 'schallbruch'];
 
 /* ---------- Funk-Ansagen (AN/AUS) ----------
    commsOn: true = Ansagen AN (Stimme via Web-Speech-API + synthetisierte
