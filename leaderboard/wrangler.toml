@@ -1,0 +1,14 @@
+# Konfiguration für den Sky-Force-Bestlisten-Worker (Cloudflare Workers)
+# Schritt-für-Schritt-Anleitung: README.md in diesem Ordner
+
+name = "skyforce-leaderboard"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# KV-Namespace für die globale Top-Liste.
+# Die id kommt von:  npx wrangler kv namespace create LEADERBOARD
+# (die ausgegebene id hier eintragen — HIER_EINE_ID_EINTRAGEN ersetzen,
+#  sonst scheitert der Deploy mit einer klaren Fehlermeldung)
+[[kv_namespaces]]
+binding = "LEADERBOARD"
+id = "ed482f5853d44979b3031a3b32646df2"

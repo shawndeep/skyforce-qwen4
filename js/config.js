@@ -14,6 +14,12 @@ const CONFIG = {
   // Speicher-Schlüssel (localStorage)
   SAVE_KEY: 'skyfo…e-v1',
 
+  // Globale Highscore-Liste (Cloudflare Worker + KV). Leer = Feature bleibt
+  // komplett ausgeblendet und das Spiel laeuft rein lokal. Nach dem Deploy
+  // (siehe leaderboard/README.md) die Worker-URL hier eintragen:
+  //   LEADERBOARD_API: 'https://skyforce-leaderboard.DEIN-SUBDOMAIN.workers.dev',
+  LEADERBOARD_API: 'https://skyforce-leaderboard.skyforce-leaderboard.workers.dev',
+
   // Spiel
   START_LIVES: 3,
   START_BOMBS: 2,

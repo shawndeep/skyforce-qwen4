@@ -445,11 +445,14 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 
 .shop-hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
 
-/* ---------- Bestenliste (lokale Top 10) ---------- */
+/* ---------- Bestenliste (Top 10 lokal / Top 100 global) ---------- */
 .records-list {
   text-align: left;
   margin-bottom: 10px;
-  max-height: 308px;          /* bei kleinen Fensterhoehen scrollt die Liste */
+  /* Feste Hoehe: Panel bleibt auf beiden Reiteln (LOKAL/GLOBAL), in jedem
+     Ladezustand und bei jeder Listenlaenge gleich groß — die Box
+     verschiebt sich beim Reiterwechsel nicht. Zu lange Listen scrollen. */
+  height: 308px;
   overflow-y: auto;
 }
 .rec-row {
@@ -489,6 +492,12 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 }
 .rec-empty {
   padding: 14px 10px;
+  /* Der Listenbereich hat jetzt feste Hoehe — Hinweistexte (leer/laden/
+     Fehler) mittig darin platzieren statt oben buendig */
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 13px;
   color: var(--muted);
   text-align: center;
@@ -527,7 +536,8 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
 .txt-status.ok { color: var(--good); }
 .txt-status.warn { color: var(--accent-3); }
 
-/* Namens-Zeile im Game-Over-Panel (nur bei Platz in den Top 10 sichtbar) */
+/* Namens-Zeile im Game-Over-Panel (sichtbar bei Platz in den Top 10
+   oder wenn global eingereicht werden kann) */
 .go-name-row {
   margin: 2px 0 10px;
   text-align: left;          /* Panel ist zentriert — Labels/Feld nicht */
@@ -537,6 +547,43 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
   margin-bottom: 6px;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* Einreichungs-Zeile fuer die globale Bestenliste (nur bei gesetzter API) */
+.go-global-row { margin: 2px 0 6px; }
+
+/* Reiter LOKAL/GLOBAL ueber der Bestenliste — unsichtbar, solange keine
+   API gesetzt ist (dann bleibt nur die lokale Liste) */
+.rec-tabs {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 2px 0 12px;
+}
+.rec-tab {
+  flex: 1 1 0;
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.rec-tab:hover { color: var(--text); background: rgba(53, 224, 255, 0.08); }
+/* Aktiver Reiter: gleiche helle Fuellung wie .btn.kb-focus (siehe oben) */
+.rec-tab.active {
+  color: #eafcff;
+  background: linear-gradient(180deg, rgba(53, 224, 255, 0.32), rgba(53, 224, 255, 0.14));
+  border-color: #7deeff;
+  text-shadow: 0 0 8px rgba(53, 224, 255, 0.40);
+}
+/* Tastatur-Markierung (↑/↓): Glow-Ring wie bei .btn.kb-focus */
+.rec-tab.kb-focus {
+  box-shadow: 0 0 0 2px rgba(53, 224, 255, 0.50), 0 0 22px rgba(53, 224, 255, 0.55);
 }
 
 /* ---------- Changelog-Popup ("Was ist neu?" beim Start) ---------- */
@@ -595,7 +642,7 @@ details.controls[open] > summary::after { transform: rotate(90deg); }
   details.controls > summary { padding: 7px 2px; }
   .ctrl { padding: 3px 2px; font-size: 12px; }
   .jet-select { margin: 8px 0 4px; }
-  .records-list { max-height: 220px; }
+  .records-list { height: 220px; }
   .changelog-list { max-height: 200px; }
   /* Volle Breite bleibt, hoeher wird's nicht (kein verzerrtes Scaling —
      object-fit:contain zentriert das quadratische Logo in der Box) */

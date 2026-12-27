@@ -24,6 +24,7 @@
   const missing = [];
   if (typeof GAME_VERSION === 'undefined') missing.push('GAME_VERSION');
   if (typeof CONFIG === 'undefined') missing.push('CONFIG');
+  if (typeof Leaderboard === 'undefined') missing.push('Leaderboard');
   if (typeof SoundFX === 'undefined') missing.push('SoundFX');
   if (typeof Input === 'undefined') missing.push('Input');
   if (typeof ParticleSystem === 'undefined') missing.push('ParticleSystem');

@@ -127,10 +127,17 @@ class UI {
       goName: document.getElementById('go-name'),
       goNameStatus: document.getElementById('go-name-status'),
       btnGoNameSave: document.getElementById('btn-go-name-save'),
+      goGlobalRow: document.getElementById('go-global-row'),
+      btnGoSubmit: document.getElementById('btn-go-submit'),
+      goGlobalStatus: document.getElementById('go-global-status'),
       shopCoins: document.getElementById('shop-coins'),
       shopList: document.getElementById('shop-list'),
       recList: document.getElementById('rec-list'),
       recStatus: document.getElementById('rec-status'),
+      recTabs: document.getElementById('rec-tabs'),
+      recTabLocal: document.getElementById('rec-tab-local'),
+      recTabGlobal: document.getElementById('rec-tab-global'),
+      recHint: document.getElementById('rec-hint'),
       btnRecClear: document.getElementById('btn-records-clear'),
       btnMute: document.getElementById('btn-mute'),
       btnMuteMenu: document.getElementById('btn-mute-menu'),
@@ -171,6 +178,18 @@ class UI {
     // Top 10) — bestimmt, ob die Namens-Zeile angeboten wird und auf
     // welchen Eintrag der Name angewendet wird
     this._goRank = 0;
+    // State der globalen Einreichung am Game Over: der einzureichende
+    // Eintrag, ob laeuft gerade ein Submit und das Ergebnis (null = offen)
+    this._goEntry = null;
+    this._goSubmitBusy = false;
+    this._goResult = null;
+
+    // Bestenliste: aktiver Reiter ('local'/'global') + Daten der globalen
+    // Liste (Ladezustand, Fehlermeldung, Einträge)
+    this._recTab = 'local';
+    this._globalList = [];
+    this._globalLoading = false;
+    this._globalError = '';
 
     // "Was ist neu?"-Popup (js/changelog.js): modal ueber dem Hauptmenü.
     // Solange es offen ist, blockiert es die Spielsteuerung (game.js
@@ -179,13 +198,22 @@ class UI {
     this.changelogOpen = false;
 
     this._bindButtons();
+    // Reiter + Hinweistext der Bestenliste passend zur API-Konfiguration setzen
+    this._syncRecTabs();
 
     // Game-Over-Namensfeld: Enter speichert den Namen sofort (mit
-    // Statusmeldung), Escape gibt den Fokus frei. Die globale
-    // Tastatursteuerung (input.js) laesst Text-Felder in Ruhe.
+    // Statusmeldung). Gibt es keinen lokalen Top-10-Platz, die Zeile
+    // ist aber trotzdem sichtbar (globale Einreichung moeglich),
+    // reicht Enter den Score direkt global ein. Escape gibt den Fokus
+    // frei. Die globale Tastatursteuerung (input.js) laesst
+    // Text-Felder in Ruhe.
     if (this.el.goName) {
       this.el.goName.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); this._saveGoName(false); }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (this._goNameVisible()) this._saveGoName(false);
+          else this._submitGlobal();
+        }
         else if (e.key === 'Escape') { e.preventDefault(); this.el.goName.blur(); }
       });
     }
@@ -225,10 +253,20 @@ class UI {
     on('btn-shop-close', () => g.closeShop());
     on('btn-records-clear', () => this._clearRecords());
     on('btn-records-close', () => g.closeRecords());
+    // Bestenliste-Reiter LOKAL/GLOBAL (nur sichtbar, wenn API gesetzt)
+    on('rec-tab-local', () => this._setRecTab('local'));
+    on('rec-tab-global', () => {
+      // Aktiven GLOBAL-Tab erneut klicken laedt die Liste neu
+      // (z. B. nach einem Ladefehler); sonst einfach wechseln
+      if (this._recTab === 'global') this._loadGlobal();
+      else this._setRecTab('global');
+    });
     on('btn-resume', () => g.resume());
     on('btn-quit', () => g.quitToMenu());
     on('btn-menu-go', () => { this._flushGoName(); g.quitToMenu(); });
     on('btn-go-name-save', () => this._saveGoName(false));
+    // Score global einreichen (Zeile nur sichtbar, wenn API gesetzt ist)
+    on('btn-go-submit', () => this._submitGlobal());
     on('btn-mute', () => g.toggleMute());
     on('btn-mute-menu', () => g.toggleMute());
     on('btn-music', () => g.cycleMusicTrack());
@@ -282,7 +320,7 @@ class UI {
   }
 
   showGameOver(result) {
-    // result: { score, wave, coinsEarned, newRecord, rank }
+    // result: { score, wave, coinsEarned, newRecord, rank, entry }
     if (this.el.goScore) this.el.goScore.textContent = formatScore(result.score);
     if (this.el.goHiscore) this.el.goHiscore.textContent = formatScore(this.game.save.hiscore || 0);
     if (this.el.goWave) this.el.goWave.textContent = String(result.wave);
@@ -296,15 +334,30 @@ class UI {
         this.el.goRank.textContent = rank ? '#' + rank : '';
       }
     }
-    // Namens-Eintragung: nur anbieten, wenn der Run in den Top 10 kommt.
-    // Vorbelegung = letzter verwendeter Name (save.name); leer uebernehmen
-    // ist erlaubt und faerbt den Eintrag anonym („—")
+    // Eintrag fuer die globale Einreichung merken (null = nichts);
+    // Submit-Zustand des Previous Runs verwerfen
+    this._goEntry = result.entry || null;
+    this._goSubmitBusy = false;
+    this._goResult = null;
+    // Namens-Zeile anbieten, wenn ein Run in den Top 10 kommt ODER global
+    // eingereicht werden kann (der Name soll zur Einreichung mitgegeben
+    // werden koennen). Der lokale "Name speichern"-Button bleibt an den
+    // Top-10-Platz gebunden. Vorbelegung = letzter verwendeter Name
+    // (save.name); leer uebernehmen ist erlaubt und faerbt den Eintrag
+    // anonym ("—")
     this._goRank = result.rank || 0;
-    const nameVisible = this._goRank > 0;
+    const globalOk = Leaderboard.available() && result.score > 0;
+    const nameVisible = (this._goRank > 0) || globalOk;
     if (this.el.goNameRow) this.el.goNameRow.style.display = nameVisible ? '' : 'none';
-    if (this.el.btnGoNameSave) this.el.btnGoNameSave.style.display = nameVisible ? '' : 'none';
+    if (this.el.btnGoNameSave) this.el.btnGoNameSave.style.display = (this._goRank > 0) ? '' : 'none';
+    if (this.el.goGlobalRow) this.el.goGlobalRow.style.display = globalOk ? '' : 'none';
+    if (this.el.btnGoSubmit) {
+      this.el.btnGoSubmit.disabled = false;
+      this.el.btnGoSubmit.textContent = 'GLOBAL EINREICHEN';
+    }
     if (this.el.goName) this.el.goName.value = (this.game.save && this.game.save.name) || '';
     this._goNameStatus('', null);
+    this._goGlobalStatus('', null);
     this.showScreen('gameover');
     // Namensfeld direkt fokussieren, damit sofort getippt werden kann
     if (nameVisible && this.el.goName) {
@@ -352,6 +405,68 @@ class UI {
   // (NOCHMAL / UPGRADES / Zum Menu) — die Eintragung geht nicht verloren
   _flushGoName() {
     if (this._goNameVisible()) this._saveGoName(true);
+  }
+
+  /* ---------- Globale Einreichung (Bestenlisten-Server) ---------- */
+  // Ist die Einreichungs-Zeile gerade sichtbar (API gesetzt + Elemente da)?
+  _goGlobalVisible() {
+    return !!(Leaderboard.available() && this.el.goGlobalRow &&
+      this.el.goGlobalRow.style.display !== 'none');
+  }
+
+  // Statuszeile unter dem Einreich-Button (gruen = ok / gelb = Warnung)
+  _goGlobalStatus(msg, kind) {
+    const el = this.el.goGlobalStatus;
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('ok', kind === 'ok');
+    el.classList.toggle('warn', kind === 'warn');
+  }
+
+  // Score des aktuellen Runs in die globale Top-100-Liste einreichen.
+  // Guards: keine API / Submit laeuft schon / in diesem Run schon
+  // eingereicht -> No-op. Der Name kommt frisch aus dem Feld (das
+  // lokale Speichern ist nicht noetig); leere Namen speichert der
+  // Server als "Anonym".
+  _submitGlobal() {
+    if (!Leaderboard.available() || this._goSubmitBusy || this._goResult) return;
+    const entry = this._goEntry;
+    if (!entry || !(entry.s > 0)) return;
+    const name = cleanPlayerName(this.el.goName ? this.el.goName.value : '');
+    this._goSubmitBusy = true;
+    if (this.el.btnGoSubmit) {
+      this.el.btnGoSubmit.disabled = true;
+      this.el.btnGoSubmit.textContent = 'WIRD EINGEREICHT…';
+    }
+    this._goGlobalStatus('', null);
+    Leaderboard.submit({ s: entry.s, w: entry.w, j: entry.j, d: entry.d, n: name })
+      .then((res) => {
+        this._goSubmitBusy = false;
+        this._goResult = res || {};
+        // Eingegebenen Namen fuer kuenftige Runs merken (der lokale
+        // Eintrag bleibt dabei, wie er ist — auch anonym)
+        if (name) {
+          this.game.save.name = name;
+          Storage.set(CONFIG.SAVE_KEY, this.game.save);
+        }
+        if (this.el.btnGoSubmit) {
+          this.el.btnGoSubmit.disabled = true;
+          this.el.btnGoSubmit.textContent = 'EINGEREICHT';
+        }
+        const r = this._goResult;
+        if (r.dup) this._goGlobalStatus('Bereits in der Liste — Platz #' + (r.rank || 0) + '.', 'ok');
+        else if (r.rank > 0) this._goGlobalStatus('Eingereicht — Platz #' + r.rank + ' der Weltenliste.', 'ok');
+        else this._goGlobalStatus('Eingereicht — leider nicht in den Top 100.', 'ok');
+      })
+      .catch((err) => {
+        this._goSubmitBusy = false;
+        // Button wieder freigeben — ein erneuter Versuch ist erlaubt
+        if (this.el.btnGoSubmit) {
+          this.el.btnGoSubmit.disabled = false;
+          this.el.btnGoSubmit.textContent = 'GLOBAL EINREICHEN';
+        }
+        this._goGlobalStatus((err && err.message) || 'Einreichung fehlgeschlagen.', 'warn');
+      });
   }
 
   // Label der Ton-Buttons (Hauptmenü + Pause)
@@ -410,8 +525,19 @@ class UI {
       ids = ['btn-retry', 'btn-shop-go', 'btn-menu-go'];
       // „Name speichern" nur navigierbar, solange die Namens-Zeile sichtbar ist
       if (this._goNameVisible()) ids.unshift('btn-go-name-save');
+      // Globale Einreichung nur, wenn ihre Zeile sichtbar ist (API gesetzt)
+      if (this._goGlobalVisible()) ids.unshift('btn-go-submit');
     }
-    else if (this._navScreen === 'records') ids = ['btn-records-clear', 'btn-records-close'];
+    else if (this._navScreen === 'records') {
+      ids = ['btn-records-close'];
+      // Loesch-Button gibt es nur auf dem lokalen Tab
+      if (this._recTab === 'local') ids.unshift('btn-records-clear');
+      // Reiter nur navigierbar, wenn sie auch sichtbar sind (API gesetzt)
+      if (this.el.recTabs && this.el.recTabs.style.display !== 'none') {
+        ids.unshift('rec-tab-global');
+        ids.unshift('rec-tab-local');
+      }
+    }
     let items;
     if (ids.length) {
       items = ids.map((id) => document.getElementById(id)).filter(Boolean);
@@ -606,8 +732,40 @@ class UI {
     this._paintNavFocus();
   }
 
-  /* ---------- Bestenliste (lokale Top 10) ---------- */
-  // Zeilen neu aufbauen — reine Anzeige, die Liste wird nur im Spiel
+  /* ---------- Bestenliste (Top 10 lokal / Top 100 global) ---------- */
+  // Reiter + Hinweistext passend zur API-Konfiguration: ohne gesetzte API
+  // bleibt der Reiter-Block unsichtbar und es gibt nur die lokale Liste
+  _syncRecTabs() {
+    const on = Leaderboard.available();
+    if (this.el.recTabs) this.el.recTabs.style.display = on ? '' : 'none';
+    if (this.el.recHint) {
+      this.el.recHint.textContent = on
+        ? 'Globale Top 100 — anonym, ohne Konto.'
+        : 'Die Liste wird lokal gespeichert.';
+    }
+    if (!on) this._recTab = 'local';
+  }
+
+  // Tab wechseln: Liste neu aufbauen, Loesch-Button auf dem GLOBAL-Tab
+  // verbergen (Platz bleibt per visibility reserviert, damit das Panel
+  // beim Wechsel nicht die Groesse wechselt und die Box nicht wandert).
+  // Danach die Tastaturnavigation neu mitrechnen (Loesch-Button/Reiter
+  // koennen dazu- oder wegfallen) und die Auswahl clampen.
+  _setRecTab(tab) {
+    this._recTab = tab;
+    if (this.el.recTabLocal) this.el.recTabLocal.classList.toggle('active', tab === 'local');
+    if (this.el.recTabGlobal) this.el.recTabGlobal.classList.toggle('active', tab === 'global');
+    if (this.el.btnRecClear) this.el.btnRecClear.style.visibility = (tab === 'local') ? '' : 'hidden';
+    this._disarmClearBtn();
+    this._recStatus('');
+    if (tab === 'global') this._loadGlobal();
+    else this.renderRecords();
+    this._refreshNavItems();
+    if (this._navFocus >= this._navItems.length) this._navFocus = -1;
+    this._paintNavFocus();
+  }
+
+  // Lokale Liste neu aufbauen — reine Anzeige, die Liste wird nur im Spiel
   // selbst befuellt (Game-Over) oder wieder geloescht
   renderRecords() {
     // Beim (Neu-)Aufbauen der Liste auch den Loesch-Button in den
@@ -627,47 +785,96 @@ class UI {
     }
 
     for (let i = 0; i < scores.length; i++) {
-      const e = scores[i];
-      const row = document.createElement('div');
-      row.className = 'rec-row';
-      if (i === 0) row.classList.add('top');
+      list.appendChild(this._scoreRow(scores[i], i));
+    }
+  }
 
-      // Zeile 1: Rang + Name + Score
-      const main = document.createElement('div');
-      main.className = 'rec-main';
+  // Eine Zeile der Bestenliste bauen (lokal und global identisch):
+  // Zeile 1 = Rang + Name + Score, Zeile 2 = Meta (Welle/Jet/Datum)
+  _scoreRow(e, i) {
+    const row = document.createElement('div');
+    row.className = 'rec-row';
+    if (i === 0) row.classList.add('top');
 
-      const rank = document.createElement('div');
-      rank.className = 'rec-rank';
-      rank.textContent = '#' + (i + 1);
+    // Zeile 1: Rang + Name + Score
+    const main = document.createElement('div');
+    main.className = 'rec-main';
 
-      const name = document.createElement('div');
-      name.className = 'rec-name';
-      name.textContent = e.n || '—';
-      if (e.n) name.title = e.n;   // langer Name: vollstaendig als Tooltip
+    const rank = document.createElement('div');
+    rank.className = 'rec-rank';
+    rank.textContent = '#' + (i + 1);
 
-      const score = document.createElement('div');
-      score.className = 'rec-score';
-      score.textContent = formatScore(e.s);
+    const name = document.createElement('div');
+    name.className = 'rec-name';
+    name.textContent = e.n || '—';
+    if (e.n) name.title = e.n;   // langer Name: vollstaendig als Tooltip
 
-      // Zeile 2: Meta — Welle · Jet · Datum (fehlende Teile entfallen,
-      // ist alles leer bleibt nur „unbekannt" uebrig)
-      const meta = document.createElement('div');
-      meta.className = 'rec-meta';
-      const parts = [];
-      if (e.w) parts.push('Welle ' + e.w);
-      if (e.j) {
-        const skin = getJetSkin(e.j);
-        if (skin && skin.name) parts.push(skin.name);
-      }
-      if (e.d) parts.push(e.d);
-      meta.textContent = parts.length ? parts.join(' · ') : 'unbekannt';
+    const score = document.createElement('div');
+    score.className = 'rec-score';
+    score.textContent = formatScore(e.s);
 
-      main.appendChild(rank);
-      main.appendChild(name);
-      main.appendChild(score);
-      row.appendChild(main);
-      row.appendChild(meta);
-      list.appendChild(row);
+    // Zeile 2: Meta — Welle · Jet · Datum (fehlende Teile entfallen,
+    // ist alles leer bleibt nur „unbekannt" uebrig)
+    const meta = document.createElement('div');
+    meta.className = 'rec-meta';
+    const parts = [];
+    if (e.w) parts.push('Welle ' + e.w);
+    if (e.j) {
+      const skin = getJetSkin(e.j);
+      if (skin && skin.name) parts.push(skin.name);
+    }
+    if (e.d) parts.push(e.d);
+    meta.textContent = parts.length ? parts.join(' · ') : 'unbekannt';
+
+    main.appendChild(rank);
+    main.appendChild(name);
+    main.appendChild(score);
+    row.appendChild(main);
+    row.appendChild(meta);
+    return row;
+  }
+
+  // Globale Liste vom Server laden (Ladezustand wird gezeigt). Spaeat
+  // eintreffende Antworten nach einem Tab-Wechsel verwerfen — das
+  // Lade-Flag wird dabei geleert, damit ein erneuter Besuch fresh laedt.
+  _loadGlobal() {
+    if (!Leaderboard.available() || this._globalLoading) return;
+    this._globalLoading = true;
+    this._globalError = '';
+    this.renderGlobalRecords();
+    Leaderboard.fetchTop().then((list) => {
+      if (this._recTab !== 'global') { this._globalLoading = false; return; }
+      this._globalLoading = false;
+      this._globalList = Array.isArray(list) ? list : [];
+      this.renderGlobalRecords();
+    }).catch((err) => {
+      if (this._recTab !== 'global') { this._globalLoading = false; return; }
+      this._globalLoading = false;
+      this._globalError = (err && err.message) || 'Liste konnte nicht geladen werden.';
+      this.renderGlobalRecords();
+    });
+  }
+
+  // Globale Liste zeichnen: Lade-/Fehler-/Leer-Text oder Zeilen
+  renderGlobalRecords() {
+    const list = this.el.recList;
+    if (!list) return;
+    list.innerHTML = '';
+    let emptyText = '';
+    if (this._globalLoading) emptyText = 'Globale Liste wird geladen …';
+    else if (this._globalError) emptyText = this._globalError;
+    else if (!this._globalList.length) emptyText = 'Noch keine Einträge — sei der Erste!';
+    if (emptyText) {
+      const empty = document.createElement('div');
+      empty.className = 'rec-empty';
+      empty.textContent = emptyText;
+      list.appendChild(empty);
+      return;
+    }
+    for (let i = 0; i < this._globalList.length; i++) {
+      const e = this._globalList[i];
+      // Defekte Einträge (manuell verfremdetes KV) ueberspringen
+      if (e && typeof e === 'object') list.appendChild(this._scoreRow(e, i));
     }
   }
 

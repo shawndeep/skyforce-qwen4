@@ -375,11 +375,11 @@ class Game {
     }
   }
 
-  // Lokale Bestenliste (Top 10) — wird nur aus dem Hauptmenü geoeffnet
+  // Bestenliste — wird nur aus dem Hauptmenü geoeffnet. Startet immer
+  // auf dem lokalen Tab (Liste neu aufbauen, Status zuruecksetzen)
   openRecords() {
     this.state = 'records';
-    this.ui.renderRecords();
-    this.ui._recStatus('');
+    this.ui._setRecTab('local');
     this.ui.showScreen('records');
   }
 
@@ -687,8 +687,9 @@ class Game {
     // zaehlen nicht; importierte Codes erhoehen den Hiscore ohnehin nicht,
     // da sie hier nicht hindurchlaufen.
     let rank = 0;
+    let entry = null;
     if (this.score > 0) {
-      const entry = makeScoreEntry(this.score, this.director.wave, this.save.jet, todayStamp(), this.save.name);
+      entry = makeScoreEntry(this.score, this.director.wave, this.save.jet, todayStamp(), this.save.name);
       const res = insertScoreEntry(this.save.scores, entry);
       rank = res.rank;
     }
@@ -707,6 +708,7 @@ class Game {
       coinsEarned: this.runCoins,
       newRecord: newRecord,
       rank: rank,
+      entry: entry,
     });
   }
 
